@@ -1,7 +1,8 @@
 ---
 phase: "04"
 slug: "remaining-screens-and-the-guard"
-status: draft
+status: approved
+reviewed_at: "2026-11-16"
 shadcn_initialized: false
 preset: none
 created: "2026-11-16"
@@ -202,6 +203,39 @@ Secrets MUST NEVER be revealed where masked, logged to console/error payloads, o
 
 ---
 
+## UI Considerations
+
+> Shape-rooted UI state coverage for the Phase 04 screen moves, from the ui-phase probe (38
+> considerations over 6 surfaces). Resolved by the orchestrator on 16 Nov 2026 under the owner's
+> instruction to be asked only about open gray areas; none was dismissed, and the owner has not
+> reviewed these rows one by one. The control-level states (placeholder, invalid, disabled,
+> read-only, open list, truncation) are fixed by `02-UI-SPEC.md` §UI Considerations and are
+> referenced here, not restated. Empty-state and error-state wording lives in `## Copywriting
+> Contract` above.
+
+Applicable state considerations resolved: 6 covered, 3 backstop, 0 unresolved, 0 dismissed (rows below; each row groups the surfaces that share an answer)
+
+| Category | Element(s) | Status | Resolution / Reason |
+|----------|------------|--------|---------------------|
+| `empty` | Settings and bank forms, sign-in and credential forms, shelved-page forms, Payment plans modal, Dashboard, Welcome and command palette fields | ✅ covered | Every moved field keeps the placeholder text, default value and label it had before the move; an unfilled field shows its placeholder in the shared control's placeholder colour and no field gains or loses a default |
+| `empty` | Lists moved to Select, Combobox or `CategoryPicker` | ✅ covered | A list keeps every "none" or "all" choice it had (same wording, same position, same saved value); a searchable list with no match shows the empty line from `02-UI-SPEC.md` |
+| `loading` | every moved surface | ✅ covered | No loading state is added or removed: a field that was disabled while its form saved or its data loaded is disabled under the same condition after the move, and save buttons keep `useCanSave` and `<SavingPausedHint />` |
+| `error` | Settings and bank forms, sign-in and credential forms, shelved-page forms, Dashboard, Welcome and command palette fields | ✅ covered | Each existing validation or server error message keeps its wording and appears at the same place; where the field is invalid the shared control shows `aria-invalid="true"` and the invalid border |
+| `error` | Payment plans modal instalment count | ✅ covered | An instalment count that is not a whole number from 1 to 60 shows the numeric error line from `## Copywriting Contract` under the field and the plan cannot be saved until it is corrected |
+| `partial` | every moved surface | ✅ covered | Fields that are shown only under a condition (a bank's extra fields, a household option, an advanced setting) appear and disappear under the same condition as before, and an uncontrolled `FormData` form submits the same field names and values |
+| `overflow`, `long-text` | every moved surface | 🧪 backstop | At 390 px no moved screen scrolls sideways; a long chosen value or option truncates on one line inside the control and a long label wraps; proved by the phone e2e project and the page-gutter spec, with a reviewer's look at each moved screen |
+| `populated`, `zero-one-many` | Lists moved to Select, Combobox or `CategoryPicker`; shelved-page forms | 🧪 backstop | A list offers the same options in the same order as before with the saved one marked; zero options shows the empty line, one option is not chosen automatically, many scroll inside the popover; proved by each screen's existing e2e specs choosing an option after the move |
+| `populated` | Sign-in and credential forms | 🧪 backstop | A password, token or key stays masked exactly where it was masked, is filled by a password manager as before, and is never shown in a test fixture or log (D-20); proved by the attribute checks in the plan plus the manual password-manager check in `04-VALIDATION.md` |
+
+<!-- Status vocabulary (locked by probe-core projectTruths):
+     ✅ covered   → a plain truth string lifted into must_haves.truths
+     🧪 backstop  → a flat scalar { statement, verification: backstop }; at verify time, no explicit
+                    evidence → insufficient_spec → human_needed (never a silent pass, #1154)
+     ➖ dismissed → not applicable, reason recorded; not lifted
+     Rows are REPLACED (not appended) on a probe re-run — idempotent. -->
+
+---
+
 ## Registry Safety
 
 | Registry | Blocks Used | Safety Gate |
@@ -212,12 +246,12 @@ Secrets MUST NEVER be revealed where masked, logged to console/error payloads, o
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
-- [ ] Dimension 7 Inventory Provenance: PASS
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: PASS (two round-1 recommendations applied in revision 1)
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
+- [x] Dimension 7 Inventory Provenance: PASS
 
-**Approval:** pending
+**Approval:** approved 2026-11-16 (gsd-ui-checker round 1: VERIFIED, 0 blocking)
