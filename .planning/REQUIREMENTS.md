@@ -23,7 +23,7 @@ route, allowlist, `/api/assistant/do` or MCP change.
 ### Wave G: the shared control set (#267 G0, G1)
 
 - [ ] **WAVG-01**: The owner can read an audit of every field and selector in `client/src`. It lists, by file and line, what each one chooses, which element or component it uses, its states (disabled, invalid, read-only, Safe mode, paused saving), its accessible name and its e2e selectors. It also lists the one-off styles found, with screenshots of each control type at 1280 and 390 px in light and dark.
-- [ ] **WAVG-02**: `client/src/components/ui/` holds one shared Input, Textarea, Select, Combobox, Checkbox, RadioGroup, Switch, DatePicker, Label and Field (label, help text, error text, required mark).
+- [ ] **WAVG-02**: `client/src/components/ui/` holds one shared Input, Textarea, Select, Combobox, Checkbox, RadioGroup, Switch, DatePicker, MonthPicker (owner addition, 16 Nov 2026), Label and Field (label, help text, error text, required mark).
   - They are styled only from `@theme` tokens, with one height scale, radius, border, focus ring, placeholder colour, disabled look and invalid look, in light and dark.
   - `CategoryPicker` and `PayeeCombobox` become thin wrappers over the shared Combobox, with unchanged behaviour.
   - A disabled Switch looks disabled (#264).
