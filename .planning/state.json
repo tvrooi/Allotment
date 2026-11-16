@@ -11,7 +11,7 @@
     {
       "number": "2",
       "name": "Shared form controls",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "3",
@@ -26,8 +26,8 @@
   ],
   "next": {
     "command": "/gsd-progress --next",
-    "label": "Advance to the next step (plan phase 2)",
-    "reason": "Phase 2 of 4 — needs a plan"
+    "label": "Advance to the next step",
+    "reason": "Phase 2 of 4 · executing"
   },
-  "updated_at": "2026-11-16T07:19:44.629Z"
+  "updated_at": "2026-11-16T20:02:05.241Z"
 }
