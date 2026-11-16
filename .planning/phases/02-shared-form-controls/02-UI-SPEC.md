@@ -199,7 +199,7 @@ Phase 02 ships shared library primitives and a standalone dev gallery route (`/d
 > ui-phase probe (58 considerations over 8 surfaces) and resolved by the owner on 16 Nov 2026. Empty-state
 > and error-state wording lives in `## Copywriting Contract` above and is referenced here, not restated.
 
-Applicable state considerations resolved: 9 covered, 4 backstop, 0 unresolved, 6 dismissed with reasons (rows below; each row groups the controls that share an answer)
+Applicable state considerations resolved: 10 covered, 4 backstop, 0 unresolved, 5 dismissed with reasons (rows below; each row groups the controls that share an answer)
 
 | Category | Element(s) | Status | Resolution / Reason |
 |----------|------------|--------|---------------------|
