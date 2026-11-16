@@ -44,15 +44,52 @@ Node 24 only. Never set `E2E_SKIP_BUILD=1`. The `gallery` Playwright project doe
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 2-TBD | TBD | TBD | WAVG-01 | — | N/A | docs check | `npm run format:check` | ❌ W0 (audit document) | ⬜ pending |
-| 2-TBD | TBD | TBD | WAVG-02 | — | N/A | unit | `npm test --prefix client -- src/components/ui/` and `(cd lint && npm test)` | ❌ W0 (`client/src/components/ui/*.test.ts`) | ⬜ pending |
-| 2-TBD | TBD | TBD | WAVG-02 (picker wrappers) | — | N/A | e2e | `cd e2e && npm test -- --project=desktop tests/transactions.spec.ts tests/payees.spec.ts tests/review.spec.ts tests/review-payees.spec.ts tests/recurring.spec.ts tests/rules.spec.ts` | ✅ | ⬜ pending |
-| 2-TBD | TBD | TBD | WAVG-03 | — | N/A | e2e | `cd e2e && npm test -- --project=desktop tests/accessibility.spec.ts tests/dialog-focus.spec.ts` | ✅ (gallery keyboard checks ❌ W0) | ⬜ pending |
-| 2-TBD | TBD | TBD | WAVG-04 | — | Gallery absent from production build | build + e2e | `npm run build --prefix client` and `cd e2e && npm test -- --project=gallery` | ❌ W0 | ⬜ pending |
+| 2-01-01 | 02-01 | 1 | WAVG-01 | T-02-01, T-02-02 | N/A | docs or source check | the task's verify block in 02-01-PLAN.md (2 checks; the first is too long to quote) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-01-02 | 02-01 | 1 | WAVG-01 | T-02-01, T-02-02 | N/A | docs or source check | the task's verify block in 02-01-PLAN.md (1 check; the first is too long to quote) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-01-03 | 02-01 | 1 | WAVG-01 | T-02-01, T-02-02 | N/A | docs or source check | the task's verify block in 02-01-PLAN.md (3 checks; the first is too long to quote) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-02-01 | 02-02 | 2 | WAVG-01 | T-02-03, T-02-04, T-02-05 | N/A | docs or source check | the task's verify block in 02-02-PLAN.md (2 checks; the first is too long to quote) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-02-02 | 02-02 | 2 | WAVG-01 | T-02-03, T-02-04, T-02-05 | N/A | docs or source check | the task's verify block in 02-02-PLAN.md (4 checks; the first is too long to quote) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-02-03 | 02-02 | 2 | WAVG-01 | T-02-03, T-02-04, T-02-05 | N/A | docs or source check | `find .ui-evidence -path '*-wave-g0/*' -name '*.png' \| wc -l` (first of 4) | ✅ | ⬜ pending |
+| 2-03-01 | 02-03 | 3 | WAVG-01 | T-02-06, T-02-07, T-02-08 | N/A | docs or source check | the task's verify block in 02-03-PLAN.md (3 checks; the first is too long to quote) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-03-02 | 02-03 | 3 | WAVG-01 | T-02-06, T-02-07, T-02-08 | N/A | owner gate (manual) | none: a blocking owner decision (D-10) | n/a | ⬜ pending |
+| 2-03-03 | 02-03 | 3 | WAVG-01 | T-02-06, T-02-07, T-02-08 | N/A | docs or source check | `grep -cE '^Owner gate: (go\|go-with-changes\|revise-audit)$' .planning/phases/02-shared-form-controls/02-03-SUMMARY.md` (first of 3) | ✅ | ⬜ pending |
+| 2-04-01 | 02-04 | 4 | WAVG-02, WAVG-03, WAVG-04 | T-02-09, T-02-10, T-02-11, T-02-12 | Gallery absent from every production build | e2e | `npm --prefix e2e test -- --project=gallery tests/gallery/harness.spec.ts` (first of 3) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-04-02 | 02-04 | 4 | WAVG-02, WAVG-03, WAVG-04 | T-02-09, T-02-10, T-02-11, T-02-12 | N/A | unit | `npm --prefix client test -- src/components/ui/Switch.test.ts` (first of 4) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-04-03 | 02-04 | 4 | WAVG-02, WAVG-03, WAVG-04 | T-02-09, T-02-10, T-02-11, T-02-12 | N/A | e2e (Linux container) | `bash e2e/gallery-baselines.sh` (first of 3) | ✅ | ⬜ pending |
+| 2-05-01 | 02-05 | 5 | WAVG-02, WAVG-03 | T-02-13, T-02-14 | N/A | e2e | `npm --prefix e2e test -- --project=desktop tests/accessibility.spec.ts tests/menus.spec.ts tests/tabs.spec.ts` (first of 2) | ✅ | ⬜ pending |
+| 2-05-02 | 02-05 | 5 | WAVG-02, WAVG-03 | T-02-13, T-02-14 | N/A | docs or source check | `grep -c 'ring-brand-400' client/src/components/rules/RuleEditorModal.tsx` (first of 5) | ✅ | ⬜ pending |
+| 2-06-01 | 02-06 | 6 | WAVG-02, WAVG-03 | T-02-15, T-02-16, T-02-17 | N/A | unit | `npm --prefix client test -- src/components/ui/Field.test.ts src/components/ui/Input.test.ts` (first of 4) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-06-02 | 02-06 | 6 | WAVG-02, WAVG-03 | T-02-15, T-02-16, T-02-17 | N/A | unit | `npm --prefix client test -- src/components/ui/fieldMessages.test.ts src/components/ui/Textarea.test.ts src/components/ui/Field.test.ts` (first of 2) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-06-03 | 02-06 | 6 | WAVG-02, WAVG-03 | T-02-15, T-02-16, T-02-17 | N/A | docs or source check | `grep -c 'placeholder-text-disabled' client/src/components/ui/CurrencyInput.tsx` (first of 5) | ✅ | ⬜ pending |
+| 2-07-01 | 02-07 | 7 | WAVG-02, WAVG-03 | T-02-18, T-02-19 | N/A | unit | `npm --prefix client test -- src/components/ui/Select.test.ts` (first of 3) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-07-02 | 02-07 | 7 | WAVG-02, WAVG-03 | T-02-18, T-02-19 | N/A | unit | `npm --prefix client test -- src/components/ui/Select.test.ts` (first of 4) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-08-01 | 02-08 | 8 | WAVG-02, WAVG-03 | T-02-20, T-02-21 | N/A | unit | `npm --prefix client test -- src/components/ui/dateSegments.test.ts src/components/ui/DatePicker.test.ts` (first of 4) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-08-02 | 02-08 | 8 | WAVG-02, WAVG-03 | T-02-20, T-02-21 | N/A | e2e | `npm --prefix e2e test -- --project=gallery tests/gallery/dates.spec.ts` (first of 3) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-08-03 | 02-08 | 8 | WAVG-02, WAVG-03 | T-02-20, T-02-21 | N/A | unit | `npm --prefix client test -- src/components/ui/MonthPicker.test.ts src/components/ui/` (first of 4) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-09-01 | 02-09 | 9 | WAVG-02, WAVG-03 | T-02-22, T-02-23 | N/A | unit | `npm --prefix client test -- src/components/ui/Combobox.test.ts` (first of 3) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-09-02 | 02-09 | 9 | WAVG-02, WAVG-03 | T-02-22, T-02-23 | N/A | unit | `npm --prefix client test -- src/components/ui/Combobox.test.ts` (first of 3) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-09-03 | 02-09 | 9 | WAVG-02, WAVG-03 | T-02-22, T-02-23 | N/A | unit | `npm --prefix client test -- src/components/transactions/PayeeCombobox.test.ts` (first of 6) | ✅ | ⬜ pending |
+| 2-10-01 | 02-10 | 10 | WAVG-02, WAVG-03 | T-02-24, T-02-25, T-02-26 | N/A | e2e | `npm --prefix e2e test -- --project=gallery tests/gallery/pickers.spec.ts` (first of 3) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-10-02 | 02-10 | 10 | WAVG-02, WAVG-03 | T-02-24, T-02-25, T-02-26 | N/A | unit | `npm --prefix client test -- src/components/transactions/CategoryPicker.test.ts` (first of 4) | ✅ | ⬜ pending |
+| 2-10-03 | 02-10 | 10 | WAVG-02, WAVG-03 | T-02-24, T-02-25, T-02-26 | N/A | e2e | the task's verify block in 02-10-PLAN.md (5 checks; the first is too long to quote) | ✅ | ⬜ pending |
+| 2-13-01 | 02-13 | 11 | WAVG-02, WAVG-03 | T-02-34, T-02-35 | N/A | unit | `npm --prefix client test -- src/components/ui/Checkbox.test.ts` (first of 3) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-13-02 | 02-13 | 11 | WAVG-02, WAVG-03 | T-02-34, T-02-35 | N/A | unit | `npm --prefix client test -- src/components/ui/RadioGroup.test.ts` (first of 2) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-13-03 | 02-13 | 11 | WAVG-02, WAVG-03 | T-02-34, T-02-35 | N/A | unit | `npm --prefix client test -- src/components/ui/Switch.test.ts` (first of 6) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-11-01 | 02-11 | 12 | WAVG-03, WAVG-04 | T-02-27, T-02-28, T-02-29 | N/A | e2e | `npm --prefix e2e test -- --project=gallery tests/gallery/matrix.spec.ts` (first of 3) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-11-02 | 02-11 | 12 | WAVG-03, WAVG-04 | T-02-27, T-02-28, T-02-29 | N/A | e2e | `npm --prefix e2e test -- --project=gallery tests/gallery/overlays.spec.ts` (first of 3) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-11-03 | 02-11 | 12 | WAVG-03, WAVG-04 | T-02-27, T-02-28, T-02-29 | N/A | e2e (Linux container) | `bash e2e/gallery-baselines.sh && bash e2e/gallery-baselines.sh` (first of 4) | ✅ | ⬜ pending |
+| 2-12-01 | 02-12 | 13 | WAVG-02, WAVG-03, WAVG-04 | T-02-30, T-02-31, T-02-32, T-02-33 | N/A | docs or source check | the task's verify block in 02-12-PLAN.md (5 checks; the first is too long to quote) | ✅ | ⬜ pending |
+| 2-12-02 | 02-12 | 13 | WAVG-02, WAVG-03, WAVG-04 | T-02-30, T-02-31, T-02-32, T-02-33 | N/A | full suite | `npm --prefix client test && npm --prefix client run build` (first of 11) | ✅ | ⬜ pending |
+| 2-12-03 | 02-12 | 13 | WAVG-02, WAVG-03, WAVG-04 | T-02-30, T-02-31, T-02-32, T-02-33 | N/A | docs or source check | the task's verify block in 02-12-PLAN.md (4 checks; the first is too long to quote) | ✅ | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
-The planner replaces the `2-TBD` rows with real task ids.
+One row per task; a task id is phase, plan and task (`2-04-02` is plan 02-04, Task 2). The command
+shown is the task's first automated check, run on Node 24; its full list is in the task's verify
+block. Threat Ref lists the threats of the task's plan, whose threat register names each
+mitigation. A whole Playwright project runs at a plan's exit gate, not per task, except where the
+task says why nothing faster proves its property (the Linux baselines in 02-04, 02-11 and 02-13,
+the category sweep in 02-10, and the full check in 02-12).
 
 ---
 

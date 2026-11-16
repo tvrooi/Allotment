@@ -461,18 +461,21 @@ function withoutDevGallery(): Plugin {
 | A2 | `MonthPicker` rendered as a trigger button + React Aria `Popover` + `Dialog` with a 12-month `MonthGrid` (no inline typed month/year segments on desktop) satisfies D-11. | Architecture Patterns (Pattern 3) | If the owner expects typed `MM/YYYY` segments on desktop (like `DatePicker`), a custom two-segment input would be needed instead of a button trigger. Clarify at the G0 owner checkpoint before G1 starts. |
 | A3 | `toHaveScreenshot({ fullPage: true, animations: 'disabled' })` with default strict pixel comparison in `mcr.microsoft.com/playwright:v1.64.0-*` Docker produces zero flake in CI `ubuntu-latest`. | Architecture Patterns (Pattern 5) | Minor subpixel variance in CI container vs local Docker might require `maxDiffPixels` tuning (e.g. `<= 20` pixels on a 1280×2000 full-page shot). Verify on the PR 2 CI run. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Desktop `MonthPicker` interaction: button-triggered grid (like `MonthRangePicker`) vs typed segments?**
+   - RESOLVED: routed to the owner gate in plan 02-03 (D-10), which records the answer as `MonthPicker desktop form: grid` unless the owner changes it; plan 02-08 builds the grid.
    - What we know: D-11 says *"MonthPicker is an eleventh shared control in the set PR, with the same states, gallery entry and phone rule as DatePicker (native month input on phones)"*, and React Aria `DatePicker` lacks `granularity="month"` editable segments.
    - What's unclear: Whether desktop `MonthPicker` is fine as a trigger button opening a year-stepper + 12-month grid popover (consistent with `MonthRangePicker`), or needs keyboard-typeable segments.
    - Recommendation: Confirm at the G0 owner checkpoint (D-10) before building G1; default to button + React Aria `Popover`/`Dialog` + `MonthGrid` (matching `MonthRangePicker` and `BudgetStartSettings` needs).
 
 2. **Rebuilding `MonthRangePicker` on `MonthPicker` vs restyling only?**
+   - RESOLVED: routed to the owner gate in plan 02-03 (D-10), which records the answer as `MonthRangePicker: leave` unless the owner changes it; plan 02-08 leaves `MonthRangePicker.tsx` untouched.
    - What we know: `02-CONTEXT.md` D-11 explicitly leaves this to the planner after G0: *"Whether `MonthRangePicker` is rebuilt on it or only restyled is the planner's call after the audit."* `MonthRangePicker` has 3 callers (`CashFlow.tsx:1184`, `ReportBuilderSidebar.tsx:154`, `DateRangeControl.tsx:56`).
    - Recommendation: Extract a shared `MonthGrid` helper inside `MonthPicker.tsx` in G1 so `MonthRangePicker` can reuse it cleanly in Phase 3/4 without duplicating grid markup.
 
 3. **`Select` `isReadOnly` semantics in React Aria:**
+   - RESOLVED: decided in `02-UI-SPEC.md` (per-control item 5, Select: `isReadOnly` through an `isOpen` and `onOpenChange` guard, so the trigger stays focusable but does not open) and built in plan 02-07.
    - What we know: Official React Aria docs note `isReadOnly` is natively supported on `TextField`, `TextArea`, `ComboBox`, `Checkbox`, `RadioGroup`, `Switch`, and `DatePicker`, whereas `Select` relies on `isDisabled` or controlled non-mutating handlers (`[CITED: react-spectrum.adobe.com]`).
    - Recommendation: If `Select` exposes `isReadOnly?: boolean` for API uniformity (`WAVG-02` gallery state matrix), implement it via `isOpen={isReadOnly ? false : undefined}` + `onOpenChange` guard + `data-readonly` attribute on the trigger button so it remains focusable (unlike `isDisabled`) and visually matches read-only `Input` / `DatePicker`.
 
