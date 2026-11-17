@@ -460,6 +460,8 @@ function MonthGrid({
 ```
 Rebuild the popover container on React Aria `DialogTrigger` + `Popover` (`offset={4}`) + `Dialog` (`aria-label="Choose a month"`) instead of manual `createPortal`/`placeNear`/`mousedown`, use `formatMonth` from `client/src/utils/dateRange.ts` for trigger display (`"Select month"` placeholder in `text-text-tertiary`), add optional `"Clear {subject}"` `X` button + `"This month"` footer shortcut, and apply `02-UI-SPEC.md` grid/font rules (`w-[224px]`, `p-3`, `h-9`, `font-medium`, `focus-visible:ring-2 focus-visible:ring-brand-600`). Keep `MonthRangePicker.tsx` intact in Phase 2 (optionally extract reusable `MonthGrid`).
 
+> **Superseded by D-11 (owner gate, 17 Nov 2026, `02-03-SUMMARY.md`):** `MonthRangePicker` is rebuilt in Phase 2 on `MonthPicker`'s shared `MonthGrid`, native on phones, in plan 02-14; its three users move with the set PR. The "keep `MonthRangePicker.tsx` intact" sentence above no longer applies; the pattern itself stands.
+
 ---
 
 ### 11. `client/src/components/ui/CurrencyInput.tsx` (component, event-driven)

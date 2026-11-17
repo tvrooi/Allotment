@@ -235,6 +235,7 @@ client/src/
 - **Phone (`useIsPhone()`):** `<input type="month" value={value} min={minValue} max={maxValue} ... />` with `min-h-11 text-base` and shared border/focus/disabled/invalid/read-only classes (`BudgetStartSettings.tsx:67` is the sole existing `type="month"` caller).
 - **Desktop:** Trigger `<AriaButton>` (or `<Group>` with optional clear button, `h-10`, matching `Select` height/border/radius/focus ring, showing `formatMonth(value)` from `utils/dateRange.ts` or placeholder) + React Aria `<DialogTrigger>` + `<Popover z-[60]>` + `<Dialog>` containing a year stepper (`ChevronLeft` / `year` / `ChevronRight`) and 12-month grid (`Jan`–`Dec`, respecting `minValue`/`maxValue`, `YYYY-MM` values, and a `"This month"` shortcut).
 - **`MonthRangePicker.tsx`:** Keep `MonthRangePicker.tsx` intact in Phase 2 (or extract `MonthGrid` into a shared helper if clean); per D-11, whether `MonthRangePicker` is rebuilt on `MonthPicker` or only restyled in Phase 3/4 is the planner's call after the G0 audit.
+  - **Superseded by D-11 (owner gate, 17 Nov 2026, `02-03-SUMMARY.md`):** `MonthRangePicker` is rebuilt in Phase 2 on `MonthPicker`'s shared `MonthGrid`, native on phones, in plan 02-14; its three users move with the set PR. The analysis here is kept as written.
 
 ### Pattern 4: `budget/ExpectedNote.tsx` (Claude's Discretion)
 `ExpectedNote.tsx` (`180` lines `[VERIFIED: client/src/components/budget/ExpectedNote.tsx:1-180]`) uses `Button`, `Dialog`, `DialogTrigger`, `Heading`, `Popover`, and `ProgressBar` from `react-aria-components`, plus `FundingButton` from `../ui/Button`. It contains **zero form fields or selectors** (no `<input>`, `<select>`, `<textarea>`, or any of the 11 controls). **Recommendation:** Leave `ExpectedNote.tsx` untouched in Phase 2 and handle any Budget button/popover alignment when Budget moves in Phase 3.
@@ -471,6 +472,7 @@ function withoutDevGallery(): Plugin {
 
 2. **Rebuilding `MonthRangePicker` on `MonthPicker` vs restyling only?**
    - RESOLVED: routed to the owner gate in plan 02-03 (D-10), which records the answer as `MonthRangePicker: leave` unless the owner changes it; plan 02-08 leaves `MonthRangePicker.tsx` untouched.
+   - **Superseded by D-11 (owner gate, 17 Nov 2026, `02-03-SUMMARY.md`):** `MonthRangePicker` is rebuilt in Phase 2 on `MonthPicker`'s shared `MonthGrid`, native on phones, in plan 02-14; its three users move with the set PR. The answer recorded was `MonthRangePicker: rebuild`, not `leave`.
    - What we know: `02-CONTEXT.md` D-11 explicitly leaves this to the planner after G0: *"Whether `MonthRangePicker` is rebuilt on it or only restyled is the planner's call after the audit."* `MonthRangePicker` has 3 callers (`CashFlow.tsx:1184`, `ReportBuilderSidebar.tsx:154`, `DateRangeControl.tsx:56`).
    - Recommendation: Extract a shared `MonthGrid` helper inside `MonthPicker.tsx` in G1 so `MonthRangePicker` can reuse it cleanly in Phase 3/4 without duplicating grid markup.
 

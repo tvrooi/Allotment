@@ -41,7 +41,7 @@ Enumerated by `ls client/src/components/ui/*.tsx | wc -l` — 33 components — 
 | `Button`, `ButtonLink` | `client/src/components/ui/Button.tsx` | Shared height scale (`md`: `h-10`, `sm`: `h-8`, phone `max-md:min-h-11`) and `filledDisabled` reference pattern |
 | `Slider` | `client/src/components/ui/Slider.tsx` | Native `<input type="range">` with value bubble; stays native (allowlisted in Phase 4) |
 | `SegmentedControl` | `client/src/components/ui/SegmentedControl.tsx` | `aria-pressed` button group for chart range tabs; stays as-is |
-| `MonthRangePicker` | `client/src/components/ui/MonthRangePicker.tsx` | Portaled dual `MonthGrid` popover for report month ranges (referenced for `MonthPicker` parity; shared `MonthGrid` helper may be extracted in G1, full rebuild/restyle per planner after G0 audit, D-11) |
+| `MonthRangePicker` | `client/src/components/ui/MonthRangePicker.tsx` | Portaled dual `MonthGrid` popover for report month ranges; rebuilt in Phase 2 on `MonthPicker`'s shared `MonthGrid`, with native From and To month inputs on phones (D-11, owner gate 17 Nov 2026; plan 02-14) |
 | `IconPickerPopover` | `client/src/components/ui/IconPickerPopover.tsx` | Portaled category icon grid popover |
 | `Textarea`, `Select`, `Combobox`, `Checkbox`, `RadioGroup`, `MonthPicker`, `Label`, `Field` (Phase 2 additions) | `client/src/components/ui/` | Built on `react-aria-components@1.22.1` in G1 alongside updated `Input`, `Switch`, and `DatePicker` |
 
@@ -172,7 +172,7 @@ Phase 02 ships shared library primitives and a standalone dev gallery route (`/d
 11. **`MonthPicker`** (D-04, D-11) —
     - Value contract: `'yyyy-MM'` string (`''` when optional/unset), `minValue` / `maxValue` `'yyyy-MM'`.
     - **Phone (`< 768px`)**: Native `<input type="month">` (`min-h-11 text-base border rounded-md bg-surface text-text outline-none`) supporting all 5 states inside `<label>`.
-    - **Desktop (`>= 768px`) — Proposed default (pending owner confirmation at the G0 audit checkpoint per D-10 / `02-RESEARCH.md` Open Question 1 & Assumption A2; alternative under consideration: typeable `MM/YYYY` segments on desktop, as React Aria `DatePicker` lacks `granularity="month"` editable segments):**
+    - **Desktop (`>= 768px`) — the grid form, decided by the owner at the G0 audit gate on 17 Nov 2026 (D-11, `02-03-SUMMARY.md`); typeable `MM/YYYY` segments were the alternative considered (React Aria `DatePicker` lacks `granularity="month"` editable segments) and were not chosen:**
       - `<Label elementType="span">` (`id={labelId}`, `strayLabels` safe).
       - Trigger `Group` (`h-10 pl-3 pr-1 rounded-md border bg-surface text-sm flex items-center gap-1 focus-within:border-brand-600 focus-within:ring-1 focus-within:ring-brand-600`) containing:
         1. One `DialogTrigger` `<AriaButton>` (`id={triggerId}`, `aria-labelledby="{labelId} {valueId}"` so screen readers announce `"{Label}, Nov 2026"` or `"{Label}, Select month"`, satisfying WCAG 2.5.3 Label in Name; `flex-1 min-w-0 h-full flex items-center justify-between gap-2 text-left outline-none`) displaying `<span id={valueId} className="truncate">` (`formatMonth(value)` e.g. `"Nov 2026"`, or `"Select month"` in `text-text-tertiary`) and a decorative `CalendarRange` icon (`size={16}`, `aria-hidden="true"`, `shrink-0 text-text-tertiary`).
