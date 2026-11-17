@@ -1,5 +1,5 @@
 import { Check, ChevronDown } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import {
   Button as AriaButton,
   Header,
@@ -10,11 +10,15 @@ import {
   Select as AriaSelect,
   SelectValue,
 } from 'react-aria-components';
+import { useIsPhone } from '../../hooks/useIsPhone';
 import { FieldDescription, FieldErrorText } from './Field';
 import {
   fieldBase,
   fieldHeights,
   fieldStates,
+  errorClass,
+  helpClass,
+  labelClass,
   listClass,
   optionClass,
   popoverClass,
@@ -57,6 +61,12 @@ type Props = Names & {
 
 const isGroup = (item: SelectOption | SelectGroup): item is SelectGroup => 'options' in item;
 
+/** Whether `value` is one of the options, so a stale or unknown value shows as unset */
+const hasOption = (items: Props['options'], value: string) =>
+  items.some((item) =>
+    isGroup(item) ? item.options.some((o) => o.value === value) : item.value === value,
+  );
+
 function OptionItem({ option }: { option: SelectOption }) {
   return (
     <ListBoxItem
@@ -78,7 +88,8 @@ function OptionItem({ option }: { option: SelectOption }) {
 /**
  * The shared Select (02-UI-SPEC.md, per-control item 5). On desktop it is React Aria's Select: a
  * button trigger with the field look, opening a listbox popover that follows the WAI-ARIA
- * listbox keyboard pattern (arrows, Enter or Space, Escape, typeahead). It takes and gives the
+ * listbox keyboard pattern (arrows, Enter or Space, Escape, typeahead). On phones (under 768 px,
+ * D-04) it is a native select, so the phone's own picker opens. Both branches take and give the
  * option's value string, '' for none. A single option is never chosen for the person.
  */
 export function Select(props: Props) {
@@ -99,12 +110,16 @@ export function Select(props: Props) {
     id,
     name,
   } = props;
+  const isPhone = useIsPhone();
   const names: FieldNames =
     props.label !== undefined
       ? { errorLabel, label: props.label }
       : { errorLabel, ariaLabel: props['aria-label'] };
   const error =
     errorMessage ?? (isRequired ? requiredMessage('choice', fieldSubject(names)) : undefined);
+
+  if (isPhone)
+    return <NativeSelect {...props} className={className} error={isInvalid ? error : undefined} />;
 
   return (
     <AriaSelect
@@ -133,10 +148,9 @@ export function Select(props: Props) {
       )}
       <AriaButton
         data-invalid={isInvalid || undefined}
+        // aria-readonly is not a button attribute (WAI-ARIA), so read-only is the data attribute
+        // and the never-opening guard above; the phone's native select does carry aria-readonly
         data-readonly={isReadOnly || undefined}
-        render={(buttonProps) => (
-          <button {...buttonProps} aria-readonly={isReadOnly || undefined} />
-        )}
         className={`${fieldBase} ${fieldHeights[fieldSize]} ${fieldStates} w-full text-left`}
       >
         <span className="flex h-full min-w-0 items-center justify-between gap-2">
@@ -174,5 +188,106 @@ export function Select(props: Props) {
         </ListBox>
       </Popover>
     </AriaSelect>
+  );
+}
+
+/**
+ * The phone branch: a native select inside its label, so tapping either opens the phone's own
+ * picker. Read-only disables every option but the chosen one, so the value cannot change while
+ * the select stays focusable. Help and error lines are tied to it by id, as a Field ties them.
+ */
+function NativeSelect({
+  value,
+  onChange,
+  options,
+  placeholder,
+  description,
+  error,
+  isDisabled,
+  isInvalid,
+  isReadOnly,
+  isRequired,
+  className,
+  id,
+  name,
+  ...names
+}: Props & { error: ReactNode }) {
+  const lineId = useId();
+  const chosen = hasOption(options, value) ? value : '';
+  const describedBy = [
+    description != null ? `${lineId}-description` : '',
+    error != null ? `${lineId}-error` : '',
+  ].filter(Boolean);
+  const option = (o: SelectOption) => (
+    <option
+      key={o.value}
+      value={o.value}
+      disabled={o.isDisabled || (isReadOnly && o.value !== chosen)}
+    >
+      {o.label}
+    </option>
+  );
+  const select = (
+    <select
+      id={id}
+      name={name}
+      aria-label={names.label === undefined ? names['aria-label'] : undefined}
+      aria-describedby={describedBy.length ? describedBy.join(' ') : undefined}
+      value={chosen}
+      onChange={(e) => {
+        if (!isReadOnly) onChange(e.target.value);
+      }}
+      disabled={isDisabled}
+      required={isRequired}
+      aria-invalid={isInvalid || undefined}
+      aria-readonly={isReadOnly || undefined}
+      data-readonly={isReadOnly || undefined}
+      className={`${fieldBase} ${fieldStates} w-full min-h-11 text-base ${chosen === '' ? 'text-text-tertiary' : ''}`}
+    >
+      {/* Unset shows the placeholder; it cannot be chosen back, as on desktop */}
+      {(placeholder !== undefined || chosen === '') && (
+        <option value="" disabled>
+          {placeholder ?? ''}
+        </option>
+      )}
+      {options.map((item) =>
+        isGroup(item) ? (
+          <optgroup key={`group:${item.label}`} label={item.label}>
+            {item.options.map(option)}
+          </optgroup>
+        ) : (
+          option(item)
+        ),
+      )}
+    </select>
+  );
+  return (
+    <div className={`flex flex-col gap-1 ${className}`}>
+      {names.label !== undefined ? (
+        <label className="flex flex-col gap-1">
+          <span className={`${labelClass} break-words`}>
+            {names.label}
+            {isRequired && (
+              <span aria-hidden="true" className="ml-1 text-negative">
+                *
+              </span>
+            )}
+          </span>
+          {select}
+        </label>
+      ) : (
+        select
+      )}
+      {description != null && (
+        <p id={`${lineId}-description`} className={`${helpClass} break-words`}>
+          {description}
+        </p>
+      )}
+      {error != null && (
+        <p id={`${lineId}-error`} className={`${errorClass} break-words`}>
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

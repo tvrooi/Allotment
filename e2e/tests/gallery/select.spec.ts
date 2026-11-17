@@ -1,8 +1,10 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import { chooseOption } from '../fixtures';
 import { openGallery, specimen } from './gallery';
 
 // The shared Select in the controls gallery: the WAI-ARIA listbox keyboard pattern on desktop,
-// zero, one and many options, and the read-only and disabled states (#267).
+// zero, one and many options, the read-only and disabled states, and the phone's own picker
+// under 768 px (D-04) (#267).
 
 /** The text of each visible <label> in `scope` that points at no field (accessibility.spec.ts) */
 const strayLabels = (scope: Locator) =>
@@ -121,7 +123,7 @@ test('Tab skips the disabled Select; the read-only one takes focus but never ope
   await page.keyboard.press('Tab');
   const readOnly = trigger(page, 'Read-only');
   await expect(readOnly).toBeFocused();
-  await expect(readOnly).toHaveAttribute('aria-readonly', 'true');
+  await expect(readOnly).toHaveAttribute('data-readonly', 'true');
   for (const key of ['Enter', ' ', 'ArrowDown', 'y']) {
     await page.keyboard.press(key);
     await expect(page.getByRole('listbox')).toHaveCount(0);
@@ -173,3 +175,49 @@ test('a long chosen label truncates and nothing in the card is a stray label', a
   const value = trigger(page, 'Long text').locator('.truncate').first();
   expect(await value.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
 });
+
+/** A specimen's control at any width: the native select on phones, the trigger on desktop */
+const control = (page: Page, state: string) => {
+  const row = specimen(page, 'Select', state);
+  return row.getByRole('combobox').or(row.getByRole('button'));
+};
+
+test('on a phone the Select is a native select, 44 px tall with 16 px text', async ({ page }) => {
+  await openGallery(page, { width: 390 });
+  const row = specimen(page, 'Select', 'Default');
+  const field = row.getByRole('combobox', { name: 'Frequency' });
+  expect(await field.evaluate((el) => el.tagName)).toBe('SELECT');
+  await expect(row.getByRole('button')).toHaveCount(0);
+  expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(field).toHaveCSS('font-size', '16px');
+  // Read-only keeps its value; disabled is disabled
+  const readOnly = specimen(page, 'Select', 'Read-only').getByRole('combobox');
+  await expect(readOnly).toBeEnabled();
+  await expect(readOnly).toHaveAttribute('aria-readonly', 'true');
+  await expect(specimen(page, 'Select', 'Disabled').getByRole('combobox')).toBeDisabled();
+  const card = page.getByRole('region', { name: 'Select', exact: true });
+  expect(await strayLabels(card)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('the Select is native at 767 px and the custom trigger at 768 px', async ({ page }) => {
+  await openGallery(page);
+  await page.setViewportSize({ width: 767, height: 800 });
+  const row = specimen(page, 'Select', 'Default');
+  await expect(row.locator('select:not([aria-hidden] select)')).toHaveCount(1);
+  await expect(row.getByRole('combobox', { name: 'Frequency' })).toBeVisible();
+  await expect(row.getByRole('button')).toHaveCount(0);
+
+  await page.setViewportSize({ width: 768, height: 800 });
+  await expect(row.getByRole('button')).toHaveAttribute('aria-haspopup', 'listbox');
+  await expect(row.getByRole('combobox')).toHaveCount(0);
+});
+
+for (const width of [1280, 390] as const)
+  test(`chooseOption picks Monthly at ${width} px`, async ({ page }) => {
+    await openGallery(page, { width });
+    const field = control(page, 'Default');
+    await chooseOption(field, 'Monthly');
+    if (width === 390) await expect(field).toHaveValue('monthly');
+    else await expect(field).toContainText('Monthly');
+  });

@@ -207,3 +207,21 @@ export async function typeAmount(field: Locator, amount: string) {
   await page.keyboard.type(amount);
   await page.keyboard.press('Tab');
 }
+
+/**
+ * The one way specs choose from the shared Select (client/src/components/ui/Select.tsx), at any
+ * width. `field` is the Select's control: its native select on phones, its trigger button on
+ * desktop. A native select picks the option by its label; the trigger opens the listbox and
+ * clicks the option with exactly that name. A desktop spec moving off `selectOption` (D-05)
+ * changes this call, not its logic.
+ */
+export async function chooseOption(field: Locator, name: string) {
+  if (await field.evaluate((el) => el.tagName === 'SELECT')) {
+    await field.selectOption({ label: name });
+    return;
+  }
+  await field.click();
+  const list = field.page().getByRole('listbox');
+  await list.getByRole('option', { name, exact: true }).click();
+  await expect(list).toHaveCount(0);
+}

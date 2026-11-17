@@ -76,7 +76,8 @@ describe('Select on desktop', () => {
     expect(trigger(render({ isInvalid: true }))).toMatch(/ data-invalid="true"/);
     const readOnly = trigger(render({ isReadOnly: true }));
     expect(readOnly).toMatch(/ data-readonly="true"/);
-    expect(readOnly).toMatch(/ aria-readonly="true"/);
+    // Not on a button: WAI-ARIA gives role button no aria-readonly
+    expect(readOnly).not.toMatch(/ aria-readonly=/);
     // Read-only stays focusable: it is never disabled
     expect(readOnly).not.toMatch(/ disabled=""/);
     expect(trigger(render())).not.toMatch(/ data-(invalid|readonly|disabled)=/);
