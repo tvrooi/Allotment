@@ -1,0 +1,90 @@
+import { test, expect, type Locator, type Page } from '@playwright/test';
+import { openGallery, specimen, type GalleryWidth } from './gallery';
+
+// The shared Switch in the controls gallery: keyboard, target size and the disabled look (#264).
+
+/** A token's computed colour, drawn by the page itself, so tests never hard-code a hex value */
+const tokenColour = (page: Page, token: string) =>
+  page.evaluate((name) => {
+    const probe = document.createElement('span');
+    probe.style.color = `var(${name})`;
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  }, token);
+
+/** The visible track of each switch in a row (the hidden input sits beside it) */
+const tracks = (row: Locator) => row.locator('label > span[aria-hidden="true"]');
+
+test('the keyboard reaches the switch, shows its ring and toggles it with Space', async ({
+  page,
+}) => {
+  await openGallery(page);
+  const focus = specimen(page, 'Switch', 'Focus').getByRole('switch');
+  await specimen(page, 'Switch', 'Default').getByRole('switch').focus();
+  await page.keyboard.press('Tab');
+  await expect(focus).toBeFocused();
+
+  const ring = await tracks(specimen(page, 'Switch', 'Focus'))
+    .first()
+    .evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { width: s.outlineWidth, style: s.outlineStyle, colour: s.outlineColor };
+    });
+  expect(ring).toEqual({
+    width: '2px',
+    style: 'solid',
+    colour: await tokenColour(page, '--color-brand-600'),
+  });
+
+  await expect(focus).not.toBeChecked();
+  await page.keyboard.press('Space');
+  await expect(focus).toBeChecked();
+
+  // Tab skips both disabled switches and goes on to the invalid one
+  await page.keyboard.press('Tab');
+  await expect(specimen(page, 'Switch', 'Invalid').getByRole('switch')).toBeFocused();
+
+  // A read-only switch takes focus but Space does not change it
+  await page.keyboard.press('Tab');
+  const readOnly = specimen(page, 'Switch', 'Read-only').getByRole('switch').first();
+  await expect(readOnly).toBeFocused();
+  const before = await readOnly.isChecked();
+  await page.keyboard.press('Space');
+  expect(await readOnly.isChecked()).toBe(before);
+});
+
+test('the disabled switches cannot be used', async ({ page }) => {
+  await openGallery(page);
+  const disabled = specimen(page, 'Switch', 'Disabled').getByRole('switch');
+  await expect(disabled).toHaveCount(2);
+  for (const control of await disabled.all()) await expect(control).toBeDisabled();
+  await expect(disabled.nth(0)).not.toBeChecked();
+  await expect(disabled.nth(1)).toBeChecked();
+});
+
+for (const width of [1280, 390] as GalleryWidth[])
+  test(`every switch has a 44 px hit area at ${width} px`, async ({ page }) => {
+    await openGallery(page, { width });
+    const targets = page.getByRole('region', { name: 'Switch' }).locator('label');
+    expect(await targets.count()).toBeGreaterThanOrEqual(5);
+    for (const target of await targets.all()) {
+      const box = (await target.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+test('a disabled switch in the dark theme has the surface-alt track (#264)', async ({ page }) => {
+  await openGallery(page, { theme: 'dark' });
+  const surfaceAlt = await tokenColour(page, '--color-surface-alt');
+  const brand = await tokenColour(page, '--color-brand-600');
+  const row = tracks(specimen(page, 'Switch', 'Disabled'));
+  await expect(row).toHaveCount(2);
+  for (const track of await row.all()) {
+    const fill = await track.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(fill).toBe(surfaceAlt);
+    expect(fill).not.toBe(brand);
+  }
+});
