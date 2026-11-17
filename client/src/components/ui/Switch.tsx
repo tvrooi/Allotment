@@ -1,32 +1,86 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ReactNode } from 'react';
+import { SwitchButton, SwitchField } from 'react-aria-components';
+import { toggleDisabled, toggleFocusRing, toggleInvalid, toggleReadOnly } from './fieldClasses';
 
-type Props = Omit<
-  ButtonHTMLAttributes<HTMLButtonElement>,
-  'onChange' | 'onClick' | 'children' | 'role' | 'aria-checked'
-> & {
+type Common = {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
+  disabled?: boolean;
+  /** Focusable and announced, but the value does not change */
+  readOnly?: boolean;
+  isInvalid?: boolean;
+  /** Added to the label, the 44 px target that holds the track and any visible text */
+  className?: string;
+  /** Which side of the track a visible label sits on */
+  labelSide?: 'start' | 'end';
 };
 
-/** A labelled switch with a full touch target; follows the Rules page's track-and-thumb pattern. */
-export function Switch({ checked, onCheckedChange, className = '', ...props }: Props) {
+/** A visible label, or an aria-label when there is none: a switch is never left unnamed */
+type Props = Common &
+  (
+    | { children: NonNullable<ReactNode>; 'aria-label'?: string }
+    | { children?: undefined; 'aria-label': string }
+  );
+
+const track =
+  'relative block h-6 w-10 shrink-0 rounded-full transition-colors motion-reduce:transition-none';
+const thumb =
+  'absolute left-1 top-1 size-4 rounded-full transition-transform motion-reduce:transition-none';
+
+/**
+ * The shared on/off switch on React Aria's SwitchField and SwitchButton: a hidden checkbox with
+ * role switch inside a label, toggled by click, tap or Space. Disabled, read-only and invalid
+ * each have their own look (02-UI-SPEC.md, per-control item 9); a disabled switch never shows the
+ * brand colour, and its thumb still shows whether it is on (#264).
+ */
+export function Switch({
+  checked,
+  onCheckedChange,
+  disabled = false,
+  readOnly = false,
+  isInvalid = false,
+  className = '',
+  labelSide = 'end',
+  children,
+  'aria-label': ariaLabel,
+}: Props) {
+  const fill = disabled
+    ? toggleDisabled
+    : readOnly
+      ? checked
+        ? 'bg-text-secondary cursor-default'
+        : toggleReadOnly
+      : `${checked ? 'bg-brand-600' : 'bg-text-tertiary'} ${isInvalid ? toggleInvalid : ''}`;
+  const knob = disabled
+    ? 'bg-text-disabled'
+    : readOnly
+      ? checked
+        ? 'bg-surface'
+        : 'bg-text-secondary'
+      : checked
+        ? 'bg-brand-contrast'
+        : 'bg-surface';
+  const cursor = disabled ? 'cursor-not-allowed' : readOnly ? 'cursor-default' : 'cursor-pointer';
+  const label = children != null ? <span className="min-w-0">{children}</span> : null;
   return (
-    <button
-      {...props}
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={() => onCheckedChange(!checked)}
-      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed ${className}`}
+    <SwitchField
+      isSelected={checked}
+      onChange={onCheckedChange}
+      isDisabled={disabled}
+      isReadOnly={readOnly}
+      isInvalid={isInvalid}
+      aria-label={ariaLabel}
+      className="contents"
     >
-      <span
-        aria-hidden="true"
-        className={`relative block h-6 w-10 rounded-full transition-colors motion-reduce:transition-none ${checked ? 'bg-brand-600' : 'bg-text-tertiary'}`}
+      <SwitchButton
+        className={`group inline-flex min-h-11 min-w-11 items-center gap-2 [&_input]:outline-none ${label ? '' : 'justify-center'} ${cursor} ${className}`}
       >
-        <span
-          className={`absolute left-1 top-1 h-4 w-4 rounded-full transition-transform motion-reduce:transition-none ${checked ? 'translate-x-4 bg-brand-contrast' : 'bg-surface'}`}
-        />
-      </span>
-    </button>
+        {labelSide === 'start' && label}
+        <span aria-hidden="true" className={`${track} ${fill} ${toggleFocusRing}`}>
+          <span className={`${thumb} ${knob} ${checked ? 'translate-x-4' : ''}`} />
+        </span>
+        {labelSide === 'end' && label}
+      </SwitchButton>
+    </SwitchField>
   );
 }

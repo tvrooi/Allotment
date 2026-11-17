@@ -26,17 +26,11 @@ test('the keyboard reaches the switch, shows its ring and toggles it with Space'
   await page.keyboard.press('Tab');
   await expect(focus).toBeFocused();
 
-  const ring = await tracks(specimen(page, 'Switch', 'Focus'))
-    .first()
-    .evaluate((el) => {
-      const s = getComputedStyle(el);
-      return { width: s.outlineWidth, style: s.outlineStyle, colour: s.outlineColor };
-    });
-  expect(ring).toEqual({
-    width: '2px',
-    style: 'solid',
-    colour: await tokenColour(page, '--color-brand-600'),
-  });
+  // toHaveCSS waits out the track's colour transition rather than reading a mid-way colour
+  const ring = tracks(specimen(page, 'Switch', 'Focus')).first();
+  await expect(ring).toHaveCSS('outline-width', '2px');
+  await expect(ring).toHaveCSS('outline-style', 'solid');
+  await expect(ring).toHaveCSS('outline-color', await tokenColour(page, '--color-brand-600'));
 
   await expect(focus).not.toBeChecked();
   await page.keyboard.press('Space');
@@ -82,9 +76,8 @@ test('a disabled switch in the dark theme has the surface-alt track (#264)', asy
   const brand = await tokenColour(page, '--color-brand-600');
   const row = tracks(specimen(page, 'Switch', 'Disabled'));
   await expect(row).toHaveCount(2);
-  for (const track of await row.all()) {
-    const fill = await track.evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(fill).toBe(surfaceAlt);
-    expect(fill).not.toBe(brand);
-  }
+  expect(surfaceAlt).not.toBe(brand);
+  // toHaveCSS waits out the colour transition the theme change starts
+  for (const track of await row.all())
+    await expect(track).toHaveCSS('background-color', surfaceAlt);
 });
