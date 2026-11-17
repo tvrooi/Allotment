@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { fillDate } from '../fixtures';
+import { fillDate, fillMonth } from '../fixtures';
 import { openGallery, specimen } from './gallery';
 
 // The shared DatePicker in the controls gallery: typed segments in the Date format preference's
@@ -204,3 +204,166 @@ test('on a phone the native date keeps its range and shows the required line', a
     '',
   );
 });
+
+// The shared MonthPicker: the owner's grid form on desktop (D-11), the native month input on
+// phones (D-04), and fillMonth
+
+/** A MonthPicker specimen's trigger: the button named by the label, then the shown month */
+const monthTrigger = (page: Page, state: string) =>
+  specimen(page, 'MonthPicker', state).getByRole('button').first();
+const monthShown = (page: Page, state: string) =>
+  specimen(page, 'MonthPicker', state).locator('output');
+const monthDialog = (page: Page) => page.getByRole('dialog', { name: 'Choose a month' });
+
+test('the month grid opens from the keyboard, steps the year and chooses a month', async ({
+  page,
+}) => {
+  await openGallery(page);
+  const trigger = monthTrigger(page, 'Default');
+  await expect(trigger).toHaveAccessibleName('Budget month Nov 2026');
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const dialog = monthDialog(page);
+  await expect(dialog).toBeVisible();
+  // It opens on the chosen month, which is marked pressed
+  const november = dialog.getByRole('button', { name: 'November 2026', exact: true });
+  await expect(november).toBeFocused();
+  await expect(november).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name: 'Previous year' }).click();
+  await expect(dialog.getByRole('button', { name: 'November 2025', exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Next year' }).click();
+  await dialog.getByRole('button', { name: 'Next year' }).click();
+  await dialog.getByRole('button', { name: 'March 2027', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(monthShown(page, 'Default')).toHaveText('2027-03');
+  await expect(trigger).toHaveText('Mar 2027');
+  await expect(trigger).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('button', { name: 'March 2027', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
+
+test('Select this month sets the current month, and is disabled out of range', async ({ page }) => {
+  await page.clock.setFixedTime(TODAY);
+  await openGallery(page);
+  const trigger = monthTrigger(page, 'Optional');
+  await expect(trigger).toHaveText('Select month');
+  await trigger.click();
+  const thisMonth = monthDialog(page).getByRole('button', { name: 'Select this month' });
+  await expect(thisMonth).toHaveText('This month');
+  await thisMonth.click();
+  await expect(monthDialog(page)).toHaveCount(0);
+  await expect(monthShown(page, 'Optional')).toHaveText('2026-11');
+
+  await monthTrigger(page, 'Before this month').click();
+  await expect(monthDialog(page).getByRole('button', { name: 'Select this month' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+});
+
+test('the range bounds can be chosen, months outside are disabled', async ({ page }) => {
+  await openGallery(page);
+  await monthTrigger(page, 'Ranged').click();
+  const dialog = monthDialog(page);
+  for (const name of ['March 2026', 'November 2026'])
+    await expect(dialog.getByRole('button', { name, exact: true })).toBeEnabled();
+  for (const name of ['February 2026', 'December 2026'])
+    await expect(dialog.getByRole('button', { name, exact: true })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Next year' })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'March 2026', exact: true }).click();
+  await expect(monthShown(page, 'Ranged')).toHaveText('2026-03');
+  await expect(specimen(page, 'MonthPicker', 'Ranged').getByText(/^Choose a month/)).toHaveCount(0);
+
+  // A month past the range shows the contract's line, its bound written by formatMonth
+  const late = specimen(page, 'MonthPicker', 'Before this month');
+  await expect(late.getByText('Choose a month on or before Oct 2026')).toBeVisible();
+  await expect(late.getByRole('group')).toHaveAttribute('data-invalid', 'true');
+});
+
+test('Clear empties an optional month and shows only when it applies', async ({ page }) => {
+  await openGallery(page);
+  const row = specimen(page, 'MonthPicker', 'Optional');
+  const clear = row.getByRole('button', { name: 'Clear end month' });
+  await expect(clear).toHaveCount(0);
+  await fillMonth(row, 'Ends in (optional)', '2027-01');
+  await expect(monthShown(page, 'Optional')).toHaveText('2027-01');
+  await clear.click();
+  await expect(monthShown(page, 'Optional')).toHaveText('none');
+  await expect(clear).toHaveCount(0);
+  for (const state of ['Disabled', 'Read-only'])
+    await expect(
+      specimen(page, 'MonthPicker', state).getByRole('button', { name: /^Clear/ }),
+    ).toHaveCount(0);
+});
+
+test('Tab skips the disabled month; the read-only one takes focus but never opens', async ({
+  page,
+}) => {
+  await openGallery(page);
+  await monthTrigger(page, 'Focus').focus();
+  await page.keyboard.press('Tab');
+  await expect(monthTrigger(page, 'Invalid')).toBeFocused();
+  await expect(monthTrigger(page, 'Disabled')).toBeDisabled();
+  await page.keyboard.press('Tab');
+  const readOnly = monthTrigger(page, 'Read-only');
+  await expect(readOnly).toBeFocused();
+  for (const key of ['Enter', ' ', 'ArrowDown']) {
+    await page.keyboard.press(key);
+    await expect(monthDialog(page)).toHaveCount(0);
+  }
+  await readOnly.click();
+  await expect(monthDialog(page)).toHaveCount(0);
+  await expect(readOnly).toHaveText('Nov 2026');
+});
+
+test('the month group looks like an Input in each state, with no stray label', async ({ page }) => {
+  await openGallery(page);
+  const looks = (field: Locator) =>
+    field.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [style.height, style.backgroundColor, style.borderTopColor, style.borderRadius];
+    });
+  for (const state of ['Default', 'Disabled', 'Invalid', 'Read-only'])
+    expect(await looks(specimen(page, 'MonthPicker', state).getByRole('group')), state).toEqual(
+      await looks(specimen(page, 'Input', state).getByRole('textbox')),
+    );
+  const card = page.getByRole('region', { name: 'MonthPicker', exact: true });
+  expect(await strayLabels(card)).toEqual([]);
+  await expect(
+    specimen(page, 'MonthPicker', 'Missing').getByText('Select Pay month to continue'),
+  ).toBeVisible();
+});
+
+test('on a phone the MonthPicker is a native month input, 44 px tall with 16 px text', async ({
+  page,
+}) => {
+  await openGallery(page, { width: 390 });
+  const row = specimen(page, 'MonthPicker', 'Ranged');
+  const input = row.locator('input');
+  await expect(input).toHaveAttribute('type', 'month');
+  await expect(row.getByRole('button')).toHaveCount(0);
+  await expect(input).toHaveAttribute('min', '2026-03');
+  await expect(input).toHaveAttribute('max', '2026-11');
+  expect((await input.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(input).toHaveCSS('font-size', '16px');
+  await expect(specimen(page, 'MonthPicker', 'Disabled').locator('input')).toBeDisabled();
+  await expect(specimen(page, 'MonthPicker', 'Read-only').locator('input')).toHaveAttribute(
+    'readonly',
+    '',
+  );
+  const card = page.getByRole('region', { name: 'MonthPicker', exact: true });
+  expect(await strayLabels(card)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+for (const width of [1280, 390] as const)
+  test(`fillMonth sets the Default month at ${width} px`, async ({ page }) => {
+    await openGallery(page, { width });
+    await fillMonth(specimen(page, 'MonthPicker', 'Default'), 'Budget month', '2025-07');
+    await expect(monthShown(page, 'Default')).toHaveText('2025-07');
+  });

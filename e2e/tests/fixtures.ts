@@ -281,3 +281,42 @@ export async function fillDate(scope: Scope, name: string, iso: string) {
     await segment.page().keyboard.type(digits);
   }
 }
+
+/** A regular expression matching `text` literally */
+const literally = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The one way specs enter a month, the counterpart of fillDate, into the shared MonthPicker
+ * (client/src/components/ui/MonthPicker.tsx) at any width and the native month fields that have
+ * not moved onto it. `name` is the field's label and `month` a YYYY-MM month. A native month
+ * input is filled as it is. Otherwise it opens the trigger (named by the label, then the shown
+ * month), steps the year to the month's, and presses the button named by the full month and
+ * year, which closes the grid.
+ */
+export async function fillMonth(scope: Scope, name: string, month: string) {
+  const native = await nativeField(scope, 'month', name);
+  if (native) {
+    await native.fill(month);
+    return;
+  }
+  const [year, number] = month.split('-').map(Number);
+  const page = 'page' in scope ? scope.page() : scope;
+  await scope.getByRole('button', { name: new RegExp(`^${literally(name)} `) }).click();
+  const dialog = page.getByRole('dialog', { name: 'Choose a month' });
+  await expect(dialog).toBeVisible();
+  const monthName = new Date(Date.UTC(year, number - 1, 1)).toLocaleString('en-US', {
+    month: 'long',
+    timeZone: 'UTC',
+  });
+  // The shown year is the year in the grid's month names ("January 2026")
+  for (let step = 0; step < 100; step++) {
+    const first = await dialog.locator('button[aria-pressed]').first().getAttribute('aria-label');
+    const shown = Number(first?.split(' ')[1]);
+    if (shown === year) break;
+    await dialog
+      .getByRole('button', { name: shown < year ? 'Next year' : 'Previous year' })
+      .click();
+  }
+  await dialog.getByRole('button', { name: `${monthName} ${year}`, exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+}
