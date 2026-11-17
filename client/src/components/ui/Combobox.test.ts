@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { Combobox } from './Combobox';
+import { Combobox, SearchListBody } from './Combobox';
 
 type Props = Parameters<typeof Combobox>[0];
 const noop = () => {};
@@ -176,5 +176,140 @@ describe('Combobox clearing and messages', () => {
       'text-sm',
     ]);
     expect(html).not.toContain('<button');
+  });
+});
+
+type BodyProps = Parameters<typeof SearchListBody>[0];
+const SECTIONS: BodyProps['sections'] = [
+  {
+    id: 'everyday',
+    heading: 'Everyday',
+    options: [
+      { value: 'groceries', label: 'Groceries' },
+      { value: 'fuel', label: 'Fuel' },
+    ],
+  },
+  { id: 'bills', heading: 'Bills', options: [{ value: 'rent', label: 'Rent' }] },
+  { id: 'empty', heading: 'Nothing here', options: [] },
+];
+const renderBody = (props: Partial<BodyProps> = {}) =>
+  renderToStaticMarkup(
+    createElement(SearchListBody, {
+      searchLabel: 'Search categories',
+      searchPlaceholder: 'Search categories...',
+      query: '',
+      onQueryChange: noop,
+      sections: SECTIONS,
+      value: null,
+      onPick: noop,
+      emptyText: 'No categories found',
+      onClose: noop,
+      ...props,
+    }),
+  );
+const options = (html: string) =>
+  [...html.matchAll(/<div[^>]*role="option"[^>]*>/g)].map((m) => m[0]);
+
+describe('SearchList', () => {
+  it('the search field is a text input (role textbox), named and with its placeholder', () => {
+    const tag = renderBody().match(/<input([^>]*)>/)?.[1] ?? '';
+    expect(attr(tag, 'type')).toBe('text');
+    expect(attr(tag, 'role')).toBeUndefined();
+    expect(attr(tag, 'aria-label')).toBe('Search categories');
+    expect(attr(tag, 'placeholder')).toBe('Search categories...');
+  });
+
+  it('each section is a group named by its heading, in the order given; an empty one is left out', () => {
+    const html = renderBody();
+    expect(html).toContain('role="listbox"');
+    const groups = [...html.matchAll(/role="group" aria-labelledby="([^"]*)"/g)].map((m) => m[1]);
+    expect(groups).toHaveLength(2);
+    const headings = groups.map((id) => html.match(new RegExp(`id="${id}"[^>]*>([^<]*)<`))?.[1]);
+    expect(headings).toEqual(['Everyday', 'Bills']);
+    expect(html).not.toContain('Nothing here');
+    expect(html.indexOf('Groceries')).toBeLessThan(html.indexOf('Fuel'));
+    expect(html.indexOf('Fuel')).toBeLessThan(html.indexOf('Rent'));
+  });
+
+  it('the headings are small medium-weight tertiary text on surface-alt', () => {
+    const tag = renderBody().match(/<div([^>]*role="presentation"[^>]*)>Everyday/)?.[1] ?? '';
+    expect(classes(tag)).toEqual(
+      expect.arrayContaining(['text-xs', 'font-medium', 'text-text-tertiary', 'bg-surface-alt']),
+    );
+  });
+
+  it('the chosen option is selected and ticked; options use the shared option classes', () => {
+    const html = renderBody({ value: 'fuel' });
+    const rows = options(html);
+    expect(rows).toHaveLength(3);
+    const fuel = rows.find((r) => r.includes('aria-selected="true"')) ?? '';
+    expect(fuel).toMatch(/ data-selected="true"/);
+    expect(classes(fuel)).toContain('data-[selected]:bg-brand-50');
+    expect(rows.filter((r) => r.includes('aria-selected="true"'))).toHaveLength(1);
+    expect(html.match(/lucide-check/g)).toHaveLength(1);
+  });
+
+  it('with nothing typed nothing is highlighted; with a search typed the first option is', () => {
+    const idle = renderBody();
+    expect(idle).not.toContain('aria-activedescendant');
+    expect(idle).not.toContain('data-focused');
+    const typed = renderBody({ query: 'r' });
+    const first = options(typed)[0];
+    expect(first).toMatch(/ data-focused="true"/);
+    expect(attr(typed.match(/<input([^>]*)>/)?.[1] ?? '', 'aria-activedescendant')).toBe(
+      attr(first, 'id'),
+    );
+  });
+
+  it('the pinned row is the first option; while searching the first section option is highlighted instead', () => {
+    const pinned = {
+      label: 'Uncategorised',
+      isSelected: true,
+      onPick: noop,
+      inKeyboardOrder: false,
+    };
+    const html = renderBody({ query: 'r', pinned });
+    const rows = options(html);
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).toMatch(/aria-selected="true"/);
+    expect(rows[0]).not.toMatch(/data-focused/);
+    expect(rows[1]).toMatch(/ data-focused="true"/);
+    // When the caller puts it in the keyboard order, a typed search highlights it first
+    const reachable = renderBody({ query: 'r', pinned: { ...pinned, inKeyboardOrder: true } });
+    expect(options(reachable)[0]).toMatch(/ data-focused="true"/);
+  });
+
+  it('the empty text shows when no section has an option, even with the pinned row', () => {
+    const empty = SECTIONS.map((s) => ({ ...s, options: [] }));
+    const pinned = {
+      label: 'Uncategorised',
+      isSelected: false,
+      onPick: noop,
+      inKeyboardOrder: true,
+    };
+    const html = renderBody({ sections: empty, pinned, query: 'zzz' });
+    expect(html).toContain('No categories found');
+    expect(options(html)).toHaveLength(1);
+    expect(renderBody()).not.toContain('No categories found');
+  });
+
+  it('the footer sits below the list, outside it', () => {
+    const html = renderBody({
+      footer: createElement('button', { type: 'button' }, 'Create new category'),
+    });
+    const listEnd = html.lastIndexOf('role="option"');
+    expect(html.indexOf('Create new category')).toBeGreaterThan(listEnd);
+    expect(html.match(/role="listbox"[\s\S]*Create new category/)).toBeTruthy();
+  });
+
+  it('uses no hex colour and no opacity dimming', () => {
+    const html = renderBody({
+      value: 'rent',
+      query: 'e',
+      pinned: { label: 'Uncategorised', isSelected: false, onPick: noop, inKeyboardOrder: false },
+      footer: 'Footer',
+    });
+    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(html).not.toMatch(/opacity-/);
   });
 });

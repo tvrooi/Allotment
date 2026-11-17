@@ -4,7 +4,62 @@ import { createPortal } from 'react-dom';
 import { Search, Check, Plus, X } from 'lucide-react';
 import { useCreateCategory } from '../../hooks/useCategories';
 import { usePreferencesStore } from '../../store/preferencesStore';
+import type { SearchListSection } from '../ui/Combobox';
 import type { BudgetType, CategoryGroup } from '../../types';
+
+/** The value a "Transfer: name" row picks */
+const transferValue = (accountId: string) => `transfer:${accountId}`;
+
+/**
+ * The category list's sections for a search, in SearchList's section shape: each group that has
+ * a match, in the order given, then a "Transfer" section of "Transfer: name" rows when one
+ * matches. Matching is a lower-cased substring of the category's name or of "Transfer: name".
+ * Hidden categories are left out, except the chosen one.
+ */
+export function categorySections(
+  groups: readonly CategoryGroup[],
+  transferAccounts: readonly { id: string; name: string }[],
+  query: string,
+  value: string | null | undefined,
+): SearchListSection[] {
+  const text = query.toLowerCase();
+  const sections: SearchListSection[] = groups
+    .map((g) => ({
+      id: g.id,
+      heading: g.name,
+      options: g.categories
+        .filter((c) => (!c.hidden || c.id === value) && c.name.toLowerCase().includes(text))
+        .map((c) => ({ value: c.id, label: c.name })),
+    }))
+    .filter((section) => section.options.length > 0);
+  const transfers = transferAccounts
+    .map((a) => ({ value: transferValue(a.id), label: `Transfer: ${a.name}` }))
+    .filter((o) => o.label.toLowerCase().includes(text));
+  return transfers.length > 0
+    ? [...sections, { id: 'transfers', heading: 'Transfer', options: transfers }]
+    : sections;
+}
+
+/**
+ * Everything the arrow keys walk, in the order listed: the no-category row (null) only when it
+ * is offered and nothing is typed, then every category, then every transfer. While searching
+ * the no-category row still shows, but out of this order, so Enter on a search never picks it.
+ */
+export function categoryKeyboardOrder(
+  sections: readonly SearchListSection[],
+  query: string,
+  allowNone: boolean,
+): (string | null)[] {
+  return [
+    ...(allowNone && !query ? [null] : []),
+    ...sections.flatMap((section) => section.options.map((o) => o.value)),
+  ];
+}
+
+/** Whether "No categories found" shows: no category and no transfer matches */
+export function categoryListEmpty(sections: readonly SearchListSection[]): boolean {
+  return sections.every((section) => section.options.length === 0);
+}
 
 interface Props {
   value?: string | null;
@@ -102,25 +157,10 @@ export function CategoryPicker({
     };
   }, [onClose]);
 
-  const filtered = groups
-    .map((g) => ({
-      ...g,
-      // Hidden categories stay out of the list, except the one already chosen
-      categories: g.categories.filter(
-        (c) => (!c.hidden || c.id === value) && c.name.toLowerCase().includes(query.toLowerCase()),
-      ),
-    }))
-    .filter((g) => g.categories.length > 0);
-  const filteredTransfers = transferAccounts.filter((a) =>
-    `Transfer: ${a.name}`.toLowerCase().includes(query.toLowerCase()),
-  );
-
+  const sections = categorySections(groups, transferAccounts, query, value);
   // Everything the keyboard can land on, in the order it is listed
-  const options: (string | null)[] = [
-    ...(allowNone && !query ? [null] : []),
-    ...filtered.flatMap((g) => g.categories.map((c) => c.id)),
-    ...filteredTransfers.map((a) => `transfer:${a.id}`),
-  ];
+  const options = categoryKeyboardOrder(sections, query, allowNone);
+  const iconOf = new Map(groups.flatMap((g) => g.categories.map((c) => [c.id, c.icon])));
   const optionIndex = (id: string | null) => options.indexOf(id);
 
   // Typing a filter highlights its first match without any arrow key, so Enter alone picks it.
@@ -218,51 +258,33 @@ export function CategoryPicker({
           </button>
         )}
 
-        {filtered.map((group) => (
-          <div key={group.id}>
+        {sections.map((section) => (
+          <div key={section.id}>
             <div className="px-3 py-1.5 text-xs font-medium text-text-tertiary bg-surface-alt">
-              {group.name}
+              {section.heading}
             </div>
-            {group.categories.map((cat) => (
-              <button
-                type="button"
-                key={cat.id}
-                onClick={() => onChange(cat.id)}
-                data-active={optionIndex(cat.id) === activeIndex}
-                className={`w-full text-left px-3 py-2 text-sm max-md:min-h-11 flex items-center gap-2 hover:bg-hover ${rowCls(cat.id)}`}
-              >
-                {showCategoryIcons && cat.icon && <CategoryIcon icon={cat.icon} size={16} />}
-                <span className="truncate flex-1">{cat.name}</span>
-                {value === cat.id && <Check size={14} className="text-brand-600 shrink-0" />}
-              </button>
-            ))}
-          </div>
-        ))}
-
-        {filteredTransfers.length > 0 && (
-          <div>
-            <div className="px-3 py-1.5 text-xs font-medium text-text-tertiary bg-surface-alt">
-              Transfer
-            </div>
-            {filteredTransfers.map((a) => {
-              const id = `transfer:${a.id}`;
+            {section.options.map((option) => {
+              const icon = iconOf.get(option.value);
               return (
                 <button
                   type="button"
-                  key={a.id}
-                  onClick={() => onChange(id)}
-                  data-active={optionIndex(id) === activeIndex}
-                  className={`w-full text-left px-3 py-2 text-sm max-md:min-h-11 flex items-center gap-2 hover:bg-hover ${rowCls(id)}`}
+                  key={option.value}
+                  onClick={() => onChange(option.value)}
+                  data-active={optionIndex(option.value) === activeIndex}
+                  className={`w-full text-left px-3 py-2 text-sm max-md:min-h-11 flex items-center gap-2 hover:bg-hover ${rowCls(option.value)}`}
                 >
-                  <span className="truncate flex-1">Transfer: {a.name}</span>
-                  {value === id && <Check size={14} className="text-brand-600 shrink-0" />}
+                  {showCategoryIcons && icon && <CategoryIcon icon={icon} size={16} />}
+                  <span className="truncate flex-1">{option.label}</span>
+                  {value === option.value && (
+                    <Check size={14} className="text-brand-600 shrink-0" />
+                  )}
                 </button>
               );
             })}
           </div>
-        )}
+        ))}
 
-        {filtered.length === 0 && filteredTransfers.length === 0 && (
+        {categoryListEmpty(sections) && (
           <div className="px-3 py-4 text-sm text-text-tertiary text-center">
             No categories found
           </div>

@@ -1,5 +1,14 @@
 import type { Page } from '@playwright/test';
-import { test, expect, open, isoDay, otherDayThisMonth, typeAmount, type Api } from './fixtures';
+import {
+  test,
+  expect,
+  open,
+  isoDay,
+  otherDayThisMonth,
+  typeAmount,
+  categoryOption,
+  type Api,
+} from './fixtures';
 
 // Entering and editing transactions in an account register, checking both what the
 // page shows and what the server stored.
@@ -181,7 +190,7 @@ test.describe('account register', () => {
     // Category via the searchable picker
     await panel.getByRole('button', { name: 'Uncategorised' }).click();
     await page.getByPlaceholder('Search categories...').fill('stream');
-    await page.getByRole('button', { name: /Streaming Services/ }).click();
+    await categoryOption(page, /Streaming Services/).click();
 
     await panel.getByRole('textbox', { name: 'Notes' }).fill('family plan');
     await panel.getByRole('textbox', { name: 'Notes' }).blur();
@@ -483,7 +492,7 @@ test('the Add transaction dialog makes transfers too', async ({ page, api }) => 
   await dialog.getByRole('button', { name: /Select account/ }).click();
   await dialog.getByRole('button', { name: /Everyday Checking/ }).click();
   await dialog.getByRole('button', { name: /^Category:/ }).click();
-  await dialog.getByRole('button', { name: 'Transfer: Rainy Day Savings' }).click();
+  await categoryOption(dialog, 'Transfer: Rainy Day Savings').click();
 
   // A transfer is named after the other account, so it needs no payee
   await expect(dialog.getByText('Payee *')).toBeHidden();
@@ -508,7 +517,7 @@ test('the Add transaction dialog lists transfers before an account is chosen (#8
   await typeAmount(dialog.getByLabel('Amount', { exact: true }), '200');
   // The category list ends with every account as "Transfer: name", as the guide says
   await dialog.getByRole('button', { name: /^Category:/ }).click();
-  await dialog.getByRole('button', { name: 'Transfer: Rainy Day Savings' }).click();
+  await categoryOption(dialog, 'Transfer: Rainy Day Savings').click();
 
   // A debit transfer asks where the money comes from, and can't come from the same account
   await expect(dialog.getByText('From account *')).toBeVisible();
@@ -563,7 +572,7 @@ test.describe('transfers between existing transactions (#89)', () => {
 
     await panel.getByRole('button', { name: 'Uncategorised' }).click();
     await page.getByPlaceholder('Search categories...').fill('transfer');
-    await page.getByRole('button', { name: 'Transfer: Rainy Day Savings' }).click();
+    await categoryOption(page, 'Transfer: Rainy Day Savings').click();
 
     // Nothing matched in savings, so the other side was created there
     await expect(panel.getByRole('button', { name: 'Not a transfer' })).toBeVisible();
@@ -637,7 +646,7 @@ test('categorises a transfer across the budget boundary without changing either 
   await expect(panel.getByText(/Transfer across the budget boundary/)).toBeVisible();
   await panel.getByRole('button', { name: 'Uncategorised', exact: true }).click();
   await page.getByPlaceholder('Search categories...').fill('Savings');
-  await page.getByRole('button', { name: /Savings$/ }).click();
+  await categoryOption(page, /Savings$/).click();
   await expect(panel.getByRole('button', { name: /Savings$/ })).toBeVisible();
   const [reviewed] = await api.transactions(`?account_id=${checking.id}`);
   expect(reviewed).toMatchObject({
@@ -1260,5 +1269,90 @@ test.describe('the payee field', () => {
     await field.press('Enter');
     await expect(field).toHaveValue('Corner Grocery');
     await expect(newForm(page)).toBeVisible();
+  });
+});
+
+// Today's category picker, pinned before it moves onto the shared searchable list (#267, plan
+// 02-10). Each test is a rule the other suites do not assert; plan 02-18's wrapper must pass them.
+test.describe('category picker', () => {
+  /** Opens the detail panel of a Groceries transaction and its category picker */
+  async function openPicker(page: Page, api: Api) {
+    const { checking } = await setup(api);
+    const groceries = await api.category('Groceries');
+    const tx = await api.createTransaction({
+      accountId: checking.id,
+      date: isoDay(),
+      amount: -1_250,
+      payeeName: 'Mock Bakery',
+      categoryId: groceries.id,
+    });
+    await open(page, `/accounts/${checking.id}`);
+    await row(page, 'Mock Bakery').click();
+    const panel = page.getByRole('complementary', { name: 'Transaction details' });
+    await panel.getByRole('button', { name: 'Groceries', exact: true }).click();
+    const search = page.getByRole('textbox', { name: 'Search categories' });
+    await expect(search).toBeFocused();
+    const categoryId = async () =>
+      (await api.transactions(`?account_id=${checking.id}`)).find((t) => t.id === tx.id)
+        ?.categoryId;
+    return { panel, search, categoryId, groceries };
+  }
+
+  test('Enter with nothing typed picks nothing and leaves the picker open', async ({
+    page,
+    api,
+  }) => {
+    const { search, categoryId, groceries } = await openPicker(page, api);
+    await page.keyboard.press('Enter');
+    await expect(search).toBeVisible();
+    await expect(search).toBeFocused();
+    expect(await categoryId()).toBe(groceries.id);
+  });
+
+  test('with a search typed the no-category row still shows, and clicking it clears the category', async ({
+    page,
+    api,
+  }) => {
+    const { panel, search, categoryId } = await openPicker(page, api);
+    await search.fill('gro');
+    // The search filters the categories (the panel's own field is also named Groceries)
+    await expect(categoryOption(panel, /Streaming Services/)).toHaveCount(0);
+    const none = categoryOption(panel, 'Uncategorised', { exact: true });
+    await expect(none).toBeVisible();
+    await none.click();
+    await expect.poll(categoryId).toBeNull();
+  });
+
+  test('ArrowDown from an empty search lands on the no-category row, and Enter picks it', async ({
+    page,
+    api,
+  }) => {
+    // Only the no-category row clears it, so the outcome shows where ArrowDown landed, with no
+    // reliance on how the picker marks its highlighted row
+    const { categoryId } = await openPicker(page, api);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect.poll(categoryId).toBeNull();
+  });
+
+  test('a click outside closes the picker with no change', async ({ page, api }) => {
+    const { panel, search, categoryId, groceries } = await openPicker(page, api);
+    await panel.getByText('Transaction details', { exact: true }).click();
+    await expect(search).toHaveCount(0);
+    await expect(panel).toBeVisible();
+    expect(await categoryId()).toBe(groceries.id);
+  });
+
+  test('Escape inside the Add transaction dialog closes only the picker', async ({ page, api }) => {
+    await setup(api);
+    await open(page, '/transactions?add=1');
+    const dialog = page.getByRole('dialog', { name: 'Add transaction' });
+    await dialog.getByRole('button', { name: /^Category:/ }).click();
+    const search = dialog.getByRole('textbox', { name: 'Search categories' });
+    await expect(search).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(search).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /^Category:/ })).toBeVisible();
   });
 });
