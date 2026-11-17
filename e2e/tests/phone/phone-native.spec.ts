@@ -168,11 +168,11 @@ test.describe('register', () => {
     const form = sheet.getByRole('form', { name: 'New transaction' });
     // 16px text, so iOS doesn't zoom in when a field is focused
     const fontSize = await form
-      .getByRole('textbox', { name: 'Payee' })
+      .getByRole('combobox', { name: 'Payee' })
       .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(fontSize).toBeGreaterThanOrEqual(16);
 
-    await form.getByRole('textbox', { name: 'Payee' }).fill('Big Box Store');
+    await form.getByRole('combobox', { name: 'Payee' }).fill('Big Box Store');
     // A decimal keypad, and a decimal comma works as well as a point
     const outflow = form.getByRole('textbox', { name: 'Outflow' });
     await expect(outflow).toHaveAttribute('inputmode', 'decimal');

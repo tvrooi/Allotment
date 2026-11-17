@@ -163,4 +163,18 @@ describe('Combobox clearing and messages', () => {
     expect(html).toContain('Pick a live account');
     expect(html).not.toContain('to continue');
   });
+
+  it("fieldClassName replaces the field's box and buttons with the caller's input classes", () => {
+    const html = render({ fieldClassName: 'block w-full bg-transparent text-sm' });
+    expect(classes(group(html))).toEqual(['w-full']);
+    expect(classes(input(html))).toEqual([
+      'min-w-0',
+      'flex-1',
+      'block',
+      'w-full',
+      'bg-transparent',
+      'text-sm',
+    ]);
+    expect(html).not.toContain('<button');
+  });
 });

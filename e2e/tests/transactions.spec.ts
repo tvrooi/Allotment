@@ -24,7 +24,12 @@ async function fillNewTransaction(
 ) {
   await page.getByRole('button', { name: 'Add Transaction' }).click();
   const form = newForm(page);
-  if (fields.payee) await form.getByRole('textbox', { name: 'Payee' }).fill(fields.payee);
+  if (fields.payee) {
+    const payee = form.getByRole('combobox', { name: 'Payee' });
+    await payee.fill(fields.payee);
+    // React Aria hide-outside: Tab closes the list (02-19 checkpoint decision, option 1)
+    await payee.press('Tab');
+  }
   if (fields.category) {
     await form.getByRole('combobox', { name: 'Category' }).selectOption({ label: fields.category });
   }
@@ -1111,7 +1116,7 @@ test.describe('the payee field', () => {
     await open(page, `/accounts/${checking.id}`);
     await page.getByRole('button', { name: 'Add Transaction' }).click();
     const form = newForm(page);
-    const field = form.getByRole('textbox', { name: 'Payee' });
+    const field = form.getByRole('combobox', { name: 'Payee' });
 
     await field.click();
     await expect(suggestion(page, 'Fuel Stop')).toBeVisible();
@@ -1167,7 +1172,7 @@ test.describe('the payee field', () => {
     await open(page, `/accounts/${checking.id}`);
     await row(page, 'Streamflix').click();
     const panel = page.getByRole('complementary', { name: 'Transaction details' });
-    const field = panel.getByRole('textbox', { name: 'Payee' });
+    const field = panel.getByRole('combobox', { name: 'Payee' });
 
     await field.fill('Night Market');
     await field.press('Enter');
@@ -1197,7 +1202,7 @@ test.describe('the payee field', () => {
     await open(page, `/accounts/${checking.id}`);
     await row(page, 'Streamflix').click();
     const panel = page.getByRole('complementary', { name: 'Transaction details' });
-    const field = panel.getByRole('textbox', { name: 'Payee' });
+    const field = panel.getByRole('combobox', { name: 'Payee' });
     // The field holds the payee's own name, so the list shows only that payee until typing
     await field.fill('corner');
     await expect(suggestion(page, 'Corner Grocery')).toBeVisible();
@@ -1205,7 +1210,10 @@ test.describe('the payee field', () => {
     await expect(panel).toBeHidden();
   });
 
-  test('in the phone sheet, Escape with suggestions open closes the sheet', async ({
+  // D-12, owner-approved 17 Nov 2026: before the shared Combobox this Escape closed the sheet
+  // with the list, losing what was typed; now it closes only the list, and a second Escape
+  // closes the sheet
+  test('in the phone sheet, Escape with suggestions open closes only the list', async ({
     page,
     api,
   }) => {
@@ -1215,10 +1223,42 @@ test.describe('the payee field', () => {
     await open(page, `/accounts/${checking.id}`);
     await page.getByRole('button', { name: 'Add Transaction' }).click();
     const sheet = page.getByRole('dialog', { name: 'New transaction' });
-    const field = sheet.getByRole('textbox', { name: 'Payee' });
+    const field = sheet.getByRole('combobox', { name: 'Payee' });
+    // Clicked first, as a person taps it: the click waits for the sheet to finish sliding in.
+    // A list closes when the sheet scrolls under it, which filling a field still moving does
     await field.click();
+    await field.fill('Corner');
     await expect(suggestion(page, 'Corner Grocery')).toBeVisible();
+    await expect(field).toHaveAttribute('aria-expanded', 'true');
+    await field.press('Escape');
+    await expect(suggestion(page, 'Corner Grocery')).toBeHidden();
+    // The sheet is still open, not fading out, and saves what was typed in it
+    await sheet.getByRole('textbox', { name: 'Outflow' }).fill('5');
+    await sheet.getByRole('button', { name: 'Save' }).click();
+    await expect(sheet).toBeHidden();
+    const [tx] = await api.transactions(`?account_id=${checking.id}`);
+    expect(tx).toMatchObject({ amount: -500, payeeName: 'Corner' });
+
+    // With the list closed, Escape closes the sheet
+    await page.getByRole('button', { name: 'Add Transaction' }).click();
+    await field.click();
+    await expect(field).toHaveAttribute('aria-expanded', 'true');
+    await field.press('Escape');
+    await expect(field).toHaveAttribute('aria-expanded', 'false');
     await field.press('Escape');
     await expect(sheet).toBeHidden();
+  });
+
+  test('ArrowDown then Enter picks the first suggestion', async ({ page, api }) => {
+    const { checking, savings } = await setup(api);
+    await seedPayees(api, savings.id, ['Corner Grocery', 'Corner Bakery']);
+    await open(page, `/accounts/${checking.id}`);
+    await page.getByRole('button', { name: 'Add Transaction' }).click();
+    const field = newForm(page).getByRole('combobox', { name: 'Payee' });
+    await field.fill('corner');
+    await field.press('ArrowDown');
+    await field.press('Enter');
+    await expect(field).toHaveValue('Corner Grocery');
+    await expect(newForm(page)).toBeVisible();
   });
 });

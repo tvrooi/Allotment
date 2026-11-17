@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { PayeeCombobox } from '../../components/transactions/PayeeCombobox';
 import { Combobox } from '../../components/ui/Combobox';
 import type { SelectOption } from '../../components/ui/Select';
+import type { Payee } from '../../types';
 import { GalleryCard, Specimen } from './Specimen';
 
 /** Sample account names: a user-grown list, which is what a Combobox is for (D-06) */
@@ -36,6 +38,45 @@ const LONG: SelectOption[] = [
   { value: 'short', label: 'Personal' },
 ];
 
+/** Twelve sample payees for the payee field, more than the eight it lists */
+const PAYEES: Payee[] = [
+  'Corner Grocery',
+  'Corner Bakery',
+  'Fuel Stop',
+  'Streamflix',
+  'City Council',
+  'Gym Co',
+  'Pharmacy',
+  'Bookshop',
+  'Corner Café',
+  'Bäckerei Müller',
+  'Hardware Barn',
+  'Zoo',
+].map((name, i) => ({
+  id: `payee-${i + 1}`,
+  name,
+  defaultCategoryId: null,
+  logo: null,
+  skipCategoryFollowup: 0,
+  createdAt: '2026-11-18T00:00:00.000Z',
+}));
+
+/** The payee field's value, starting from a typed name that matches no payee */
+function PayeeSpecimen() {
+  const [value, setValue] = useState<{ id: string | null; name: string }>({
+    id: null,
+    name: 'Night Market',
+  });
+  return (
+    <div>
+      <PayeeCombobox value={value} onChange={setValue} payees={PAYEES} />
+      <p data-testid="combobox-readout" className="mt-1 text-xs text-text-tertiary">
+        Payee: {value.name || 'none'}; id: {value.id ?? 'new'}
+      </p>
+    </div>
+  );
+}
+
 /** A controlled value, so each specimen keeps what is chosen in it */
 function useChoice(initial = '') {
   const [value, setValue] = useState(initial);
@@ -57,8 +98,8 @@ function useReported(initial = '', initialText = '') {
 /**
  * The shared Combobox in its five states, then custom values, opening on focus, caller-owned
  * filtering, empty states, a footer, zero, one and many options, clearing in both naming forms,
- * two options with one label and a long label (02-UI-SPEC.md, per-control item 6). Focus is the
- * specimen the keyboard tests Tab onto.
+ * two options with one label, a long label, and the payee field built on it (02-UI-SPEC.md,
+ * per-control item 6). Focus is the specimen the keyboard tests Tab onto.
  */
 export function ComboboxCard() {
   const def = useChoice();
@@ -193,6 +234,9 @@ export function ComboboxCard() {
       </Specimen>
       <Specimen control="Combobox" state="Long text">
         <Combobox label="Bills account" items={LONG} className="w-full max-w-sm" {...long} />
+      </Specimen>
+      <Specimen control="Combobox" state="Payee field">
+        <PayeeSpecimen />
       </Specimen>
     </GalleryCard>
   );
