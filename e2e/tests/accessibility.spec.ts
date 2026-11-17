@@ -235,6 +235,39 @@ test('a chart shows the keyboard focus ring, but not after a click', async ({ pa
   expect(await outline()).not.toBe('none');
 });
 
+// One focus ring (02-UI-SPEC D-03): the global outline sits in the base layer, so a field's own
+// focus utility wins and it shows only its own ring; a Button has none and keeps the global one
+test('a field shows one focus mark and a button keeps the global one', async ({ page, api }) => {
+  await api.createAccount('Checking', 100_000);
+  await open(page, '/goals');
+  await page.getByRole('button', { name: 'Add goal' }).first().click();
+  const goal = page.getByRole('dialog', { name: 'Add goal' });
+  const name = goal.getByLabel('Name', { exact: true });
+  await expect(name).toBeFocused();
+
+  // The shared Select (the Input's classes) is next in the Tab order after the name
+  const source = goal.getByLabel('Progress source');
+  await page.keyboard.press('Tab');
+  await expect(source).toBeFocused();
+  const field = await source.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { outline: s.outlineStyle, shadow: s.boxShadow };
+  });
+  expect(field.outline).toBe('none');
+  expect(field.shadow).not.toBe('none');
+
+  const cancel = goal.getByRole('button', { name: 'Cancel' });
+  await cancel.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(cancel).toBeFocused();
+  const button = await cancel.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { style: s.outlineStyle, width: s.outlineWidth, offset: s.outlineOffset };
+  });
+  expect(button).toEqual({ style: 'solid', width: '2px', offset: '3px' });
+});
+
 test('the row-end arrow and the hide-balances button have names and room to press', async ({
   page,
   api,
