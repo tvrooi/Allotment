@@ -60,8 +60,15 @@ Given in session t60 and confirmed by the owner in the orchestrator session (t4x
 - **02-06, 02-09:** each mentions MonthPicker or the range picker once; check the wording still
   holds.
 - **02-04:** its precondition reads `Owner gate: go`; this record says `go-with-changes`.
-- **Phases 3 and 4:** their CONTEXT, RESEARCH and UI-SPEC files expect MonthRangePicker to be
-  rebuilt there; they need updating when those phases are planned.
+- **Phases 3 and 4:** their CONTEXT, RESEARCH, PATTERNS and UI-SPEC files expect MonthRangePicker
+  to be left untouched there. That still holds (they need not touch it), but the reason is now
+  that Phase 2 (02-14) has already rebuilt it, with native month inputs on phones. Update the
+  wording when those phases are planned: 03-CONTEXT.md:108-110, 03-RESEARCH.md:46/128/137/278,
+  03-UI-SPEC.md:47/126, 04-UI-SPEC.md:47/125, 04-PATTERNS.md:55/392, 04-RESEARCH.md:189/231.
+
+Revision outcome (after this record): plan 02-14 rebuilds MonthRangePicker; scope splits added
+02-15 to 02-20; the owner also decided D-12 (Escape with a combobox list open closes only the
+list). See 02-CONTEXT.md and ROADMAP.md for the 20-plan order.
 
 The 36 accepted rows sit in screens that move in Phases 3 and 4. They do not change a Phase 2 plan
 unless the set needs a CurrencyInput mode those rows depend on; the re-plan checks this.
