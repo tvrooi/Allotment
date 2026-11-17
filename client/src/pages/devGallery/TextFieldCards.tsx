@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { CurrencyInput } from '../../components/ui/CurrencyInput';
 import { Field } from '../../components/ui/Field';
 import { errorClass } from '../../components/ui/fieldClasses';
 import { Input } from '../../components/ui/Input';
@@ -159,6 +160,25 @@ function InputCard() {
   );
 }
 
+/**
+ * CurrencyInput is the only amount field and is not rebuilt on Input; it is here so its
+ * placeholder's contrast is checked alongside the set's.
+ */
+function MoneyCard() {
+  const [empty, setEmpty] = useState(0);
+  const [filled, setFilled] = useState(12345);
+  return (
+    <GalleryCard title="Money entry (not part of the set)">
+      <Specimen control="CurrencyInput" state="Empty">
+        <CurrencyInput aria-label="Amount" value={empty} onChange={setEmpty} />
+      </Specimen>
+      <Specimen control="CurrencyInput" state="Filled">
+        <CurrencyInput aria-label="Opening balance" value={filled} onChange={setFilled} />
+      </Specimen>
+    </GalleryCard>
+  );
+}
+
 /** The text foundation of the shared set: Label, Field and Input (02-UI-SPEC.md items 1 to 3) */
 export function TextFieldCards() {
   return (
@@ -166,6 +186,7 @@ export function TextFieldCards() {
       <LabelCard />
       <FieldCard />
       <InputCard />
+      <MoneyCard />
     </>
   );
 }
