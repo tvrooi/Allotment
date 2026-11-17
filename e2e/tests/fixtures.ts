@@ -225,3 +225,35 @@ export async function chooseOption(field: Locator, name: string) {
   await list.getByRole('option', { name, exact: true }).click();
   await expect(list).toHaveCount(0);
 }
+
+/** A date field's scope: the page, or a dialog, form or row holding the field */
+type Scope = Page | Locator;
+
+/**
+ * The one way specs enter a date (D-07), into the shared DatePicker
+ * (client/src/components/ui/DatePicker.tsx) at any width, and into the native date fields that
+ * have not moved onto it yet. `name` is the field's accessible name and `iso` a YYYY-MM-DD day.
+ * A native date input (a phone's DatePicker, or an older field) is filled with the day as it is.
+ * Otherwise it finds the date group by role and name and types the year, then the month, then
+ * the day into the segments marked with those `data-type`s, so it works in every Date format
+ * preference's segment order (the day last, so a short month never clips it).
+ */
+export async function fillDate(scope: Scope, name: string, iso: string) {
+  const native = scope.getByLabel(name, { exact: true }).and(scope.locator('input[type="date"]'));
+  if ((await native.count()) > 0) {
+    await native.fill(iso);
+    return;
+  }
+  const [year, month, day] = iso.split('-');
+  const group = scope.getByRole('group', { name, exact: true });
+  for (const [type, digits] of [
+    ['year', year],
+    ['month', month],
+    ['day', day],
+  ] as const) {
+    const segment = group.locator(`[data-type="${type}"]`);
+    await segment.click();
+    await expect(segment).toBeFocused();
+    await segment.page().keyboard.type(digits);
+  }
+}

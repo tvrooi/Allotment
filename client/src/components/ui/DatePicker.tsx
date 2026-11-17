@@ -1,5 +1,6 @@
 import { parseDate, type CalendarDate } from '@internationalized/date';
 import { ChevronLeft, ChevronRight, CalendarDays, X } from 'lucide-react';
+import { useId, type ReactNode } from 'react';
 import {
   Button as AriaButton,
   Calendar,
@@ -15,25 +16,17 @@ import {
   Group,
   Heading,
   I18nProvider,
-  Label,
   Popover,
 } from 'react-aria-components';
 import { useIsPhone } from '../../hooks/useIsPhone';
-import { usePreferencesStore, type DateFormatOption } from '../../store/preferencesStore';
+import { usePreferencesStore } from '../../store/preferencesStore';
+import { segmentLocale } from './dateSegments';
+import { FieldDescription, FieldErrorText } from './Field';
+import { errorClass, fieldBase, fieldStates, helpClass, labelClass } from './fieldClasses';
+import { fieldSubject, requiredMessage } from './fieldMessages';
+import { Label } from './Label';
 
-/**
- * The language whose day/month/year order matches the Date format preference, so the typed
- * segments read the way every other date in the app does. Dotted dates keep the device's own
- * language, which is where that preference came from.
- */
-function localeFor(format: DateFormatOption): string {
-  if (format === 'dd/MM/yyyy') return 'en-AU';
-  if (format === 'yyyy-MM-dd') return 'en-CA';
-  if (format === 'dd.MM.yyyy') return navigator.language;
-  return 'en-US';
-}
-
-const toCalendarDate = (value: string): CalendarDate | null => {
+const toCalendarDate = (value: string | undefined): CalendarDate | null => {
   try {
     return value ? parseDate(value) : null;
   } catch {
@@ -44,90 +37,131 @@ const toCalendarDate = (value: string): CalendarDate | null => {
 interface Props {
   /** A real YYYY-MM-DD day, or '' for none */
   value: string;
+  /** A complete day as YYYY-MM-DD; a cleared or half-typed one as '' */
   onChange: (value: string) => void;
   label: string;
   /** Clearing is offered when the date is optional */
   optional?: boolean;
+  /** Earliest allowed day, YYYY-MM-DD, itself allowed */
   minValue?: string;
+  /** Latest allowed day, YYYY-MM-DD, itself allowed */
   maxValue?: string;
+  id?: string;
+  description?: ReactNode;
+  errorMessage?: ReactNode;
+  /** Names the subject of the Clear button and the default required line instead of the label */
+  errorLabel?: string;
+  isDisabled?: boolean;
+  isInvalid?: boolean;
+  /** Focusable and announced, but the value cannot change and the calendar does not open */
+  isReadOnly?: boolean;
+  isRequired?: boolean;
+  /** Added to the field's outer box; full width unless the caller gives its own */
+  className?: string;
 }
 
 const iconButton =
-  'flex items-center justify-center rounded-md text-text-tertiary hover:text-text hover:bg-hover outline-none focus-visible:ring-2 focus-visible:ring-brand-600';
+  'flex size-8 shrink-0 items-center justify-center rounded-md text-text-tertiary hover:text-text hover:bg-hover outline-none focus-visible:ring-2 focus-visible:ring-brand-600 disabled:text-text-disabled disabled:hover:bg-transparent disabled:cursor-not-allowed';
 
 /**
- * A date field with a calendar (React Aria, after shadcn's aria calendar, in Allotment's
- * tokens). Values stay YYYY-MM-DD strings, as everywhere else. Phones keep the native picker,
- * which their keyboards and wheels already do well.
+ * The trigger group: a field's box (02-UI-SPEC.md, per-control item 10), with 4 px after the
+ * trailing buttons, the ring on focus-within and the shared disabled, read-only and invalid looks
  */
-export function DatePicker({ value, onChange, label, optional, minValue, maxValue }: Props) {
+const groupClass = `${fieldStates} flex items-center gap-1 w-full h-10 pl-3 pr-1 rounded-md border border-border bg-surface text-sm text-text outline-none transition-colors focus-within:border-brand-600 focus-within:ring-1 focus-within:ring-brand-600 data-[invalid]:focus-within:border-negative data-[invalid]:focus-within:ring-negative`;
+
+/**
+ * The shared DatePicker (02-UI-SPEC.md, per-control item 10; D-04, D-07, D-08). On desktop it is
+ * React Aria's DatePicker: day, month and year segments typed in the Date format preference's
+ * order (segmentLocale), and a calendar popover. On phones (under 768 px) it is the native date
+ * input, which their keyboards and wheels already do well. Both take and give a YYYY-MM-DD
+ * string, '' for none; a half-typed date is never a value.
+ */
+export function DatePicker(props: Props) {
+  const {
+    value,
+    onChange,
+    label,
+    optional,
+    minValue,
+    maxValue,
+    id,
+    description,
+    errorMessage,
+    errorLabel,
+    isDisabled = false,
+    isInvalid = false,
+    isReadOnly = false,
+    isRequired = false,
+    className = 'w-full',
+  } = props;
   const isPhone = useIsPhone();
   const format = usePreferencesStore((s) => s.dateFormat);
-  const labelClass = 'block text-sm font-medium text-text-secondary mb-1.5';
+  const subject = fieldSubject({ errorLabel, label });
+  const error = errorMessage ?? (isRequired ? requiredMessage('choice', subject) : undefined);
+  const invalid = isInvalid;
 
   if (isPhone)
-    return (
-      <label className="block">
-        <span className={labelClass}>{label}</span>
-        <input
-          type="date"
-          value={value}
-          min={minValue}
-          max={maxValue}
-          onChange={(e) => onChange(e.target.value)}
-          className="w-full min-h-11 px-3 py-2 text-base border border-border rounded-md bg-surface text-text focus:outline-none focus:ring-1 focus:ring-brand-600 focus:border-brand-600"
-        />
-      </label>
-    );
+    return <NativeDate {...props} className={className} error={invalid ? error : undefined} />;
 
   return (
-    <I18nProvider locale={localeFor(format)}>
+    <I18nProvider locale={segmentLocale(format)}>
       <AriaDatePicker
+        id={id}
         value={toCalendarDate(value)}
-        // A CalendarDate writes itself as a real YYYY-MM-DD day
+        // A CalendarDate writes itself as a real YYYY-MM-DD day; a cleared one is null
         onChange={(d) => onChange(d ? d.toString() : '')}
-        minValue={toCalendarDate(minValue ?? '') ?? undefined}
-        maxValue={toCalendarDate(maxValue ?? '') ?? undefined}
-        className="group w-full"
+        minValue={toCalendarDate(minValue) ?? undefined}
+        maxValue={toCalendarDate(maxValue) ?? undefined}
+        isDisabled={isDisabled}
+        isReadOnly={isReadOnly}
+        isRequired={isRequired}
+        isInvalid={invalid}
+        // Required marks the field and shows the line; it never blocks a form's native submit
+        validationBehavior="aria"
+        className={`group flex flex-col gap-1 ${className}`}
       >
-        <Label className={labelClass}>{label}</Label>
-        <Group className="flex items-center gap-1 w-full h-10 pl-3 pr-1 text-sm border border-border rounded-md bg-surface text-text focus-within:ring-1 focus-within:ring-brand-600 focus-within:border-brand-600 group-data-[invalid]:border-negative">
+        <Label elementType="span" isRequired={isRequired}>
+          {label}
+        </Label>
+        <Group isDisabled={isDisabled} isReadOnly={isReadOnly} className={groupClass}>
           <DateInput className="flex flex-1 min-w-0 tabular-nums">
             {(segment) => (
               <DateSegment
                 segment={segment}
-                className="rounded-sm px-0.5 outline-none text-text data-[placeholder]:text-text-tertiary data-[type=literal]:px-0 data-[type=literal]:text-text-tertiary focus:bg-brand-100 focus:text-text"
+                className="rounded-sm px-1 outline-none data-[placeholder]:text-text-tertiary data-[type=literal]:px-0 data-[type=literal]:text-text-tertiary focus:bg-brand-100 focus:text-text"
               />
             )}
           </DateInput>
-          {optional && value && (
+          {optional && value && !isDisabled && !isReadOnly && (
             <AriaButton
-              aria-label={`Clear ${label.toLowerCase()}`}
+              aria-label={`Clear ${subject}`}
               // Not a calendar slot: it empties the field instead of opening the calendar
               slot={null}
               onPress={() => onChange('')}
-              className={`${iconButton} size-8`}
+              className={iconButton}
             >
               <X size={14} aria-hidden />
             </AriaButton>
           )}
-          <AriaButton aria-label="Choose from a calendar" className={`${iconButton} size-8`}>
+          <AriaButton aria-label="Choose from a calendar" className={iconButton}>
             <CalendarDays size={16} aria-hidden />
           </AriaButton>
         </Group>
+        {description != null && <FieldDescription>{description}</FieldDescription>}
+        {error != null && <FieldErrorText>{error}</FieldErrorText>}
         <Popover
           placement="bottom end"
-          offset={6}
+          offset={4}
           className="rounded-lg border border-border-light bg-surface shadow-card outline-none data-[entering]:animate-menu-in"
         >
           <Dialog className="p-3 outline-none">
             <Calendar className="w-fit">
               <header className="flex items-center justify-between gap-2 mb-2">
-                <AriaButton slot="previous" className={`${iconButton} size-8`}>
+                <AriaButton slot="previous" aria-label="Previous month" className={iconButton}>
                   <ChevronLeft size={16} aria-hidden />
                 </AriaButton>
-                <Heading className="text-sm font-semibold text-text" />
-                <AriaButton slot="next" className={`${iconButton} size-8`}>
+                <Heading className="text-sm font-medium text-text" />
+                <AriaButton slot="next" aria-label="Next month" className={iconButton}>
                   <ChevronRight size={16} aria-hidden />
                 </AriaButton>
               </header>
@@ -143,7 +177,7 @@ export function DatePicker({ value, onChange, label, optional, minValue, maxValu
                   {(date) => (
                     <CalendarCell
                       date={date}
-                      className="flex size-9 items-center justify-center rounded-md text-sm tabular-nums text-text cursor-default outline-none hover:bg-hover data-[outside-month]:text-text-disabled data-[disabled]:text-text-disabled data-[disabled]:hover:bg-transparent data-[unavailable]:line-through data-[today]:font-semibold data-[today]:ring-1 data-[today]:ring-inset data-[today]:ring-border data-[selected]:bg-brand-600 data-[selected]:text-brand-contrast data-[selected]:ring-0 data-[focus-visible]:ring-2 data-[focus-visible]:ring-brand-600"
+                      className="relative flex size-9 items-center justify-center rounded-md text-sm tabular-nums text-text cursor-default outline-none hover:bg-hover data-[outside-month]:text-text-disabled data-[disabled]:text-text-disabled data-[disabled]:hover:bg-transparent data-[unavailable]:line-through data-[today]:font-medium data-[today]:ring-1 data-[today]:ring-inset data-[today]:ring-border data-[selected]:bg-brand-600 data-[selected]:text-brand-contrast data-[selected]:ring-0 data-[focus-visible]:z-10 data-[focus-visible]:ring-2 data-[focus-visible]:ring-brand-600"
                     />
                   )}
                 </CalendarGridBody>
@@ -153,5 +187,70 @@ export function DatePicker({ value, onChange, label, optional, minValue, maxValu
         </Popover>
       </AriaDatePicker>
     </I18nProvider>
+  );
+}
+
+/**
+ * The phone branch: a native date input inside its label, so tapping either opens the phone's
+ * own picker. Help and error lines are tied to it by id, as a Field ties them.
+ */
+function NativeDate({
+  value,
+  onChange,
+  label,
+  minValue,
+  maxValue,
+  id,
+  description,
+  error,
+  isDisabled,
+  isInvalid,
+  isReadOnly,
+  isRequired,
+  className,
+}: Props & { error: ReactNode }) {
+  const lineId = useId();
+  const describedBy = [
+    description != null ? `${lineId}-description` : '',
+    error != null ? `${lineId}-error` : '',
+  ].filter(Boolean);
+  return (
+    <div className={`flex flex-col gap-1 ${className}`}>
+      <label className="flex flex-col gap-1">
+        <span className={`${labelClass} break-words`}>
+          {label}
+          {isRequired && (
+            <span aria-hidden="true" className="ml-1 text-negative">
+              *
+            </span>
+          )}
+        </span>
+        <input
+          type="date"
+          id={id}
+          value={value}
+          min={minValue}
+          max={maxValue}
+          // A cleared or unfinished native date reads as '', the same as on desktop
+          onChange={(e) => onChange(e.target.value)}
+          disabled={isDisabled}
+          readOnly={isReadOnly}
+          required={isRequired}
+          aria-invalid={isInvalid || error != null || undefined}
+          aria-describedby={describedBy.length ? describedBy.join(' ') : undefined}
+          className={`${fieldBase} ${fieldStates} w-full min-h-11 text-base`}
+        />
+      </label>
+      {description != null && (
+        <p id={`${lineId}-description`} className={`${helpClass} break-words`}>
+          {description}
+        </p>
+      )}
+      {error != null && (
+        <p id={`${lineId}-error`} className={`${errorClass} break-words`}>
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
