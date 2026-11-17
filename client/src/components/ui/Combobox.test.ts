@@ -88,4 +88,79 @@ describe('Combobox', () => {
     expect(id).toBeTruthy();
     expect(attr(input(html), 'aria-describedby')?.split(' ')).toContain(id);
   });
+
+  it('takes extra classes on the input, for a wrapper with its own text size', () => {
+    expect(classes(input(render({ inputClassName: 'text-base' })))).toContain('text-base');
+  });
+});
+
+describe('Combobox clearing and messages', () => {
+  const clear = (html: string) => html.match(/<button[^>]*aria-label="(Clear [^"]*)"/)?.[1];
+
+  it('an optional Combobox with a value has a Clear button named by its visible label', () => {
+    const html = render({ optional: true, value: 'savings' });
+    expect(clear(html)).toBe('Clear Account');
+    expect(html).not.toContain('undefined');
+  });
+
+  it('named only by aria-label, the Clear button names that', () => {
+    const html = render({
+      label: undefined,
+      'aria-label': 'Payee',
+      optional: true,
+      value: 'savings',
+    });
+    expect(clear(html)).toBe('Clear Payee');
+    expect(html).not.toContain('undefined');
+  });
+
+  it('errorLabel names the Clear button when given', () => {
+    expect(clear(render({ optional: true, value: 'savings', errorLabel: 'the account' }))).toBe(
+      'Clear the account',
+    );
+  });
+
+  it('a caller-owned custom text counts as a value to clear', () => {
+    expect(clear(render({ optional: true, allowsCustomValue: true, inputValue: 'Cash jar' }))).toBe(
+      'Clear Account',
+    );
+  });
+
+  it('there is no Clear button with no value, when not optional, disabled or read-only', () => {
+    expect(clear(render({ optional: true }))).toBeUndefined();
+    expect(clear(render({ value: 'savings' }))).toBeUndefined();
+    expect(clear(render({ optional: true, value: 'savings', isDisabled: true }))).toBeUndefined();
+    expect(clear(render({ optional: true, value: 'savings', isReadOnly: true }))).toBeUndefined();
+  });
+
+  it('the Clear and chevron buttons are 44 px targets on phones', () => {
+    const html = render({ optional: true, value: 'savings' });
+    const buttons = [...html.matchAll(/<button([^>]*)>/g)].map(([, tag]) => classes(tag));
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons)
+      expect(button).toEqual(expect.arrayContaining(['max-md:min-h-11', 'max-md:min-w-11']));
+  });
+
+  it('a required, invalid Combobox with no message names its visible label', () => {
+    const html = render({ isRequired: true, isInvalid: true });
+    expect(html).toContain('Select Account to continue');
+    expect(html).not.toContain('undefined');
+  });
+
+  it('a required, invalid Combobox named only by aria-label names that', () => {
+    const html = render({
+      label: undefined,
+      'aria-label': 'Payee',
+      isRequired: true,
+      isInvalid: true,
+    });
+    expect(html).toContain('Select Payee to continue');
+    expect(html).not.toContain('undefined');
+  });
+
+  it('a supplied errorMessage wins over the default line', () => {
+    const html = render({ isRequired: true, isInvalid: true, errorMessage: 'Pick a live account' });
+    expect(html).toContain('Pick a live account');
+    expect(html).not.toContain('to continue');
+  });
 });

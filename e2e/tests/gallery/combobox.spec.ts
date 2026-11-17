@@ -111,3 +111,160 @@ test('the Combobox looks like an Input in each state', async ({ page }) => {
   await field(page, 'Default').focus();
   await expect(box('Default')).toHaveCSS('box-shadow', ring);
 });
+
+/** A specimen's readout line, which shows what the Combobox reported to its caller */
+const readout = (page: Page, state: string) =>
+  specimen(page, 'Combobox', state).getByTestId('combobox-readout');
+
+test('without custom values the field returns to the chosen label; with them it keeps the text', async ({
+  page,
+}) => {
+  await openGallery(page);
+  const def = field(page, 'Default');
+  await def.fill('sav');
+  await page.getByRole('listbox').getByRole('option', { name: 'Savings', exact: true }).click();
+  await expect(def).toHaveValue('Savings');
+  await def.fill('Something else');
+  await page.keyboard.press('Tab');
+  await expect(def).toHaveValue('Savings');
+
+  const custom = field(page, 'Custom value');
+  await custom.fill('Cash jar');
+  await page.keyboard.press('Tab');
+  await expect(custom).toHaveValue('Cash jar');
+  await expect(readout(page, 'Custom value')).toHaveText('Text: Cash jar; value: none');
+});
+
+test('menuTrigger focus opens the list when the field takes focus', async ({ page }) => {
+  await openGallery(page);
+  await field(page, 'Opens on focus').focus();
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(6);
+  await page.keyboard.press('Escape');
+});
+
+test('filter false shows exactly the caller’s items', async ({ page }) => {
+  await openGallery(page);
+  await field(page, 'Caller filters').fill('zz');
+  const list = page.getByRole('listbox');
+  await expect(list.getByRole('option')).toHaveText(['Everyday', 'Savings', 'Joint bills']);
+  await page.keyboard.press('Escape');
+});
+
+test('no match shows the empty line and its help; a custom empty state replaces it', async ({
+  page,
+}) => {
+  await openGallery(page);
+  await field(page, 'Default').fill('qqq');
+  const list = page.getByRole('listbox');
+  await expect(list).toContainText('No matching options');
+  await expect(list).toContainText(
+    'Type a different search term or clear the filter to see all choices.',
+  );
+  await page.keyboard.press('Escape');
+
+  await field(page, 'Custom empty state').fill('qqq');
+  await expect(page.getByText('No account has that name yet', { exact: true })).toBeVisible();
+  await expect(page.getByText('No matching options')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+});
+
+test('a footer shows below the list, even when the list is empty', async ({ page }) => {
+  await openGallery(page);
+  const footer = page.getByText('Add accounts in Settings', { exact: true });
+  await specimen(page, 'Combobox', 'Footer').getByRole('button').click();
+  await expect(page.getByRole('listbox')).toContainText('No matching options');
+  await expect(footer).toBeVisible();
+  const listBox = (await page.getByRole('listbox').boundingBox())!;
+  expect((await footer.boundingBox())!.y).toBeGreaterThanOrEqual(listBox.y + listBox.height - 1);
+  await page.keyboard.press('Escape');
+});
+
+test('zero options say so; one is never chosen for you; forty scroll inside', async ({ page }) => {
+  await openGallery(page);
+  const list = page.getByRole('listbox');
+  await specimen(page, 'Combobox', 'No options').getByRole('button').click();
+  await expect(list).toContainText('No matching options');
+  await expect(list.getByRole('option')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  const one = field(page, 'One option');
+  await specimen(page, 'Combobox', 'One option').getByRole('button').click();
+  await expect(list.getByRole('option')).toHaveCount(1);
+  await expect(list.getByRole('option', { selected: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(one).toHaveValue('');
+
+  await specimen(page, 'Combobox', 'Many options').getByRole('button').click();
+  await expect(list.getByRole('option')).toHaveCount(40);
+  expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  expect((await list.boundingBox())!.height).toBeLessThanOrEqual(288);
+  await page.keyboard.press('Escape');
+});
+
+test('Clear empties an optional Combobox, and is named by its subject in both forms', async ({
+  page,
+}) => {
+  await openGallery(page);
+  const row = specimen(page, 'Combobox', 'Optional');
+  await expect(field(page, 'Optional')).toHaveValue('Savings');
+  await row.getByRole('button', { name: 'Clear Account', exact: true }).click();
+  await expect(field(page, 'Optional')).toHaveValue('');
+  await expect(readout(page, 'Optional')).toHaveText('Text: ; value: none');
+  await expect(row.getByRole('button', { name: /^Clear/ })).toHaveCount(0);
+
+  const named = specimen(page, 'Combobox', 'Named by aria-label');
+  await expect(named.getByRole('button', { name: 'Clear Payee', exact: true })).toBeVisible();
+  const required = specimen(page, 'Combobox', 'Required');
+  await expect(required.getByText('Select Payee to continue', { exact: true })).toBeVisible();
+  await expect(required.getByRole('combobox')).toHaveAccessibleDescription(
+    'Select Payee to continue',
+  );
+  const card = page.getByRole('region', { name: 'Combobox', exact: true });
+  await expect(card).not.toContainText('undefined');
+  for (const button of await card.getByRole('button').all())
+    expect(await button.getAttribute('aria-label')).not.toContain('undefined');
+});
+
+test('options keep the caller’s order, and two with one label are chosen by value', async ({
+  page,
+}) => {
+  await openGallery(page);
+  await specimen(page, 'Combobox', 'Same label').getByRole('button').click();
+  const list = page.getByRole('listbox');
+  await expect(list.getByRole('option')).toHaveText(['Savings', 'Savings', 'Everyday']);
+  await list.getByRole('option').nth(1).click();
+  await expect(readout(page, 'Same label')).toHaveText('Text: Savings; value: savings-bank');
+});
+
+test('a long label truncates on one line', async ({ page }) => {
+  await openGallery(page);
+  const longField = field(page, 'Long text');
+  expect(await longField.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await specimen(page, 'Combobox', 'Long text').getByRole('button').click();
+  const option = page.getByRole('listbox').getByRole('option').first().locator('.truncate');
+  expect(await option.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await page.keyboard.press('Escape');
+});
+
+test('on a phone, rows and buttons are 44 px and nothing is wider than the screen', async ({
+  page,
+}) => {
+  await openGallery(page, { width: 390 });
+  const row = specimen(page, 'Combobox', 'Optional');
+  for (const button of [
+    row.getByRole('button', { name: 'Clear Account' }),
+    row.getByRole('button').last(),
+  ]) {
+    const box = (await button.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+  await specimen(page, 'Combobox', 'Long text').getByRole('button').click();
+  const list = page.getByRole('listbox');
+  for (const option of await list.getByRole('option').all())
+    expect((await option.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const popover = list.locator('xpath=..');
+  expect((await popover.boundingBox())!.width).toBeLessThanOrEqual(390 - 16);
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
