@@ -73,22 +73,24 @@ Node 24 only. Never set `E2E_SKIP_BUILD=1`. The `gallery` Playwright project doe
 | 2-10-01 | 02-10 | 13 | WAVG-02, WAVG-03 | T-02-24, T-02-26 | N/A | e2e | `npm --prefix e2e test -- --project=gallery tests/gallery/pickers.spec.ts` (first of 5) | ❌ W0 (written by this plan) | ⬜ pending |
 | 2-10-02 | 02-10 | 13 | WAVG-02, WAVG-03 | T-02-24, T-02-26 | N/A | unit | `npm --prefix client test -- src/components/transactions/CategoryPicker.test.ts` (first of 4) | ❌ W0 (written by this plan) | ⬜ pending |
 | 2-17-01 | 02-17 | 14 | WAVG-02, WAVG-03 | T-02-41 | N/A | e2e | `npm --prefix e2e test -- --project=desktop tests/review.spec.ts tests/review-payees.spec.ts tests/review-undo.spec.ts` (first of 4) | ✅ | ⬜ pending |
-| 2-17-02 | 02-17 | 14 | WAVG-02, WAVG-03 | T-02-41 | N/A | e2e | the task's verify block in 02-17-PLAN.md (5 checks; the first is too long to quote) | ✅ | ⬜ pending |
-| 2-18-01 | 02-18 | 15 | WAVG-02, WAVG-03 | T-02-24, T-02-25, T-02-41 | N/A | e2e | the task's verify block in 02-18-PLAN.md (2 checks; the first is too long to quote) | ✅ | ⬜ pending |
-| 2-18-02 | 02-18 | 15 | WAVG-02, WAVG-03 | T-02-24, T-02-25, T-02-41 | N/A | unit | `npm --prefix client test -- src/components/transactions/CategoryPicker.test.ts src/components/ui/Combobox.test.ts` (first of 5) | ✅ (written by plan 02-10) | ⬜ pending |
-| 2-18-03 | 02-18 | 15 | WAVG-02, WAVG-03 | T-02-24, T-02-25, T-02-41 | Categories picked only as chosen, on every screen | e2e | the task's verify block in 02-18-PLAN.md (5 checks; the first is too long to quote) | ✅ | ⬜ pending |
-| 2-13-01 | 02-13 | 16 | WAVG-02, WAVG-03 | T-02-34, T-02-35 | N/A | unit | `npm --prefix client test -- src/components/ui/Checkbox.test.ts` (first of 3) | ❌ W0 (written by this plan) | ⬜ pending |
-| 2-13-02 | 02-13 | 16 | WAVG-02, WAVG-03 | T-02-34, T-02-35 | N/A | unit | `npm --prefix client test -- src/components/ui/RadioGroup.test.ts` (first of 2) | ❌ W0 (written by this plan) | ⬜ pending |
-| 2-13-03 | 02-13 | 16 | WAVG-02, WAVG-03 | T-02-34, T-02-35 | N/A | unit | `npm --prefix client test -- src/components/ui/Switch.test.ts` (first of 6) | ❌ W0 (written by this plan) | ⬜ pending |
-| 2-14-01 | 02-14 | 17 | WAVG-02, WAVG-03 | T-02-36, T-02-37 | A month range never ends before it starts | unit | `npm --prefix client test -- src/utils/dateRange.test.ts src/components/ui/MonthPicker.test.ts` (first of 6) | ❌ W0 (written by this plan) | ⬜ pending |
-| 2-14-02 | 02-14 | 17 | WAVG-02, WAVG-03 | T-02-36, T-02-37 | N/A | unit | `npm --prefix client test -- src/components/ui/MonthRangePicker.test.ts src/components/ui/` (first of 3) | ❌ W0 (written by this plan) | ⬜ pending |
-| 2-14-03 | 02-14 | 17 | WAVG-02, WAVG-03 | T-02-36, T-02-37 | N/A | e2e | `npm --prefix e2e test -- --project=phone tests/phone/phone-native.spec.ts` (first of 4) | ✅ | ⬜ pending |
-| 2-11-01 | 02-11 | 18 | WAVG-03, WAVG-04 | T-02-27, T-02-28, T-02-29 | N/A | e2e | `npm --prefix e2e test -- --project=gallery tests/gallery/matrix.spec.ts` (first of 3) | ❌ W0 (written by this plan) | ⬜ pending |
-| 2-11-02 | 02-11 | 18 | WAVG-03, WAVG-04 | T-02-27, T-02-28, T-02-29 | N/A | e2e | `npm --prefix e2e test -- --project=gallery tests/gallery/overlays.spec.ts` (first of 3) | ❌ W0 (written by this plan) | ⬜ pending |
-| 2-11-03 | 02-11 | 18 | WAVG-03, WAVG-04 | T-02-27, T-02-28, T-02-29 | N/A | e2e (Linux container) | `bash e2e/gallery-baselines.sh && bash e2e/gallery-baselines.sh` (first of 4) | ✅ | ⬜ pending |
-| 2-12-01 | 02-12 | 19 | WAVG-02, WAVG-03, WAVG-04 | T-02-30, T-02-31, T-02-32, T-02-33 | N/A | docs or source check | the task's verify block in 02-12-PLAN.md (8 checks; the first is too long to quote) | ✅ | ⬜ pending |
-| 2-12-02 | 02-12 | 19 | WAVG-02, WAVG-03, WAVG-04 | T-02-30, T-02-31, T-02-32, T-02-33 | N/A | unit | `npm --prefix client test && npm --prefix client run build` (first of 11) | ✅ | ⬜ pending |
-| 2-12-03 | 02-12 | 19 | WAVG-02, WAVG-03, WAVG-04 | T-02-30, T-02-31, T-02-32, T-02-33 | N/A | docs or source check | the task's verify block in 02-12-PLAN.md (4 checks; the first is too long to quote) | ✅ | ⬜ pending |
+| 2-17-02 | 02-17 | 14 | WAVG-02, WAVG-03 | T-02-41 | N/A | e2e | `npm --prefix e2e test -- --project=desktop tests/payees.spec.ts tests/rules.spec.ts tests/recurring.spec.ts` (first of 4) | ✅ | ⬜ pending |
+| 2-20-01 | 02-20 | 15 | WAVG-02, WAVG-03 | T-02-41 | N/A | e2e | `npm --prefix e2e test -- --project=desktop tests/first-import.spec.ts tests/freshness.spec.ts tests/polish.spec.ts tests/recover.spec.ts` (first of 3) | ✅ | ⬜ pending |
+| 2-20-02 | 02-20 | 15 | WAVG-02, WAVG-03 | T-02-41 | N/A | e2e | `npm --prefix e2e test -- --project=phone tests/phone/phone-native.spec.ts tests/phone/polish-phone.spec.ts` (first of 3) | ✅ | ⬜ pending |
+| 2-18-01 | 02-18 | 16 | WAVG-02, WAVG-03 | T-02-24, T-02-25, T-02-41 | N/A | e2e | the task's verify block in 02-18-PLAN.md (2 checks; the first is too long to quote) | ✅ | ⬜ pending |
+| 2-18-02 | 02-18 | 16 | WAVG-02, WAVG-03 | T-02-24, T-02-25, T-02-41 | N/A | unit | `npm --prefix client test -- src/components/transactions/CategoryPicker.test.ts src/components/ui/Combobox.test.ts` (first of 5) | ✅ (written by plan 02-10) | ⬜ pending |
+| 2-18-03 | 02-18 | 16 | WAVG-02, WAVG-03 | T-02-24, T-02-25, T-02-41 | Categories picked only as chosen, on every screen | e2e | the task's verify block in 02-18-PLAN.md (5 checks; the first is too long to quote) | ✅ | ⬜ pending |
+| 2-13-01 | 02-13 | 17 | WAVG-02, WAVG-03 | T-02-34, T-02-35 | N/A | unit | `npm --prefix client test -- src/components/ui/Checkbox.test.ts` (first of 3) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-13-02 | 02-13 | 17 | WAVG-02, WAVG-03 | T-02-34, T-02-35 | N/A | unit | `npm --prefix client test -- src/components/ui/RadioGroup.test.ts` (first of 2) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-13-03 | 02-13 | 17 | WAVG-02, WAVG-03 | T-02-34, T-02-35 | N/A | unit | `npm --prefix client test -- src/components/ui/Switch.test.ts` (first of 6) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-14-01 | 02-14 | 18 | WAVG-02, WAVG-03 | T-02-36, T-02-37 | A month range never ends before it starts | unit | `npm --prefix client test -- src/utils/dateRange.test.ts src/components/ui/MonthPicker.test.ts` (first of 6) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-14-02 | 02-14 | 18 | WAVG-02, WAVG-03 | T-02-36, T-02-37 | N/A | unit | `npm --prefix client test -- src/components/ui/MonthRangePicker.test.ts src/components/ui/` (first of 3) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-14-03 | 02-14 | 18 | WAVG-02, WAVG-03 | T-02-36, T-02-37 | N/A | e2e | `npm --prefix e2e test -- --project=phone tests/phone/phone-native.spec.ts` (first of 4) | ✅ | ⬜ pending |
+| 2-11-01 | 02-11 | 19 | WAVG-03, WAVG-04 | T-02-27, T-02-28, T-02-29 | N/A | e2e | `npm --prefix e2e test -- --project=gallery tests/gallery/matrix.spec.ts` (first of 3) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-11-02 | 02-11 | 19 | WAVG-03, WAVG-04 | T-02-27, T-02-28, T-02-29 | N/A | e2e | `npm --prefix e2e test -- --project=gallery tests/gallery/overlays.spec.ts` (first of 3) | ❌ W0 (written by this plan) | ⬜ pending |
+| 2-11-03 | 02-11 | 19 | WAVG-03, WAVG-04 | T-02-27, T-02-28, T-02-29 | N/A | e2e (Linux container) | `bash e2e/gallery-baselines.sh && bash e2e/gallery-baselines.sh` (first of 4) | ✅ | ⬜ pending |
+| 2-12-01 | 02-12 | 20 | WAVG-02, WAVG-03, WAVG-04 | T-02-30, T-02-31, T-02-32, T-02-33 | N/A | docs or source check | the task's verify block in 02-12-PLAN.md (8 checks; the first is too long to quote) | ✅ | ⬜ pending |
+| 2-12-02 | 02-12 | 20 | WAVG-02, WAVG-03, WAVG-04 | T-02-30, T-02-31, T-02-32, T-02-33 | N/A | unit | `npm --prefix client test && npm --prefix client run build` (first of 11) | ✅ | ⬜ pending |
+| 2-12-03 | 02-12 | 20 | WAVG-02, WAVG-03, WAVG-04 | T-02-30, T-02-31, T-02-32, T-02-33 | N/A | docs or source check | the task's verify block in 02-12-PLAN.md (4 checks; the first is too long to quote) | ✅ | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -97,10 +99,11 @@ shown is the task's first automated check, run on Node 24; its full list is in t
 block. Threat Ref lists the threats of the task's plan, whose threat register names each
 mitigation. A whole Playwright project runs at a plan's exit gate, not per task, except where the
 task says why nothing faster proves its property (the Linux baselines in 02-15, 02-11 and 02-13,
-the category-row measure and sweeps in 02-17 and 02-18, the payee sweep in 02-19, the whole phone
+the category-row measures and sweeps in 02-17, 02-20 and 02-18, the payee sweep in 02-19, the whole phone
 project in 02-14, and the full check in 02-12). Plans run one per wave in this order: 02-04, 02-15,
-02-05, 02-06, 02-16, 02-07, 02-08, 02-09, 02-19, 02-10, 02-17, 02-18, 02-13, 02-14, 02-11, 02-12
-(waves 4 to 19; plans 02-15 to 02-19 came from the second plan revision's splits).
+02-05, 02-06, 02-16, 02-07, 02-08, 02-09, 02-19, 02-10, 02-17, 02-20, 02-18, 02-13, 02-14, 02-11,
+02-12 (waves 4 to 20; plans 02-15 to 02-19 came from the second plan revision's splits, plan 02-20
+from the third, which split the category-row measure by owning plan).
 
 ---
 

@@ -124,7 +124,7 @@ Placeholder, disabled & read-only contrast contract (WAVG-02 / D-03):
 
 ## Copywriting Contract
 
-Phase 02 ships shared library primitives and a standalone dev gallery route (`/dev/controls`, which has no form submission flow — only a light/dark theme toggle), rather than a user-facing screen submission CTA. Templates below use `{subject}`, defined as `errorLabel ?? label` (keeping `label`'s own casing when `errorLabel` is omitted so proper nouns such as `Up`, `Plaid`, `SimpleFIN`, `Enable Banking`, `Allotment` and acronyms such as `ABN`, `PAYG`, `GST`, `CSV`, `PDF`, `ID` never lose capitals per `docs/BRAND.md`; callers with sentence-case multi-word labels containing no proper nouns/acronyms may pass lowercase `errorLabel`).
+Phase 02 ships shared library primitives and a standalone dev gallery route (`/dev/controls`, which has no form submission flow — only a light/dark theme toggle), rather than a user-facing screen submission CTA. Templates below use `{subject}`, defined by the one shared rule `fieldSubject` (`fieldMessages.ts`, plan 02-16): `errorLabel` when given, else `label` when it is a string, else the control's `aria-label`, and never empty or `undefined`; it covers both naming forms the set supports, a visible string label and an `aria-label` alone (keeping `label`'s or `aria-label`'s own casing when `errorLabel` is omitted so proper nouns such as `Up`, `Plaid`, `SimpleFIN`, `Enable Banking`, `Allotment` and acronyms such as `ABN`, `PAYG`, `GST`, `CSV`, `PDF`, `ID` never lose capitals per `docs/BRAND.md`; callers with sentence-case multi-word labels containing no proper nouns/acronyms may pass lowercase `errorLabel`).
 
 | Element | Copy |
 |---------|------|
@@ -274,4 +274,4 @@ which should be its own task:
    after a click") plus a keyboard pass over ContextMenu and Rules with the layer move. Unlayered
    third-party CSS on `.ts-chart` could beat the layered ring; not inspected.
 
-Still an owner decision at the audit checkpoint (CONTEXT.md D-10): the desktop MonthPicker form.
+Decided at the audit checkpoint (owner gate, 17 Nov 2026, `02-03-SUMMARY.md`; CONTEXT.md D-11): the desktop MonthPicker is the grid form, a button opening a year stepper, a twelve-month grid and "This month".
