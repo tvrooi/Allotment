@@ -6,6 +6,7 @@ import { PAGE_GUTTER } from '../components/ui/pageGutter';
 import { usePreferencesStore } from '../store/preferencesStore';
 import { ComboboxCard } from './devGallery/ComboboxCard';
 import { DatePickerCard, MonthPickerCard } from './devGallery/DateCards';
+import { PickerCards } from './devGallery/PickerCards';
 import { SelectCard } from './devGallery/SelectCard';
 import { SwitchCard } from './devGallery/SwitchCard';
 import { TextFieldCards } from './devGallery/TextFieldCards';
@@ -39,6 +40,7 @@ export default function DevControlsGallery() {
           <TextFieldCards />
           <SelectCard />
           <ComboboxCard />
+          <PickerCards />
           <DatePickerCard />
           <MonthPickerCard />
           <SwitchCard />

@@ -1,8 +1,9 @@
-import { Check, ChevronDown, X } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
+import { Check, ChevronDown, Search, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   Button as AriaButton,
   ComboBox as AriaComboBox,
+  Dialog,
   Group,
   Header,
   Input as AriaInput,
@@ -277,5 +278,261 @@ export function Combobox(props: Props) {
         {footer != null && <div className="border-t border-border-light">{footer}</div>}
       </Popover>
     </AriaComboBox>
+  );
+}
+
+/** One choice in a SearchList: the Select's option shape, with an optional leading icon */
+export type SearchListOption = SelectOption & { icon?: ReactNode };
+
+/** A run of SearchList choices, under a heading when it has one */
+export type SearchListSection = { id: string; heading?: string; options: SearchListOption[] };
+
+/** The row a SearchList shows above its sections, such as "Uncategorised" */
+export type SearchListPinned = {
+  label: string;
+  /** Shows the tick, as a chosen option does */
+  isSelected: boolean;
+  onPick: () => void;
+  /** Whether the arrow keys reach it (first in their order); a click always does */
+  inKeyboardOrder: boolean;
+};
+
+type SearchListBodyProps = {
+  /** The search field's accessible name; it also names the list */
+  searchLabel: string;
+  searchPlaceholder?: string;
+  query: string;
+  onQueryChange: (query: string) => void;
+  /** Already filtered by the caller, in the order to show; SearchList does no matching itself */
+  sections: readonly SearchListSection[];
+  /** The chosen option's value, or null */
+  value: string | null;
+  onPick: (value: string) => void;
+  pinned?: SearchListPinned;
+  /** Shown when no section has an option, whether or not the pinned row shows */
+  emptyText: ReactNode;
+  /** Below the list, outside it: a create form or a link */
+  footer?: ReactNode;
+  onClose: () => void;
+};
+
+type SearchListProps = SearchListBodyProps & {
+  /** The element the list is placed against; focus returns to it on close */
+  triggerRef: RefObject<Element | null>;
+  placement?: 'bottom start' | 'top start';
+  /** 'trigger' is at least the trigger's width; otherwise a width class such as w-64 */
+  width?: 'trigger' | string;
+  /** Added to the popover */
+  className?: string;
+};
+
+type Row = { id: string; pick: () => void };
+
+/**
+ * SearchList's contents without its popover: the search field over the sectioned listbox, and
+ * the keyboard rules. Exported for its unit test, since React Aria draws no popover on the server.
+ *
+ * The list is a plain ARIA listbox with the field's aria-activedescendant, not React Aria's
+ * Autocomplete: Autocomplete highlights the first option only after typed text (not a fill or
+ * a deletion) and would highlight the pinned row while searching, and both rules are the picker's
+ * (T-02-24). The keyboard order: the pinned row first when it is in it, then every enabled option.
+ */
+export function SearchListBody({
+  searchLabel,
+  searchPlaceholder,
+  query,
+  onQueryChange,
+  sections,
+  value,
+  onPick,
+  pinned,
+  emptyText,
+  footer,
+  onClose,
+}: SearchListBodyProps) {
+  const baseId = useId();
+  // Where the arrow keys moved to, for the search it was moved under. A new search starts over:
+  // on its first match when there is text, on nothing when there is none, so Enter alone never
+  // picks a choice the person did not see highlighted.
+  const [moved, setMoved] = useState<{ query: string; index: number } | null>(null);
+
+  const rowId = (key: string) => `${baseId}-${key}`;
+  const order: Row[] = [
+    ...(pinned?.inKeyboardOrder ? [{ id: rowId('pinned'), pick: pinned.onPick }] : []),
+    ...sections.flatMap((section, s) =>
+      section.options
+        .filter((o) => !o.isDisabled)
+        .map((o) => ({ id: rowId(`${s}-${o.value}`), pick: () => onPick(o.value) })),
+    ),
+  ];
+  const wanted = moved && moved.query === query ? moved.index : query ? 0 : -1;
+  const activeIndex = Math.min(wanted, order.length - 1);
+  const activeId = activeIndex >= 0 ? order[activeIndex].id : undefined;
+  const isEmpty = sections.every((section) => section.options.length === 0);
+
+  useEffect(() => {
+    if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeId]);
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Escape') {
+      // Closes the list only: handled here, so neither the popover nor a dialog or sheet
+      // behind it (Modal.tsx closes unless the event was handled) sees it
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setMoved({ query, index: Math.min(order.length - 1, activeIndex + 1) });
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setMoved({ query, index: Math.max(0, activeIndex - 1) });
+    } else if (e.key === 'Enter' && activeIndex >= 0) {
+      e.preventDefault();
+      order[activeIndex].pick();
+    }
+  }
+
+  const option = (
+    id: string,
+    label: ReactNode,
+    isSelected: boolean,
+    pick: (() => void) | null,
+    icon?: ReactNode,
+  ) => (
+    <div
+      key={id}
+      id={id}
+      role="option"
+      aria-selected={isSelected}
+      aria-disabled={pick ? undefined : true}
+      data-focused={id === activeId || undefined}
+      // The highlight only ever moves by key, so it takes the keyboard ring
+      data-focus-visible={id === activeId || undefined}
+      data-selected={isSelected || undefined}
+      data-disabled={pick ? undefined : true}
+      // Keeps focus in the search field
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={pick ?? undefined}
+      className={optionClass}
+    >
+      <span className="flex min-w-0 flex-1 items-center gap-2">
+        {icon}
+        <span className="min-w-0 truncate">{label}</span>
+      </span>
+      {isSelected && <Check size={16} aria-hidden="true" className="shrink-0" />}
+    </div>
+  );
+
+  return (
+    <>
+      <div className="shrink-0 border-b border-border-light p-2">
+        <div className="relative">
+          <Search
+            size={14}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary"
+          />
+          <input
+            type="text"
+            autoFocus
+            value={query}
+            onChange={(e) => onQueryChange(e.target.value)}
+            onKeyDown={onKeyDown}
+            aria-label={searchLabel}
+            aria-controls={rowId('list')}
+            aria-activedescendant={activeId}
+            aria-autocomplete="list"
+            placeholder={searchPlaceholder}
+            className={`${fieldBase} ${fieldHeights.sm} w-full pl-8`}
+          />
+        </div>
+      </div>
+      <div className={`${listClass} min-h-0`}>
+        <div id={rowId('list')} role="listbox" aria-label={searchLabel}>
+          {pinned &&
+            option(
+              rowId('pinned'),
+              <span className="italic">{pinned.label}</span>,
+              pinned.isSelected,
+              pinned.onPick,
+            )}
+          {sections.map((section, s) =>
+            section.options.length === 0 ? null : (
+              <div
+                key={section.id}
+                role="group"
+                aria-labelledby={section.heading ? rowId(`${s}-heading`) : undefined}
+              >
+                {section.heading && (
+                  <div
+                    id={rowId(`${s}-heading`)}
+                    role="presentation"
+                    className="bg-surface-alt px-3 py-1 text-xs font-medium text-text-tertiary"
+                  >
+                    {section.heading}
+                  </div>
+                )}
+                {section.options.map((o) =>
+                  option(
+                    rowId(`${s}-${o.value}`),
+                    o.label,
+                    o.value === value,
+                    o.isDisabled ? null : () => onPick(o.value),
+                    o.icon,
+                  ),
+                )}
+              </div>
+            ),
+          )}
+        </div>
+        {isEmpty && (
+          <div className="px-3 py-4 text-center text-sm text-text-tertiary">{emptyText}</div>
+        )}
+      </div>
+      {footer != null && <div className="shrink-0 border-t border-border-light">{footer}</div>}
+    </>
+  );
+}
+
+/**
+ * The shared searchable list (02-UI-SPEC.md, the CategoryPicker bullet; D-05): a popover placed
+ * against `triggerRef` with a search text field (role textbox) over a sectioned listbox. The
+ * caller owns the search and the filtering and renders it while it is open, unmounting it on
+ * `onClose`. With a search typed its first option is highlighted, so Enter picks it; with none
+ * typed nothing is, so Enter picks nothing. The arrows stop at the ends. Escape closes only the
+ * list and focus returns to the trigger; a click outside closes it with no pick, and a click
+ * inside never reaches what is behind it.
+ */
+export function SearchList({
+  triggerRef,
+  placement = 'bottom start',
+  width = 'trigger',
+  className = '',
+  onClose,
+  searchLabel,
+  ...body
+}: SearchListProps) {
+  return (
+    <Popover
+      triggerRef={triggerRef}
+      isOpen
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      placement={placement}
+      offset={4}
+      className={`${popoverClass} flex flex-col ${width === 'trigger' ? '' : width} ${className}`}
+    >
+      <Dialog
+        aria-label={searchLabel}
+        className="flex min-h-0 flex-col outline-none"
+        // React events bubble through portals: a click in the list must not reach the trigger's
+        // row or any other handler around the caller
+        onClick={(e) => e.stopPropagation()}
+      >
+        <SearchListBody searchLabel={searchLabel} onClose={onClose} {...body} />
+      </Dialog>
+    </Popover>
   );
 }
