@@ -1,5 +1,5 @@
-import { Check, ChevronDown } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Check, ChevronDown, X } from 'lucide-react';
+import { useRef, type ReactNode } from 'react';
 import {
   Button as AriaButton,
   ComboBox as AriaComboBox,
@@ -39,10 +39,30 @@ type Props = Names & {
   /** The field's text, for a caller that owns it; React Aria keeps it otherwise */
   inputValue?: string;
   onInputChange?: (text: string) => void;
+  /** Text that matches no option stays in the field on blur; otherwise it returns to the label */
+  allowsCustomValue?: boolean;
+  /** 'input' opens the list on typing (and the chevron); 'focus' also opens it on focus */
+  menuTrigger?: 'input' | 'focus';
+  /**
+   * How typing narrows the options: by default a contains match ignoring letter case; a
+   * function of the option's label and the text; or false for a caller that passes the
+   * already-narrowed items itself
+   */
+  filter?: false | ((label: string, text: string) => boolean);
+  /** Offers a Clear button while there is a value (or caller-owned text) */
+  optional?: boolean;
+  /** Replaces the "No matching options" lines; null shows nothing and lets an empty list close */
+  emptyState?: ReactNode;
+  /** Shown below the list inside the popover, even when the list is empty */
+  footer?: ReactNode;
+  /** Added to the input, for a wrapper that needs its own text size */
+  inputClassName?: string;
+  /** Added to the popover, for a wrapper that fixes its width */
+  popoverClassName?: string;
   placeholder?: string;
   description?: ReactNode;
   errorMessage?: ReactNode;
-  /** Names the subject of the default required line instead of the label */
+  /** Names the subject of the Clear button and the default required line instead of the label */
   errorLabel?: string;
   isDisabled?: boolean;
   isInvalid?: boolean;
@@ -64,6 +84,18 @@ const groupFocus =
 
 /** A Combobox's icon button: the picker's, with a 44 px target on phones */
 const iconButton = `${pickerIconButton} max-md:min-h-11 max-md:min-w-11`;
+
+/** The empty list's lines (02-UI-SPEC.md, Copywriting Contract) */
+function NoMatches() {
+  return (
+    <div className="px-3 py-2">
+      <p className="text-sm text-text">No matching options</p>
+      <p className="text-xs text-text-tertiary">
+        Type a different search term or clear the filter to see all choices.
+      </p>
+    </div>
+  );
+}
 
 function OptionItem({ option }: { option: SelectOption }) {
   return (
@@ -97,6 +129,14 @@ export function Combobox(props: Props) {
     onChange,
     inputValue,
     onInputChange,
+    allowsCustomValue = false,
+    menuTrigger = 'input',
+    filter,
+    optional = false,
+    emptyState,
+    footer,
+    inputClassName = '',
+    popoverClassName = '',
     placeholder,
     description,
     errorMessage,
@@ -110,12 +150,20 @@ export function Combobox(props: Props) {
     id,
   } = props;
   const { contains } = useFilter({ sensitivity: 'base' });
+  const inputRef = useRef<HTMLInputElement>(null);
   const names: FieldNames =
     props.label !== undefined
       ? { errorLabel, label: props.label }
       : { errorLabel, ariaLabel: props['aria-label'] };
   const subject = fieldSubject(names);
   const error = errorMessage ?? (isRequired ? requiredMessage('choice', subject) : undefined);
+  const canClear =
+    optional && !isDisabled && !isReadOnly && (value !== '' || (inputValue ?? '') !== '');
+  const clear = () => {
+    onChange('');
+    onInputChange?.('');
+    inputRef.current?.focus();
+  };
 
   return (
     <AriaComboBox
@@ -125,7 +173,11 @@ export function Combobox(props: Props) {
       onSelectionChange={(key) => onChange(key == null ? '' : String(key))}
       inputValue={inputValue}
       onInputChange={onInputChange}
-      defaultFilter={contains}
+      defaultFilter={filter === false ? () => true : (filter ?? contains)}
+      allowsCustomValue={allowsCustomValue}
+      menuTrigger={menuTrigger}
+      // The empty lines and the footer show in an open, empty list
+      allowsEmptyCollection={emptyState !== null || footer != null}
       isDisabled={isDisabled}
       isInvalid={isInvalid}
       isReadOnly={isReadOnly}
@@ -142,11 +194,23 @@ export function Combobox(props: Props) {
       >
         <span className="flex h-full min-w-0 items-center gap-1">
           <AriaInput
+            ref={inputRef}
             placeholder={placeholder}
-            className="h-full min-w-0 flex-1 bg-transparent outline-none cursor-[inherit] placeholder:text-text-tertiary"
+            className={`h-full min-w-0 flex-1 truncate bg-transparent outline-none cursor-[inherit] placeholder:text-text-tertiary ${inputClassName}`}
           />
           {/* -mr-2 sets the buttons 4 px from the border, as the pickers' are */}
           <span className="-mr-2 flex shrink-0 items-center">
+            {canClear && (
+              <AriaButton
+                aria-label={`Clear ${subject}`}
+                // Not the ComboBox's trigger slot: it empties the field instead of opening the list
+                slot={null}
+                onPress={clear}
+                className={iconButton}
+              >
+                <X size={14} aria-hidden="true" />
+              </AriaButton>
+            )}
             <AriaButton className={iconButton}>
               <ChevronDown size={16} aria-hidden="true" />
             </AriaButton>
@@ -155,8 +219,11 @@ export function Combobox(props: Props) {
       </Group>
       {description != null && <FieldDescription>{description}</FieldDescription>}
       {error != null && <FieldErrorText>{error}</FieldErrorText>}
-      <Popover offset={4} className={popoverClass}>
-        <ListBox className={listClass}>
+      <Popover offset={4} className={`${popoverClass} ${popoverClassName}`}>
+        <ListBox
+          className={listClass}
+          renderEmptyState={() => (emptyState === undefined ? <NoMatches /> : emptyState)}
+        >
           {items.map((item) =>
             isGroup(item) ? (
               <ListBoxSection key={`group:${item.label}`} id={`group:${item.label}`}>
@@ -172,6 +239,7 @@ export function Combobox(props: Props) {
             ),
           )}
         </ListBox>
+        {footer != null && <div className="border-t border-border-light">{footer}</div>}
       </Popover>
     </AriaComboBox>
   );
