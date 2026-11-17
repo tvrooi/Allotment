@@ -86,7 +86,7 @@ normal colour (GLOSSARY.md).
   3. A keyboard-only or screen-reader user can operate every gallery control by its WAI-ARIA pattern with a visible focus ring. On a 390 px phone each control has a 44 px touch target and opens the picker the owner chose for phones.
   4. Choosing a category or payee works exactly as before on every screen that uses it (existing e2e pass), now through the shared Combobox.
   5. The gallery screenshot test runs in CI. Any new package approved in decision 1 arrives only in this phase, with the lockfile updated and install scripts still disabled.
-**Plans:** 3/13 plans executed, one per wave (the e2e ports are fixed, so one browser run at a time), in two PRs (D-10). #267 sends G1 (plans 02-04 to 02-13) to the HIGH tier for a plan review because it changes shared components
+**Plans:** 3/14 plans executed, one per wave (the e2e ports are fixed, so one browser run at a time), in two PRs (D-10). #267 sends G1 (plans 02-04 to 02-14) to the HIGH tier for a plan review because it changes shared components
 **UI hint**: yes
 
 Plans:
@@ -100,12 +100,13 @@ Plans:
 - [ ] 02-05-PLAN.md — Wave 5: the global focus rule moves to the base layer; ContextMenu and Rules get their own focus ring
 - [ ] 02-06-PLAN.md — Wave 6: field classes, Label, Field, Input, Textarea; CurrencyInput's placeholder meets 4.5:1
 - [ ] 02-07-PLAN.md — Wave 7: Select (listbox on desktop, native on phones)
-- [ ] 02-08-PLAN.md — Wave 8: DatePicker with a Today shortcut, MonthPicker (D-11), and the shared way for specs to fill them
+- [ ] 02-08-PLAN.md — Wave 8: DatePicker with a Today shortcut, MonthPicker and its MonthGrid (D-11), and the shared way for specs to fill them
 - [ ] 02-09-PLAN.md — Wave 9: Combobox; PayeeCombobox becomes a wrapper with unchanged behaviour
 - [ ] 02-10-PLAN.md — Wave 10: CategoryPicker becomes a wrapper with unchanged behaviour
 - [ ] 02-13-PLAN.md — Wave 11: Checkbox, RadioGroup, and the Switch's help text, error line and required message
-- [ ] 02-11-PLAN.md — Wave 12: the gallery's keyboard pass, Escape inside a dialog, phone checks and the full screenshot matrix
-- [ ] 02-12-PLAN.md — Wave 13: docs, the next 0.2.0-up.N, the full gate on Node 24, evidence, and the set PR (no merge)
+- [ ] 02-14-PLAN.md — Wave 12: MonthRangePicker rebuilt on the MonthPicker grid, native on phones; its three users (Reports, the report builder, Cash flow) keep their ranges (D-11, owner gate 17 Nov 2026)
+- [ ] 02-11-PLAN.md — Wave 13: the gallery's keyboard pass, Escape inside a dialog, phone checks and the full screenshot matrix, MonthRangePicker included
+- [ ] 02-12-PLAN.md — Wave 14: docs, the next 0.2.0-up.N, the full gate on Node 24, evidence, and the set PR (no merge)
 
 Gate: the five owner decisions in #267 are: (1) dependencies, (2) phones, (3) replacing Wave E's
 "short lists use the styled native Select" rule on desktop, (4) scope of the first pass, and
@@ -158,6 +159,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Settings split and good moments | 9/9 | Complete    | 2026-11-16 |
-| 2. Shared form controls | 3/13 | In Progress | - |
+| 2. Shared form controls | 3/14 | In Progress | - |
 | 3. Screens on shared controls | 0/TBD | Not started | - |
 | 4. Remaining screens and the guard | 0/TBD | Not started | - |
