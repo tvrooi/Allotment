@@ -153,3 +153,17 @@ for (const width of [1280, 390] as GalleryWidth[])
         width,
       );
     });
+
+for (const theme of ['light', 'dark'] as GalleryTheme[])
+  test(`the amount field's placeholder uses the tertiary text colour in the ${theme} theme`, async ({
+    page,
+  }) => {
+    await openGallery(page, { theme });
+    const empty = specimen(page, 'CurrencyInput', 'Empty').getByRole('textbox');
+    await expect(empty).toHaveAttribute('placeholder', /\S/);
+    await expect(empty).toHaveAttribute('inputmode', 'decimal');
+    expect(await placeholderColour(empty)).toBe(await tokenColour(page, '--color-text-tertiary'));
+    await expect(specimen(page, 'CurrencyInput', 'Filled').getByRole('textbox')).not.toHaveValue(
+      '',
+    );
+  });
