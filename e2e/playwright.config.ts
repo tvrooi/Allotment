@@ -7,6 +7,9 @@ import { DEMO_PORT, DESKTOP_PORT, GALLERY_PORT, MULTI_USER_PORT, SERVER_PORT } f
 //   npm test -- --project=demo    only the in-browser demo
 //   E2E_GALLERY_ONLY=1 npm test -- --project=gallery
 //                                 only the controls gallery, without starting any server
+//   bash gallery-baselines.sh [--update]
+//                                 check (or remake) the gallery's Linux screenshot baselines in
+//                                 Playwright's own container
 //   E2E_SKIP_BUILD=1 npm test     reuse the client builds from the last run
 //   E2E_SERVER_LOGS=1 npm test    show the servers' logs
 //   E2E_CHROMIUM_PATH=/path/to/chrome npm test
@@ -25,7 +28,20 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   timeout: 30_000,
-  expect: { timeout: 7_000 },
+  expect: {
+    timeout: 7_000,
+    // Screenshots compare with Playwright's default strictness: no ratio or pixel tolerance, so a
+    // changed control fails. Animations and transitions are stopped so every run draws the same
+    // frame. Baselines are made in Playwright's Linux image (gallery-baselines.sh).
+    toHaveScreenshot: { animations: 'disabled' },
+  },
+  // Baselines sit beside their spec with no platform or project in the name: they are Linux
+  // images, made in the same image family CI runs (gallery-baselines.sh), and only Linux runs
+  // compare them (PIXELS in tests/gallery/gallery.ts)
+  snapshotPathTemplate: '{testDir}/{testFileDir}/__screenshots__/{testFileName}/{arg}{ext}',
+  // In CI a missing baseline fails the run instead of being written, so a test can't pass by
+  // creating its own baseline; locally a missing one is written for review
+  updateSnapshots: process.env.CI ? 'none' : 'missing',
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list']],
   use: {
     ...devices['Desktop Chrome'],

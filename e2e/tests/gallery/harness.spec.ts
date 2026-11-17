@@ -31,13 +31,8 @@ test('the gallery has no sideways scroll on a phone', async ({ page }) => {
 
 test('the Switch card shows a disabled switch', async ({ page }) => {
   await openGallery(page);
-  await expect(specimen(page, 'Switch', 'Disabled').getByRole('switch')).toBeDisabled();
-  await expect(specimen(page, 'Switch', 'Off').getByRole('switch')).toHaveAttribute(
-    'aria-checked',
-    'false',
-  );
-  await expect(specimen(page, 'Switch', 'On').getByRole('switch')).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
+  const disabled = specimen(page, 'Switch', 'Disabled').getByRole('switch');
+  await expect(disabled).not.toHaveCount(0);
+  for (const control of await disabled.all()) await expect(control).toBeDisabled();
+  await expect(specimen(page, 'Switch', 'Default').getByRole('switch')).toBeEnabled();
 });

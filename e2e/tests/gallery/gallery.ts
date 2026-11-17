@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 // Helpers for the gallery project (the development-only controls gallery, served from its own
 // build on GALLERY_PORT). The gallery has no server or budget, so these use Playwright's own
@@ -35,4 +35,17 @@ export async function openGallery(
 /** One specimen row: the group named "<Control>, <State>", for example "Switch, Disabled" */
 export function specimen(page: Page, control: string, state: string) {
   return page.getByRole('group', { name: `${control}, ${state}`, exact: true });
+}
+
+/**
+ * Whether this run compares screenshots. The committed baselines are Linux images (CI's
+ * platform) and macOS draws type differently, so pixel tests run on Linux only: in CI, and on a
+ * Mac through e2e/gallery-baselines.sh. Every functional gallery test runs everywhere.
+ */
+export const PIXELS = process.platform === 'linux';
+
+/** Compares one part of the gallery with its committed baseline, once the fonts have loaded */
+export async function expectScreenshot(locator: Locator, name: string) {
+  await locator.page().evaluate(() => document.fonts.ready.then(() => undefined));
+  await expect(locator).toHaveScreenshot(`${name}.png`);
 }
