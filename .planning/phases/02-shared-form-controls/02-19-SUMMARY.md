@@ -3,199 +3,256 @@ phase: 02-shared-form-controls
 plan: 19
 subsystem: client/ui
 tags: [ui, form-controls, combobox, payee, react-aria, e2e]
-status: blocked
-checkpoint: decision
+status: complete
 requires:
   - phase: 02-shared-form-controls
     plan: 09
     provides: "The shared Combobox (allowsCustomValue, menuTrigger, filter, emptyState, footer, inputClassName, popoverClassName)"
 provides:
-  - "Committed: characterisation tests for the payee field (e2e/tests/transactions.spec.ts, 'the payee field' describe), passing on the hand-rolled field"
-  - "Not committed, saved as 02-19-WIP.patch: the PayeeCombobox wrapper, its unit tests, a Combobox fieldClassName option, D-12 Escape containment in the shared Combobox, the role-changed selectors and the gallery specimen"
+  - "client/src/components/transactions/PayeeCombobox.tsx: a thin wrapper over the shared Combobox, with the same props and export, plus the pure payeeSuggestions and isNewPayee rules"
+  - "client/src/components/ui/Combobox.tsx: fieldClassName (the caller's own field look, no box or buttons) and D-12 Escape containment for every Combobox"
+  - "Characterisation tests for the payee field (e2e/tests/transactions.spec.ts, 'the payee field'), a Payee field gallery specimen and its gallery test"
 affects: [02-10, 02-11, CategoryPicker plan]
 actuals:
-  tasks: 0 of 1 complete (Step 1 of 4 committed; Steps 2 to 4 written and saved as a patch)
-  commits: 1
+  tasks: 1
+  commits: 5
 plan_head_before: 9c7064b
-plan_head_after: 501c99b
+plan_head_after: 8748f39
 tech-stack:
   added: []
   patterns:
-    - "D-12 in the shared Combobox: an onKeyDownCapture snapshot of the open state (from React Aria's onOpenChange), then preventDefault on an Escape that closed the list, so Modal.tsx stays open"
+    - "D-12 in the shared Combobox: onOpenChange keeps the open state, onKeyDownCapture snapshots it before React Aria handles the key, and onKeyDown calls preventDefault on an Escape that closed the list, so Modal.tsx stays open"
+    - "A wrapper that must keep an existing screen's field look passes fieldClassName: the input alone takes the caller's classes, with no box, chevron or Clear button"
+    - "E2E: after filling a React Aria Combobox, press Tab before querying the next field by role (React Aria hides the rest of the page while the list is open); click a field in a sliding sheet before filling it (the list closes when the sheet scrolls)"
 key-files:
   created:
-    - .planning/phases/02-shared-form-controls/02-19-WIP.patch
+    - client/src/components/transactions/PayeeCombobox.test.ts
   modified:
+    - client/src/components/transactions/PayeeCombobox.tsx
+    - client/src/components/ui/Combobox.tsx
+    - client/src/components/ui/Combobox.test.ts
+    - client/src/pages/devGallery/ComboboxCard.tsx
+    - e2e/tests/gallery/combobox.spec.ts
     - e2e/tests/transactions.spec.ts
+    - e2e/tests/rules.spec.ts
+    - e2e/tests/settings.spec.ts
+    - e2e/tests/connection.spec.ts
+    - e2e/tests/server-mode/auth.spec.ts
+    - e2e/tests/phone/phone-native.spec.ts
+    - e2e/tests/phone/phone.spec.ts
 key-decisions:
-  - "Blocked at a decision checkpoint: React Aria's useComboBox marks everything outside the field and its list aria-hidden while the list is open (unconditional, no prop), so seven desktop and one server-mode suite that fill the payee and then reach the next field by role time out. Passing them needs either a test step beyond the role change (forbidden by the plan) or defeating React Aria's hide-outside (private internals)"
-  - "D-12 moved from the wrapper into the shared Combobox: the payee input's aria-expanded cannot be read reliably at keydown time from outside, and the rule is Combobox-wide (D-12), which the CategoryPicker plan can reuse"
-  - "Combobox gained fieldClassName (deviation, Rule 3): it replaces the field box and its buttons with the caller's input classes, so the register row, the detail panel and the phone sheet keep their own look as the plan requires"
-requirements-completed: []
-duration: 75min
-completed: null
+  - "D-12 lives in the shared Combobox, not the wrapper: from outside, the wrapper cannot reliably tell whether the list is open when a key comes in, and the rule applies to every Combobox (D-12), so the CategoryPicker plan inherits it"
+  - "Combobox gained fieldClassName (deviation, Rule 3), so the register row stays bare, the detail panel keeps its bordered input and the phone sheet keeps its 16 px input"
+  - "Checkpoint decision, option 1 (orchestrator): at five e2e call sites, Tab on the payee field closes the list after the fill, because React Aria's useComboBox hides the rest of the form while the list is open. No expectation changed"
+  - "The popover is 12rem wide in the row and the panel (w-48 min-w-48!, overriding the shared min-width of the trigger), and the field's width in the phone sheet"
+requirements-completed: [WAVG-02, WAVG-03]
+coverage:
+  - id: D1
+    description: "Payee rules: first eight in caller order, lower-cased substring, accents significant, the new-payee rule (exact match in any case), name, placeholder, id, non-ASCII value, row/panel/sheet classes"
+    requirement: WAVG-02
+    verification:
+      - kind: unit
+        ref: "client/src/components/transactions/PayeeCombobox.test.ts"
+        status: pass
+    human_judgment: false
+  - id: D2
+    description: "Payee field unchanged on screen: suggestions on focus, narrowing, the new-payee hint, Enter keeps the typed name and saves nothing, Escape in the row keeps it, a suggestion sets the payee (row and detail panel)"
+    requirement: WAVG-02
+    verification:
+      - kind: e2e
+        ref: "e2e/tests/transactions.spec.ts#the payee field"
+        status: pass
+    human_judgment: false
+  - id: D3
+    description: "D-12: in the phone sheet, Escape with the list open closes only the list, the sheet saves what was typed, and a second Escape closes the sheet"
+    requirement: WAVG-02
+    verification:
+      - kind: e2e
+        ref: "e2e/tests/transactions.spec.ts#in the phone sheet, Escape with suggestions open closes only the list"
+        status: pass
+    human_judgment: false
+  - id: D4
+    description: "ArrowDown then Enter picks the first suggestion (row and gallery); the gallery specimen shows the hint row and the first eight"
+    requirement: WAVG-02
+    verification:
+      - kind: e2e
+        ref: "e2e/tests/transactions.spec.ts#ArrowDown then Enter picks the first suggestion"
+        status: pass
+      - kind: e2e
+        ref: "e2e/tests/gallery/combobox.spec.ts#the payee field names a new payee, and ArrowDown then Enter picks the first suggestion"
+        status: pass
+    human_judgment: false
+  - id: D5
+    description: "Every screen that uses the payee field, through its existing suites (desktop, phone, server mode)"
+    requirement: WAVG-03
+    verification:
+      - kind: e2e
+        ref: "desktop: transactions, rules, settings, connection, recurring, accessibility, dialog-focus, unsaved-drafts; phone: phone-native, phone; server-mode: auth"
+        status: pass
+    human_judgment: false
+duration: 100min
+completed: 2026-11-18
 ---
 
-# Phase 02 Plan 19: PayeeCombobox on the shared Combobox (BLOCKED, decision needed)
+# Phase 02 Plan 19: PayeeCombobox on the shared Combobox Summary
 
-**The payee field's behaviour is pinned by committed characterisation tests, and the rewired
-wrapper is written and passes its own unit, gallery and payee-field browser tests. Eight
-existing browser suites fail because React Aria hides the rest of the form from role queries
-while the payee list is open. Making them pass needs a decision the plan does not allow the
-executor to make.**
+**The payee field now runs on the shared Combobox on every screen. It behaves as before and
+gains arrow-key selection. Escape with the list open closes only the list, so the phone sheet
+stays open (D-12). Its tests changed only the role they select by, plus a Tab step at five call
+sites (the checkpoint decision).**
 
-## Decision needed
+## Performance
 
-React Aria 1.22.1's `useComboBox` runs `ariaHideOutside([input, popover])` whenever the list is
-open (`react-aria/dist/private/combobox/useComboBox.mjs`, lines 344 to 353; no prop turns it off).
-Every other field in the form gets `aria-hidden` until the list closes. Sighted pointer users are
-unaffected (clicking another field closes the list), and screen-reader users get the WAI-ARIA
-containment. But a test that fills the payee and then runs
-`form.getByRole('textbox', { name: 'Outflow' })` or
-`getByRole('combobox', { name: 'Category' })` finds nothing and times out. The old hand-rolled
-list hid nothing.
+- Duration: about 100 minutes, including the checkpoint (18 November 2026)
+- Tasks: 1 of 1 (tracer), in 5 commits
+- Files: 1 created, 12 modified
 
-Failing with the WIP patch applied (all fail at the first role query after the payee fill):
+## Accomplishments
 
-| Suite | Test |
-|-------|------|
-| `transactions.spec.ts:37`, `:64`, `:86`, `:99`, `:116` | the five `fillNewTransaction` tests (helper line 27) |
-| `rules.spec.ts:74` | rules run on transactions entered by hand (line 85) |
-| `settings.spec.ts:249` | amounts and dates the European way (line 288) |
-| `connection.spec.ts:42` | mid-session keeps new transactions (line 85); it leaves the server stopped, so `:119`, `:153` and `:163` then fail in the same run |
-| `server-mode/auth.spec.ts:403` | server unreachable keeps new transactions (line 437) |
+- `PayeeCombobox.tsx` is a thin wrapper over `Combobox`, with the same props and export. It
+  passes:
+  - `aria-label` and `placeholder` "Payee", and `id`
+  - `allowsCustomValue` and `menuTrigger="focus"`
+  - `filter={false}` with its own items, and `emptyState={null}`
+  - the text as `inputValue`, with `onInputChange` reporting `{ id: null, name }`
+  - the selection reporting the picked payee's `{ id, name }`
+  - the `New payee: "<text>"` footer, under the same condition as before
 
-Options:
+  The rules are pure functions, `payeeSuggestions` and `isNewPayee`. A ref keeps a choice from
+  being reported again as typing. It has no `addEventListener` and does not create, rename or
+  merge a payee. `TransactionFormRow.tsx` and `TransactionDetailPanel.tsx` are unchanged.
+- In `Combobox.tsx`, `fieldClassName` hands the caller's classes to the input and drops the
+  field box, chevron and Clear button. D-12 Escape containment works for every Combobox.
+- Unit tests: 8 new in `PayeeCombobox.test.ts` and 1 new in `Combobox.test.ts`.
+- Gallery: a "Payee field" specimen (twelve sample payees, starting at the unmatched "Night
+  Market") and its test.
 
-1. **(Recommended) Allow one added step per affected call site**, closing the list before the
-   next field: `await field.press('Tab')` after the payee `fill` (Tab commits the typed name and
-   moves on, as a keyboard user does). There are five call sites: the `fillNewTransaction` helper,
-   `rules.spec.ts:85`, `settings.spec.ts:288`, `connection.spec.ts:85` and
-   `server-mode/auth.spec.ts:437`. No expectation changes. This keeps React Aria's screen-reader
-   containment.
-2. Keep the form reachable while suggestions show, as the old field did, by undoing React Aria's
-   hide-outside for the payee field. The only route is React Aria's private `keepVisible`
-   observer internals (not exported) or leaving the React Aria ComboBox. Not recommended: it
-   relies on private internals and goes against D-06.
-3. Re-plan: leave PayeeCombobox hand-rolled in this phase.
+## Enter and Escape: before and after
 
-## Pinned behaviour (Step 1, committed `501c99b`, passing on the hand-rolled field)
+| Key | Before (hand-rolled, pinned in `501c99b`) | After |
+|-----|------------------------------------------|-------|
+| Enter, add row | nothing: no save, row and typed name kept (the row is a `role="form"` div, not a `<form>`) | same. React Aria commits the typed text and closes an open list; nothing reaches a form. No wrapper code was needed |
+| Enter, detail panel | nothing, panel and typed name kept | same |
+| Escape, list open, add row | nothing (the list stayed open) | the list closes; row and text kept |
+| Escape, list open, detail panel | the panel closed (its own document listener ignores `defaultPrevented`) | the panel still closes. It is a complementary panel, not a dialog or sheet, so the test is unchanged |
+| Escape, list open, phone sheet | **the sheet closed**, losing what was typed | **only the list closes** (D-12, owner-approved 17 Nov 2026); a second Escape closes the sheet |
 
-What the hand-rolled field did, recorded by `e2e/tests/transactions.spec.ts` ("the payee field"):
+**How D-12 works:** React Aria lets an Escape propagate when `allowsCustomValue` is set, and
+`Modal.tsx` closes unless the event was handled. The shared Combobox records whether its list was
+open before React Aria handles the key (`onKeyDownCapture`, fed by `onOpenChange`). It then calls
+`preventDefault()` on an Escape that closed the list. With the list closed, Escape is left alone,
+so the dialog still closes.
 
-- **Focus** opens the suggestions. Typing narrows them, ignoring letter case. `New payee: "<text>"`
-  shows when the text equals no payee in any case, including when nothing matches.
-- **Enter** in the field, in the add row and in the detail panel, did nothing: no save, the
-  row or panel stays, the typed name stays. The row is a `role="form"` div, not a `<form>`.
-- **Escape** with suggestions open: in the add row nothing happened (row and text kept). In the
-  detail panel the panel closed: its own document listener ignores `defaultPrevented`, and it is a
-  complementary panel, not a dialog. In the phone sheet the sheet closed (Modal.tsx saw an
-  unhandled Escape).
-- **Clicking a suggestion** sets that payee's id and name. In the detail panel it saves at once.
+**Test changed for it:** "in the phone sheet, Escape with suggestions open closes only the list"
+(it was "… closes the sheet"). It now proves the sheet stayed open by saving from it. Then a
+second Escape on a closed list closes the sheet. A comment cites `D-12, owner-approved 17 Nov 2026`.
 
-## The WIP rewrite (saved as `02-19-WIP.patch`, not committed)
+**Negative case** (run and reverted): with the shared Combobox's `preventDefault()` replaced by a
+no-op, this test fails, because the sheet closes and Save cannot be clicked. The layer broken was
+`Combobox.tsx`'s `onKeyDown`.
 
-Apply it with `git apply .planning/phases/02-shared-form-controls/02-19-WIP.patch`. It holds:
+## Selectors changed (for the PR body)
 
-- `PayeeCombobox.tsx`: a thin wrapper, same props and export, with `aria-label` and `placeholder`
-  "Payee", `id`, `allowsCustomValue`, `menuTrigger="focus"`, `filter={false}` with its own items,
-  `emptyState={null}`, and the new-payee `footer`. The pure `payeeSuggestions` (first eight,
-  lower-cased substring, accents significant, caller order) and `isNewPayee` (exact match in any
-  case) sit in the same file. A ref keeps a choice from being reported again as typing. No
-  `addEventListener` (grep count 0). `TransactionFormRow.tsx` and `TransactionDetailPanel.tsx`
-  are not touched.
-- `PayeeCombobox.test.ts`: 8 unit tests (top eight, order, `gRoCeR`, accents, new-payee rule,
-  name, placeholder, id, non-ASCII value, row/panel/sheet classes). They pass.
-- `Combobox.tsx` (a deviation, Rule 3, outside the plan's file list):
-  - `fieldClassName` replaces the field box and its buttons with the caller's input classes.
-    The row stays bare, the panel keeps its bordered input and the sheet keeps its 16px input.
-    There is one unit test in `Combobox.test.ts`.
-  - **D-12**: `onOpenChange` keeps the open state, `onKeyDownCapture` snapshots it before React
-    Aria handles the key, and `onKeyDown` calls `preventDefault()` on an Escape that closed the
-    list. React Aria lets that Escape propagate when `allowsCustomValue` is set, and Modal.tsx
-    closes unless the event was handled.
-- **Enter is kept with no wrapper code.** With the list open, React Aria commits the typed text
-  and closes the list. With it closed, Enter reaches nothing, as before. The pinned Enter tests
-  pass unchanged apart from the role.
-- **D-12 test change** (the only expectation changed): "in the phone sheet, Escape with
-  suggestions open closes only the list". Before, the sheet closed. After, only the list closes,
-  the sheet saves what was typed, and a second Escape closes the sheet. A comment cites
-  `D-12, owner-approved 17 Nov 2026`. The test now clicks the field before filling it (see
-  Findings). The detail-panel Escape test is unchanged: the panel still closes, because it is not
-  a dialog or sheet and its listener ignores `defaultPrevented`.
-- **Negative case**, run and reverted: with the shared Combobox's `preventDefault()` replaced by a
-  no-op, the D-12 test fails (the sheet closes and Save cannot be clicked). The layer broken was
-  the shared Combobox's `onKeyDown`. An earlier wrapper-level `preventDefault()` keyed on the
-  input's `aria-expanded` never fired, because `fill` on a still-moving sheet field leaves the
-  list closed (see Findings). The first, weaker test passed during the sheet's exit animation.
-  That is why the test now proves the sheet is open by saving from it.
-- New tests: "ArrowDown then Enter picks the first suggestion" (desktop row), and a "Payee field"
-  gallery specimen (twelve payees, starting at the unmatched "Night Market") with a gallery test
-  for the hint row, ArrowDown then Enter, and the first eight on an empty field.
+The field is now a combobox with a listbox, which is its correct role. Each of these lines
+changed only from `getByRole('textbox', { name: 'Payee' })` to
+`getByRole('combobox', { name: 'Payee' })`:
 
-### Selectors changed (role only: the field is now a combobox with a listbox, its correct role)
+- `e2e/tests/rules.spec.ts:85`
+- `e2e/tests/transactions.spec.ts:27` (the `fillNewTransaction` helper)
+- `e2e/tests/settings.spec.ts:288`
+- `e2e/tests/connection.spec.ts:85`
+- `e2e/tests/server-mode/auth.spec.ts:437`
+- `e2e/tests/phone/phone-native.spec.ts:171` and `:175`
+- `e2e/tests/phone/phone.spec.ts:179`
+- the four selectors in the new "the payee field" tests in `transactions.spec.ts`, written in
+  Step 1 against the old role
 
-| File:line | Before | After |
-|-----------|--------|-------|
-| `rules.spec.ts:85` | `getByRole('textbox', { name: 'Payee' })` | `getByRole('combobox', { name: 'Payee' })` |
-| `transactions.spec.ts:27` | textbox | combobox |
-| `settings.spec.ts:288` | textbox | combobox |
-| `connection.spec.ts:85` | textbox | combobox |
-| `server-mode/auth.spec.ts:437` | textbox | combobox |
-| `phone/phone-native.spec.ts:171`, `:175` | textbox | combobox |
-| `phone/phone.spec.ts:179` | textbox | combobox |
-| `transactions.spec.ts` "the payee field" (4 Step 1 selectors) | textbox | combobox |
-
-`recurring.spec.ts` (three, `MerchantSelect`) is unchanged. The plan's grep expects 3 `textbox`
-Payee selectors to remain; there are **4**. The fourth is `gallery/text-fields.spec.ts:73`, a
-TextField specimen labelled "Payee" added after the plan's count. It is not PayeeCombobox and
-stays as it is.
-
-## Verification run (WIP patch applied)
-
-- `npm --prefix client test -- src/components/transactions/PayeeCombobox.test.ts src/components/ui/Combobox.test.ts`: 27 passed
-- `npm run build --prefix client`: built
-- Gallery `tests/gallery/combobox.spec.ts`: 14 passed
-- Desktop "the payee field" (5 tests): passed
-- Desktop list from the plan: 7 failed and 86 passed without `connection.spec.ts`; `connection.spec.ts` alone: 4 failed and 2 passed (the hide-outside finding above)
-- Phone `phone-native.spec.ts` and `phone.spec.ts`: 21 passed, 1 failed. `phone.spec.ts:77`
-  ("the welcome screen fits a phone screen", sideways overflow) also fails on the unmodified
-  code, so it was already failing and is unrelated
-- Server mode `auth.spec.ts`: 12 passed, 1 failed (`:403`, hide-outside)
-- Lint was not run (blocked before the final checks)
-
-## Findings for later plans (CategoryPicker, 02-10, 02-11)
-
-- **Hide-outside**: any React Aria ComboBox hides the rest of the page from the accessibility tree
-  while its list is open. Suites that move from a picker to the next field by role need the list
-  closed first.
-- **Close on scroll**: React Aria closes an open list when a scroll container around the field
-  scrolls (`useCloseOnScroll`). In the phone sheet, Playwright's `fill` on a field still sliding in
-  scrolls the sheet and closes the list at once. Tests should click the field first; the click
-  waits for it to stop moving. On real devices, a scroll caused by the virtual keyboard is exempt
-  (React Aria's visual-viewport guard). The 02-09 gallery spec's `onScreen` helper covers the
-  same thing on the page.
-- **`aria-expanded`** on the input is reliable once the list is really open. Use it in tests to
-  check the list is open, rather than option visibility, which also passes during an exit
-  animation.
-- D-12 now lives in the shared Combobox, so the CategoryPicker needs no Escape code of its own.
+`recurring.spec.ts` keeps its three `textbox` selectors (`MerchantSelect`). The plan's grep
+expects 3 to remain; there are **4**. The fourth is `gallery/text-fields.spec.ts:73`, a TextField
+specimen labelled "Payee" added after the plan's count. It is not PayeeCombobox and stays as it is.
 
 ## Deviations from Plan
 
-- [Rule 3, blocking] `client/src/components/ui/Combobox.tsx` and `Combobox.test.ts` are edited
-  (not in the plan's file list): the `fieldClassName` option (look preserved) and D-12 in the
-  shared Combobox instead of the wrapper.
-- [Rule 4, architectural] Stopped at a decision checkpoint (above) rather than changing test steps
-  beyond the role.
+1. **[Checkpoint decision, option 1, approved by the orchestrator]** React Aria's `useComboBox`
+   calls `ariaHideOutside([input, popover])` whenever the list is open, with no prop to turn it
+   off. Every other field becomes `aria-hidden` until the list closes. Eight existing tests that
+   fill the payee and then query the next field by role timed out. The decision overrides the plan
+   line that limited spec edits to the role. One step was added after the payee fill at five call
+   sites, each with the comment
+   `// React Aria hide-outside: Tab closes the list (02-19 checkpoint decision, option 1)`:
+   - the `fillNewTransaction` helper (`transactions.spec.ts:27`)
+   - `rules.spec.ts:85`
+   - `settings.spec.ts:288`
+   - `connection.spec.ts:85`
+   - `server-mode/auth.spec.ts:437`
+
+   Each step is `press('Tab')` on the payee field, as a keyboard user does. No expectation
+   changed, with no retries and no sleeps.
+2. **[Rule 3, blocking] `Combobox.tsx` and `Combobox.test.ts`** (not in the plan's file list):
+   - `fieldClassName` keeps the row, panel and sheet looks, which the plan requires and which the
+     shared Combobox's fixed field box could not.
+   - D-12 is in the shared Combobox rather than the wrapper. The input's `aria-expanded` was not a
+     usable signal from outside: after `fill` on a field still sliding in, React Aria had already
+     closed the list.
+3. **The D-12 test clicks the field before filling it.** React Aria closes an open list when a
+   scroll container around the field scrolls (`useCloseOnScroll`). Playwright's `fill` on a field
+   still sliding in scrolls the sheet, so the list closed at once. The click waits for the field to
+   stop moving, as a person's tap would. On a device, a scroll caused by the virtual keyboard is
+   exempt (React Aria's visual-viewport guard). The test also checks `aria-expanded="true"` before
+   Escape. An earlier version passed only during the sheet's exit animation.
+
+## Issues Encountered
+
+- `phone/phone.spec.ts:77` ("the welcome screen fits a phone screen", sideways overflow) fails on
+  the unmodified code as well, so it was already failing and is unrelated to the payee field.
+  Logged here, not fixed.
+
+## What the CategoryPicker plans can reuse
+
+- D-12 is already in the shared Combobox. A Combobox inside a Modal closes only its list on
+  Escape, with no code in the picker.
+- `fieldClassName`, for keeping an existing screen's trigger look during the move.
+- For tests:
+  - Press Tab or Escape after filling a Combobox before reaching the next field by role (React Aria
+    hide-outside).
+  - Click a field in a sliding sheet before typing.
+  - Use `aria-expanded` to check the list is open; option visibility also passes during an exit
+    animation.
+- The characterisation-first pattern: pin Enter and Escape on the hand-rolled control, then change
+  only the selector role.
+
+## Verification
+
+- `npm --prefix client test` (all): 88 files, 750 tests passed. This includes
+  `PayeeCombobox.test.ts` and `Combobox.test.ts`.
+- `npm run build --prefix client`: built.
+- Lint (`cd lint && npm ci && npm test && npm run lint`): 0 errors and 128 warnings, within the
+  cap of 128. None are in the changed files.
+- Desktop: `transactions`, `rules`, `settings`, `connection`, `recurring`, `accessibility`,
+  `dialog-focus` and `unsaved-drafts`: 99 passed.
+- Phone: `phone-native` and `phone`: 21 passed, 1 failed (`phone.spec.ts:77`, already failing,
+  see above).
+- Server mode: `auth.spec.ts`: 17 passed.
+- Gallery: `combobox.spec.ts`: 14 passed.
+- `grep -rn "getByRole('textbox', { name: 'Payee' })" e2e/tests | wc -l`: 4 (3 in
+  `recurring.spec.ts`, plus the TextField gallery specimen; see Selectors).
+- `grep -c 'react-aria-components\|ui/Combobox' PayeeCombobox.tsx`: 1.
+  `grep -c addEventListener PayeeCombobox.tsx`: 0.
+- `TransactionFormRow.tsx` and `TransactionDetailPanel.tsx` are unchanged. No `package.json` or
+  lockfile changed.
 
 ## Task Commits
 
-1. Step 1: `501c99b` test(e2e): pin the payee field's behaviour before it moves onto the shared
-   Combobox (#267)
-2. Steps 2 to 4: not committed; `02-19-WIP.patch`
+1. `501c99b` test(e2e): pin the payee field's behaviour before it moves onto the shared Combobox (#267)
+2. `4a536fe` docs(02-19): blocked at a decision (checkpoint SUMMARY and WIP patch)
+3. `e8a265f` refactor(ui): PayeeCombobox is a wrapper over the shared Combobox (#267)
+4. `8748f39` docs(02-19): drop the WIP patch, now applied
+5. this SUMMARY
 
-## Self-Check: PASSED for the blocked state
+## Self-Check: PASSED
 
-- `501c99b` exists on `worktree-agent-p0219-a1`; this SUMMARY and the patch are in a
-  planning-only commit; no STATE.md or ROADMAP.md change; the WIP patch applies to `501c99b`.
-- The plan itself is not complete: its acceptance criteria wait on the decision above.
+- Commits `501c99b`, `e8a265f` and `8748f39` exist on `worktree-agent-p0219-a1`.
+- The created and modified files listed above exist.
+- `02-19-WIP.patch` is deleted.
+- STATE.md and ROADMAP.md are unchanged.
+- No commit mixes a `.planning/` file with a repository file.
