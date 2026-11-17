@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { openGallery, specimen, type GalleryWidth } from './gallery';
+import { expectScreenshot, openGallery, PIXELS, specimen, type GalleryWidth } from './gallery';
 
 // The shared Switch in the controls gallery: keyboard, target size and the disabled look (#264).
 
@@ -81,3 +81,10 @@ test('a disabled switch in the dark theme has the surface-alt track (#264)', asy
   for (const track of await row.all())
     await expect(track).toHaveCSS('background-color', surfaceAlt);
 });
+
+for (const theme of ['light', 'dark'] as const)
+  test(`the Switch card matches its baseline in the ${theme} theme`, async ({ page }) => {
+    test.skip(!PIXELS, 'Linux baselines; on macOS run them with e2e/gallery-baselines.sh');
+    await openGallery(page, { theme, width: 1280 });
+    await expectScreenshot(page.getByRole('region', { name: 'Switch' }), `switch-card-${theme}`);
+  });
