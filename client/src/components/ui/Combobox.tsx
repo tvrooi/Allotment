@@ -369,12 +369,19 @@ export function SearchListBody({
   const activeIndex = Math.min(wanted, order.length - 1);
   const activeId = activeIndex >= 0 ? order[activeIndex].id : undefined;
   const isEmpty = sections.every((section) => section.options.length === 0);
+  // What a click on each enabled row picks, the pinned row included even when the keys skip it
+  const picks = new Map<string, () => void>();
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    searchRef.current?.focus();
+  }, []);
 
   useEffect(() => {
     if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' });
   }, [activeId]);
 
-  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+  function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === 'Escape') {
       // Closes the list only: handled here, so neither the popover nor a dialog or sheet
       // behind it (Modal.tsx closes unless the event was handled) sees it
@@ -399,30 +406,30 @@ export function SearchListBody({
     isSelected: boolean,
     pick: (() => void) | null,
     icon?: ReactNode,
-  ) => (
-    <div
-      key={id}
-      id={id}
-      role="option"
-      aria-selected={isSelected}
-      aria-disabled={pick ? undefined : true}
-      data-focused={id === activeId || undefined}
-      // The highlight only ever moves by key, so it takes the keyboard ring
-      data-focus-visible={id === activeId || undefined}
-      data-selected={isSelected || undefined}
-      data-disabled={pick ? undefined : true}
-      // Keeps focus in the search field
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={pick ?? undefined}
-      className={optionClass}
-    >
-      <span className="flex min-w-0 flex-1 items-center gap-2">
-        {icon}
-        <span className="min-w-0 truncate">{label}</span>
-      </span>
-      {isSelected && <Check size={16} aria-hidden="true" className="shrink-0" />}
-    </div>
-  );
+  ) => {
+    if (pick) picks.set(id, pick);
+    return (
+      <div
+        key={id}
+        id={id}
+        role="option"
+        aria-selected={isSelected}
+        aria-disabled={pick ? undefined : true}
+        data-focused={id === activeId || undefined}
+        // The highlight only ever moves by key, so it takes the keyboard ring
+        data-focus-visible={id === activeId || undefined}
+        data-selected={isSelected || undefined}
+        data-disabled={pick ? undefined : true}
+        className={optionClass}
+      >
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          {icon}
+          <span className="min-w-0 truncate">{label}</span>
+        </span>
+        {isSelected && <Check size={16} aria-hidden="true" className="shrink-0" />}
+      </div>
+    );
+  };
 
   return (
     <>
@@ -434,8 +441,8 @@ export function SearchListBody({
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary"
           />
           <input
+            ref={searchRef}
             type="text"
-            autoFocus
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
             onKeyDown={onKeyDown}
@@ -449,7 +456,21 @@ export function SearchListBody({
         </div>
       </div>
       <div className={`${listClass} min-h-0`}>
-        <div id={rowId('list')} role="listbox" aria-label={searchLabel}>
+        {/* The keys stay in the search field (aria-activedescendant), so the listbox takes
+            clicks only: one handler for its rows, and no focus taken from the field */}
+        <div
+          id={rowId('list')}
+          role="listbox"
+          aria-label={searchLabel}
+          tabIndex={-1}
+          onMouseDown={(e) => e.preventDefault()}
+          // Should focus land on the list itself, its keys are the field's
+          onKeyDown={onKeyDown}
+          onClick={(e) => {
+            const row = (e.target as Element).closest('[role="option"]');
+            if (row) picks.get(row.id)?.();
+          }}
+        >
           {pinned &&
             option(
               rowId('pinned'),
