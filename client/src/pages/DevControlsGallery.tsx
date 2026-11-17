@@ -4,6 +4,7 @@ import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PAGE_GUTTER } from '../components/ui/pageGutter';
 import { usePreferencesStore } from '../store/preferencesStore';
+import { DatePickerCard, MonthPickerCard } from './devGallery/DateCards';
 import { SelectCard } from './devGallery/SelectCard';
 import { SwitchCard } from './devGallery/SwitchCard';
 import { TextFieldCards } from './devGallery/TextFieldCards';
@@ -36,6 +37,8 @@ export default function DevControlsGallery() {
         <main className={`${PAGE_GUTTER} pt-6 pb-16 space-y-8`}>
           <TextFieldCards />
           <SelectCard />
+          <DatePickerCard />
+          <MonthPickerCard />
           <SwitchCard />
         </main>
       </div>
