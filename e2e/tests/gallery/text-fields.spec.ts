@@ -52,6 +52,21 @@ test('an invalid Input inside a Field is marked, bordered and described by its e
   await expect(invalid).toHaveCSS('box-shadow', new RegExp(negative.replace(/[()]/g, '\\$&')));
 });
 
+test('a required, empty Field shows the default line in the negative colour', async ({ page }) => {
+  await openGallery(page);
+  const row = specimen(page, 'Field', 'Required');
+  const field = row.getByRole('textbox');
+  await expect(field).toHaveValue('');
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  const error = row.getByText(/^Enter .+ to continue$/);
+  await expect(error).toBeVisible();
+  await expect(error).toHaveCSS('color', await tokenColour(page, '--color-negative'));
+  expect((await field.getAttribute('aria-describedby'))?.split(' ')).toContain(
+    await error.getAttribute('id'),
+  );
+  await expect(field).toHaveAccessibleDescription(/^Enter .+ to continue$/);
+});
+
 test('the Field names its control, and help text appears only when given', async ({ page }) => {
   await openGallery(page);
   await expect(

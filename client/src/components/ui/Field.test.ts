@@ -83,4 +83,32 @@ describe('Field', () => {
   it('stacks its parts with a 4 px gap', () => {
     expect(render()).toMatch(/^<div[^>]*class="[^"]*flex flex-col gap-1/);
   });
+
+  it('a required, invalid Field with no message shows the default line naming its label', () => {
+    const html = render({ isRequired: true, isInvalid: true });
+    expect(html).toMatch(/class="[^"]*text-negative[^"]*"[^>]*>Enter Payee to continue</);
+    const error = html.match(/id="([^"]*)"[^>]*>Enter Payee to continue/)?.[1];
+    expect(attr(input(html), 'aria-describedby')?.split(' ')).toContain(error);
+  });
+
+  it('errorLabel names the subject of the default line, keeping its capitals', () => {
+    const html = render({
+      label: 'Business number',
+      errorLabel: 'ABN',
+      isRequired: true,
+      isInvalid: true,
+    });
+    expect(html).toContain('>Enter ABN to continue<');
+    expect(html).not.toContain('Enter Business number');
+  });
+
+  it('a supplied error message wins over the default line', () => {
+    const html = render({ isRequired: true, errorMessage: 'Use the name on the statement' });
+    expect(html).toContain('>Use the name on the statement<');
+    expect(html).not.toContain('to continue');
+  });
+
+  it('an invalid Field that is not required shows no default line', () => {
+    expect(render({ isInvalid: true })).not.toContain('to continue');
+  });
 });
