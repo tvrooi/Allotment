@@ -76,6 +76,7 @@ function FieldCard() {
   const def = useText();
   const focus = useText();
   const invalid = useText('A');
+  const required = useText();
   const help = useText();
   const long = useText(LONG_VALUE);
   return (
@@ -98,6 +99,11 @@ function FieldCard() {
       <Specimen control="Field" state="Invalid">
         <Field label="Category name" errorMessage="Use at least two characters.">
           <Input {...invalid} />
+        </Field>
+      </Specimen>
+      <Specimen control="Field" state="Required">
+        <Field label="Payee" isRequired isInvalid>
+          <Input {...required} />
         </Field>
       </Specimen>
       <Specimen control="Field" state="Read-only">
