@@ -37,7 +37,7 @@ type Props = Names & {
   isDisabled?: boolean;
   isReadOnly?: boolean;
   className?: string;
-  /** One Input (or, later, a Textarea) */
+  /** One Input or Textarea */
   children: ReactNode;
 };
 

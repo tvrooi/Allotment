@@ -69,11 +69,12 @@ describe('Textarea', () => {
 
   it("inside a Field it is labelled by the Field's label and described by its help and error", () => {
     const html = renderToStaticMarkup(
-      createElement(
-        Field,
-        { label: 'Notes', description: 'Only you see these', errorMessage: 'Too long' },
-        createElement(Textarea),
-      ),
+      createElement(Field, {
+        label: 'Notes',
+        description: 'Only you see these',
+        errorMessage: 'Too long',
+        children: createElement(Textarea),
+      }),
     );
     const tag = textarea(html);
     const id = attr(tag, 'id');

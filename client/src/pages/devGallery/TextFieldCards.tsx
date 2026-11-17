@@ -4,19 +4,26 @@ import { Field } from '../../components/ui/Field';
 import { errorClass } from '../../components/ui/fieldClasses';
 import { Input } from '../../components/ui/Input';
 import { Label } from '../../components/ui/Label';
+import { Textarea } from '../../components/ui/Textarea';
 import { GalleryCard, Specimen } from './Specimen';
 
 const LONG_LABEL =
   'Reference the bank shows on the statement for this payee, exactly as it appears there';
 const LONG_ERROR =
   'This reference is longer than the bank accepts. Shorten it to 18 characters or fewer and try again.';
+const LONG_NOTE =
+  'Split with Sam for the weekend away. Sam paid the accommodation and the hire car, I covered fuel, groceries and the national park pass. We agreed to settle the difference at the end of the month once the card statement comes through, and to keep the receipts in Files in case the hire company charges for the extra kilometres or the late return.';
 const LONG_VALUE =
   'WOOLWORTHS METRO 1234 SYDNEY CENTRAL STATION CONCOURSE NSW AUSTRALIA CARD 4321 VALUE DATE 01/11';
 
 /** A controlled value, so each specimen keeps what is typed into it */
 function useText(initial = '') {
   const [value, setValue] = useState(initial);
-  return { value, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setValue(e.target.value) };
+  return {
+    value,
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setValue(e.target.value),
+  };
 }
 
 /** Label beside bare Inputs, tied by id, in each field state: the path existing screens use */
@@ -166,6 +173,51 @@ function InputCard() {
   );
 }
 
+/** Textarea in each state, bare and inside a Field, plus a long note that scrolls inside it */
+function TextareaCard() {
+  const def = useText();
+  const focus = useText();
+  const invalid = useText('x');
+  const long = useText(LONG_NOTE);
+  const errorId = useId();
+  return (
+    <GalleryCard title="Textarea">
+      <Specimen control="Textarea" state="Default">
+        <Field label="Notes">
+          <Textarea placeholder="Add notes to this transaction" {...def} />
+        </Field>
+      </Specimen>
+      <Specimen control="Textarea" state="Focus">
+        <Textarea aria-label="Description" placeholder="What this document is" {...focus} />
+      </Specimen>
+      <Specimen control="Textarea" state="Disabled">
+        <Textarea
+          aria-label="Bank memo"
+          disabled
+          value="Set by the bank sync"
+          onChange={() => {}}
+        />
+      </Specimen>
+      <Specimen control="Textarea" state="Invalid">
+        <div className="flex flex-col gap-1">
+          <Textarea aria-label="Reason" isInvalid aria-describedby={errorId} {...invalid} />
+          <p id={errorId} className={errorClass}>
+            Use at least two characters.
+          </p>
+        </div>
+      </Specimen>
+      <Specimen control="Textarea" state="Read-only">
+        <Textarea aria-label="Import note" readOnly value="Imported from Up on 1 November 2026" />
+      </Specimen>
+      <Specimen control="Textarea" state="Long text">
+        <Field label="Shared note" description="Long notes scroll inside the box">
+          <Textarea {...long} />
+        </Field>
+      </Specimen>
+    </GalleryCard>
+  );
+}
+
 /**
  * CurrencyInput is the only amount field and is not rebuilt on Input; it is here so its
  * placeholder's contrast is checked alongside the set's.
@@ -185,13 +237,14 @@ function MoneyCard() {
   );
 }
 
-/** The text foundation of the shared set: Label, Field and Input (02-UI-SPEC.md items 1 to 3) */
+/** The text foundation of the shared set: Label, Field, Input and Textarea (02-UI-SPEC.md items 1 to 4) */
 export function TextFieldCards() {
   return (
     <>
       <LabelCard />
       <FieldCard />
       <InputCard />
+      <TextareaCard />
       <MoneyCard />
     </>
   );
