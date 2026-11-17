@@ -23,7 +23,7 @@ const present = (node: ReactNode) => node != null && node !== false && node !== 
 
 /**
  * Required: a Field always names its control with a visible label (E-03). `errorLabel` names it
- * in the default required line instead ("Enter target date to continue"); a label that is a
+ * in the default required line instead (fieldMessages.ts writes that line); a label that is a
  * React node rather than a string gives no words to use, so it needs one.
  */
 type Names = { label: string; errorLabel?: string } | { label: ReactNode; errorLabel: string };
