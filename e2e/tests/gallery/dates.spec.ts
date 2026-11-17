@@ -83,6 +83,8 @@ test('Select today is disabled when today is outside the range', async ({ page }
     page.getByRole('dialog').getByRole('button', { name: 'Select today' }),
   ).toBeDisabled();
   await page.keyboard.press('Escape');
+  // The first calendar closes before the next opens, so only one dialog is on the page
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await calendarButton(page, 'Ranged').click();
   await expect(
     page.getByRole('dialog').getByRole('button', { name: 'Select today' }),

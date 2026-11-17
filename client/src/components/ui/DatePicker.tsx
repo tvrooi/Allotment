@@ -1,6 +1,6 @@
-import { parseDate, type CalendarDate } from '@internationalized/date';
+import { getLocalTimeZone, parseDate, today, type CalendarDate } from '@internationalized/date';
 import { ChevronLeft, ChevronRight, CalendarDays, X } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import {
   Button as AriaButton,
   Calendar,
@@ -20,10 +20,16 @@ import {
 } from 'react-aria-components';
 import { useIsPhone } from '../../hooks/useIsPhone';
 import { usePreferencesStore } from '../../store/preferencesStore';
-import { segmentLocale } from './dateSegments';
+import { todayIso } from '../../utils/calendarDay';
+import { dateExample, segmentLocale } from './dateSegments';
 import { FieldDescription, FieldErrorText } from './Field';
 import { errorClass, fieldBase, fieldStates, helpClass, labelClass } from './fieldClasses';
-import { fieldSubject, requiredMessage } from './fieldMessages';
+import {
+  dateRangeMessage,
+  fieldSubject,
+  incompleteDateMessage,
+  requiredMessage,
+} from './fieldMessages';
 import { Label } from './Label';
 
 const toCalendarDate = (value: string | undefined): CalendarDate | null => {
@@ -33,6 +39,28 @@ const toCalendarDate = (value: string | undefined): CalendarDate | null => {
     return null;
   }
 };
+
+/** Whether `day` lies outside the inclusive bounds: a day equal to either is allowed (E-02) */
+const outside = (day: CalendarDate, min: CalendarDate | null, max: CalendarDate | null) =>
+  (min !== null && day.compare(min) < 0) || (max !== null && day.compare(max) > 0);
+
+/** The contract's range line for whichever bounds are given, or undefined when there are none */
+function rangeLine(min: CalendarDate | null, max: CalendarDate | null): string | undefined {
+  if (min !== null) return dateRangeMessage(min.toString(), max?.toString());
+  if (max !== null) return dateRangeMessage(undefined, max.toString());
+  return undefined;
+}
+
+/**
+ * Whether the typed segments hold part of a date: some filled, some still placeholders. React
+ * Aria keeps a half-typed date inside the field and gives no value for it, so the segments are
+ * the only place it shows.
+ */
+function isHalfTyped(group: HTMLElement | null): boolean {
+  const segments = [...(group?.querySelectorAll('[role="spinbutton"]') ?? [])];
+  const filled = segments.filter((segment) => !segment.hasAttribute('data-placeholder'));
+  return filled.length > 0 && filled.length < segments.length;
+}
 
 interface Props {
   /** A real YYYY-MM-DD day, or '' for none */
@@ -96,9 +124,28 @@ export function DatePicker(props: Props) {
   } = props;
   const isPhone = useIsPhone();
   const format = usePreferencesStore((s) => s.dateFormat);
+  const groupRef = useRef<HTMLDivElement>(null);
+  // Set when a required field is left half-typed; a complete date or the next blur re-checks it
+  const [halfTyped, setHalfTyped] = useState(false);
   const subject = fieldSubject({ errorLabel, label });
-  const error = errorMessage ?? (isRequired ? requiredMessage('choice', subject) : undefined);
-  const invalid = isInvalid;
+  const min = toCalendarDate(minValue);
+  const max = toCalendarDate(maxValue);
+  const day = toCalendarDate(value);
+  const incomplete = halfTyped && isRequired && !isPhone;
+  const outOfRange = day !== null && outside(day, min, max);
+  // A caller's message always wins; then the half-typed line, the range line, the required line
+  const error =
+    errorMessage ??
+    (incomplete
+      ? incompleteDateMessage(dateExample(format))
+      : outOfRange
+        ? rangeLine(min, max)
+        : isRequired
+          ? requiredMessage('choice', subject)
+          : undefined);
+  const invalid = isInvalid || incomplete || outOfRange;
+  // Today for the range check comes from the calendar library; the value set is todayIso()
+  const todayAllowed = !outside(today(getLocalTimeZone()), min, max);
 
   if (isPhone)
     return <NativeDate {...props} className={className} error={invalid ? error : undefined} />;
@@ -109,9 +156,16 @@ export function DatePicker(props: Props) {
         id={id}
         value={toCalendarDate(value)}
         // A CalendarDate writes itself as a real YYYY-MM-DD day; a cleared one is null
-        onChange={(d) => onChange(d ? d.toString() : '')}
-        minValue={toCalendarDate(minValue) ?? undefined}
-        maxValue={toCalendarDate(maxValue) ?? undefined}
+        onChange={(d) => {
+          if (d) setHalfTyped(false);
+          onChange(d ? d.toString() : '');
+        }}
+        // Leaving the field is when a half-typed date is named (the "partial" state)
+        onFocusChange={(focused) => {
+          if (!focused) setHalfTyped(isHalfTyped(groupRef.current));
+        }}
+        minValue={min ?? undefined}
+        maxValue={max ?? undefined}
         isDisabled={isDisabled}
         isReadOnly={isReadOnly}
         isRequired={isRequired}
@@ -123,7 +177,12 @@ export function DatePicker(props: Props) {
         <Label elementType="span" isRequired={isRequired}>
           {label}
         </Label>
-        <Group isDisabled={isDisabled} isReadOnly={isReadOnly} className={groupClass}>
+        <Group
+          ref={groupRef}
+          isDisabled={isDisabled}
+          isReadOnly={isReadOnly}
+          className={groupClass}
+        >
           <DateInput className="flex flex-1 min-w-0 tabular-nums">
             {(segment) => (
               <DateSegment
@@ -155,34 +214,54 @@ export function DatePicker(props: Props) {
           className="rounded-lg border border-border-light bg-surface shadow-card outline-none data-[entering]:animate-menu-in"
         >
           <Dialog className="p-3 outline-none">
-            <Calendar className="w-fit">
-              <header className="flex items-center justify-between gap-2 mb-2">
-                <AriaButton slot="previous" aria-label="Previous month" className={iconButton}>
-                  <ChevronLeft size={16} aria-hidden />
-                </AriaButton>
-                <Heading className="text-sm font-medium text-text" />
-                <AriaButton slot="next" aria-label="Next month" className={iconButton}>
-                  <ChevronRight size={16} aria-hidden />
-                </AriaButton>
-              </header>
-              <CalendarGrid className="border-collapse">
-                <CalendarGridHeader>
-                  {(day) => (
-                    <CalendarHeaderCell className="size-9 text-xs font-medium text-text-tertiary">
-                      {day}
-                    </CalendarHeaderCell>
-                  )}
-                </CalendarGridHeader>
-                <CalendarGridBody>
-                  {(date) => (
-                    <CalendarCell
-                      date={date}
-                      className="relative flex size-9 items-center justify-center rounded-md text-sm tabular-nums text-text cursor-default outline-none hover:bg-hover data-[outside-month]:text-text-disabled data-[disabled]:text-text-disabled data-[disabled]:hover:bg-transparent data-[unavailable]:line-through data-[today]:font-medium data-[today]:ring-1 data-[today]:ring-inset data-[today]:ring-border data-[selected]:bg-brand-600 data-[selected]:text-brand-contrast data-[selected]:ring-0 data-[focus-visible]:z-10 data-[focus-visible]:ring-2 data-[focus-visible]:ring-brand-600"
-                    />
-                  )}
-                </CalendarGridBody>
-              </CalendarGrid>
-            </Calendar>
+            {({ close }) => (
+              <>
+                <Calendar className="w-fit">
+                  <header className="flex items-center justify-between gap-2 mb-2">
+                    <AriaButton slot="previous" aria-label="Previous month" className={iconButton}>
+                      <ChevronLeft size={16} aria-hidden />
+                    </AriaButton>
+                    <Heading className="text-sm font-medium text-text" />
+                    <AriaButton slot="next" aria-label="Next month" className={iconButton}>
+                      <ChevronRight size={16} aria-hidden />
+                    </AriaButton>
+                  </header>
+                  <CalendarGrid className="border-collapse">
+                    <CalendarGridHeader>
+                      {(day) => (
+                        <CalendarHeaderCell className="size-9 text-xs font-medium text-text-tertiary">
+                          {day}
+                        </CalendarHeaderCell>
+                      )}
+                    </CalendarGridHeader>
+                    <CalendarGridBody>
+                      {(date) => (
+                        <CalendarCell
+                          date={date}
+                          className="relative flex size-9 items-center justify-center rounded-md text-sm tabular-nums text-text cursor-default outline-none hover:bg-hover data-[outside-month]:text-text-disabled data-[disabled]:text-text-disabled data-[disabled]:hover:bg-transparent data-[unavailable]:line-through data-[today]:font-medium data-[today]:ring-1 data-[today]:ring-inset data-[today]:ring-border data-[selected]:bg-brand-600 data-[selected]:text-brand-contrast data-[selected]:ring-0 data-[focus-visible]:z-10 data-[focus-visible]:ring-2 data-[focus-visible]:ring-brand-600"
+                        />
+                      )}
+                    </CalendarGridBody>
+                  </CalendarGrid>
+                </Calendar>
+                <div className="mt-2 pt-2 border-t border-border-light flex items-center justify-end">
+                  <AriaButton
+                    aria-label="Select today"
+                    // Not a calendar or dialog slot: it sets the day itself, then closes
+                    slot={null}
+                    isDisabled={!todayAllowed}
+                    onPress={() => {
+                      setHalfTyped(false);
+                      onChange(todayIso());
+                      close();
+                    }}
+                    className="rounded-sm px-1 text-xs font-medium text-brand-600 hover:text-brand-700 outline-none focus-visible:ring-2 focus-visible:ring-brand-600 disabled:text-text-disabled disabled:hover:text-text-disabled disabled:cursor-not-allowed"
+                  >
+                    Today
+                  </AriaButton>
+                </div>
+              </>
+            )}
           </Dialog>
         </Popover>
       </AriaDatePicker>
