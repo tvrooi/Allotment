@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { DatePicker } from '../../components/ui/DatePicker';
+import { MonthPicker } from '../../components/ui/MonthPicker';
 import { formatDay } from '../../utils/dates';
 import { GalleryCard, Specimen } from './Specimen';
 
 /** The pinned day the specimens start on, so screenshots never depend on the day they run */
 const DAY = '2026-11-16';
+
+/** The pinned month the MonthPicker specimens start on */
+const MONTH = '2026-11';
 
 /** A controlled value, so each specimen keeps what is typed or picked in it */
 function useDay(initial = '') {
@@ -17,6 +21,15 @@ function Shown({ value }: { value: string }) {
   return (
     <p className="mt-1 text-xs text-text-tertiary">
       Value: <output>{value ? formatDay(value) : 'none'}</output>
+    </p>
+  );
+}
+
+/** A month specimen's value as stored (YYYY-MM), for specs to read back */
+function ShownMonth({ value }: { value: string }) {
+  return (
+    <p className="mt-1 text-xs text-text-tertiary">
+      Value: <output>{value || 'none'}</output>
     </p>
   );
 }
@@ -92,6 +105,66 @@ export function DatePickerCard() {
       <Specimen control="DatePicker" state="Before today">
         <DatePicker label="Closed on" maxValue="2026-10-31" {...beforeToday} />
         <Shown value={beforeToday.value} />
+      </Specimen>
+    </GalleryCard>
+  );
+}
+
+/**
+ * The shared MonthPicker in its five states, an empty optional one, a ranged one whose bounds can
+ * be chosen, a required, invalid empty one and one whose range ends before this month, showing
+ * the range line (02-UI-SPEC.md, per-control item 11). Each starts on the pinned month.
+ */
+export function MonthPickerCard() {
+  const def = useDay(MONTH);
+  const focus = useDay(MONTH);
+  const optional = useDay();
+  const ranged = useDay(MONTH);
+  const beforeThisMonth = useDay(MONTH);
+  return (
+    <GalleryCard title="MonthPicker">
+      <Specimen control="MonthPicker" state="Default">
+        <MonthPicker label="Budget month" {...def} />
+        <ShownMonth value={def.value} />
+      </Specimen>
+      <Specimen control="MonthPicker" state="Focus">
+        <MonthPicker label="Report month" {...focus} />
+      </Specimen>
+      <Specimen control="MonthPicker" state="Disabled">
+        <MonthPicker label="Imported month" optional isDisabled value={MONTH} onChange={() => {}} />
+      </Specimen>
+      <Specimen control="MonthPicker" state="Invalid">
+        <MonthPicker
+          label="Statement month"
+          isInvalid
+          errorMessage="Choose a month the bank has sent."
+          value={MONTH}
+          onChange={() => {}}
+        />
+      </Specimen>
+      <Specimen control="MonthPicker" state="Read-only">
+        <MonthPicker label="Closed month" optional isReadOnly value={MONTH} onChange={() => {}} />
+      </Specimen>
+      <Specimen control="MonthPicker" state="Optional">
+        <MonthPicker
+          label="Ends in (optional)"
+          errorLabel="end month"
+          optional
+          description="Leave it empty to keep going"
+          {...optional}
+        />
+        <ShownMonth value={optional.value} />
+      </Specimen>
+      <Specimen control="MonthPicker" state="Ranged">
+        <MonthPicker label="Start month" minValue="2026-03" maxValue="2026-11" {...ranged} />
+        <ShownMonth value={ranged.value} />
+      </Specimen>
+      <Specimen control="MonthPicker" state="Missing">
+        <MonthPicker label="Pay month" isRequired isInvalid value="" onChange={() => {}} />
+      </Specimen>
+      <Specimen control="MonthPicker" state="Before this month">
+        <MonthPicker label="Last full month" maxValue="2026-10" {...beforeThisMonth} />
+        <ShownMonth value={beforeThisMonth.value} />
       </Specimen>
     </GalleryCard>
   );

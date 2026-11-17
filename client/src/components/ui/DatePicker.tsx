@@ -88,14 +88,31 @@ interface Props {
   className?: string;
 }
 
-const iconButton =
+/** A picker's icon button: Clear, the calendar button and the steppers (32 px, 2 px ring) */
+export const pickerIconButton =
   'flex size-8 shrink-0 items-center justify-center rounded-md text-text-tertiary hover:text-text hover:bg-hover outline-none focus-visible:ring-2 focus-visible:ring-brand-600 disabled:text-text-disabled disabled:hover:bg-transparent disabled:cursor-not-allowed';
 
 /**
  * The trigger group: a field's box (02-UI-SPEC.md, per-control item 10), with 4 px after the
  * trailing buttons, the ring on focus-within and the shared disabled, read-only and invalid looks
  */
-const groupClass = `${fieldStates} flex items-center gap-1 w-full h-10 pl-3 pr-1 rounded-md border border-border bg-surface text-sm text-text outline-none transition-colors focus-within:border-brand-600 focus-within:ring-1 focus-within:ring-brand-600 data-[invalid]:focus-within:border-negative data-[invalid]:focus-within:ring-negative`;
+export const pickerGroupClass = `${fieldStates} flex items-center gap-1 w-full h-10 pl-3 pr-1 rounded-md border border-border bg-surface text-sm text-text outline-none transition-colors focus-within:border-brand-600 focus-within:ring-1 focus-within:ring-brand-600 data-[invalid]:focus-within:border-negative data-[invalid]:focus-within:ring-negative`;
+
+/**
+ * A calendar or month grid's popover: the card surface with the menu entrance. Unlike a list's
+ * popoverClass it is not stretched to the trigger's width: the calendar and the month grid are a
+ * fixed size.
+ */
+export const pickerPopoverClass =
+  'rounded-lg border border-border-light bg-surface shadow-card outline-none data-[entering]:animate-menu-in max-w-[calc(100vw-16px)]';
+
+/** The bar under a calendar or month grid holding its shortcut: a top border, 8 px either side */
+export const pickerFooterClass =
+  'mt-2 pt-2 border-t border-border-light flex items-center justify-end';
+
+/** The Today and This month shortcuts: small brand text, text-disabled when out of range */
+export const pickerShortcutClass =
+  'rounded-sm px-1 text-xs font-medium text-brand-600 hover:text-brand-700 outline-none focus-visible:ring-2 focus-visible:ring-brand-600 disabled:text-text-disabled disabled:hover:text-text-disabled disabled:cursor-not-allowed';
 
 /**
  * The shared DatePicker (02-UI-SPEC.md, per-control item 10; D-04, D-07, D-08). On desktop it is
@@ -148,7 +165,14 @@ export function DatePicker(props: Props) {
   const todayAllowed = !outside(today(getLocalTimeZone()), min, max);
 
   if (isPhone)
-    return <NativeDate {...props} className={className} error={invalid ? error : undefined} />;
+    return (
+      <NativePicker
+        {...props}
+        type="date"
+        className={className}
+        error={invalid ? error : undefined}
+      />
+    );
 
   return (
     <I18nProvider locale={segmentLocale(format)}>
@@ -181,7 +205,7 @@ export function DatePicker(props: Props) {
           ref={groupRef}
           isDisabled={isDisabled}
           isReadOnly={isReadOnly}
-          className={groupClass}
+          className={pickerGroupClass}
         >
           <DateInput className="flex flex-1 min-w-0 tabular-nums">
             {(segment) => (
@@ -197,32 +221,32 @@ export function DatePicker(props: Props) {
               // Not a calendar slot: it empties the field instead of opening the calendar
               slot={null}
               onPress={() => onChange('')}
-              className={iconButton}
+              className={pickerIconButton}
             >
               <X size={14} aria-hidden />
             </AriaButton>
           )}
-          <AriaButton aria-label="Choose from a calendar" className={iconButton}>
+          <AriaButton aria-label="Choose from a calendar" className={pickerIconButton}>
             <CalendarDays size={16} aria-hidden />
           </AriaButton>
         </Group>
         {description != null && <FieldDescription>{description}</FieldDescription>}
         {error != null && <FieldErrorText>{error}</FieldErrorText>}
-        <Popover
-          placement="bottom end"
-          offset={4}
-          className="rounded-lg border border-border-light bg-surface shadow-card outline-none data-[entering]:animate-menu-in"
-        >
+        <Popover placement="bottom end" offset={4} className={pickerPopoverClass}>
           <Dialog className="p-3 outline-none">
             {({ close }) => (
               <>
                 <Calendar className="w-fit">
                   <header className="flex items-center justify-between gap-2 mb-2">
-                    <AriaButton slot="previous" aria-label="Previous month" className={iconButton}>
+                    <AriaButton
+                      slot="previous"
+                      aria-label="Previous month"
+                      className={pickerIconButton}
+                    >
                       <ChevronLeft size={16} aria-hidden />
                     </AriaButton>
                     <Heading className="text-sm font-medium text-text" />
-                    <AriaButton slot="next" aria-label="Next month" className={iconButton}>
+                    <AriaButton slot="next" aria-label="Next month" className={pickerIconButton}>
                       <ChevronRight size={16} aria-hidden />
                     </AriaButton>
                   </header>
@@ -244,7 +268,7 @@ export function DatePicker(props: Props) {
                     </CalendarGridBody>
                   </CalendarGrid>
                 </Calendar>
-                <div className="mt-2 pt-2 border-t border-border-light flex items-center justify-end">
+                <div className={pickerFooterClass}>
                   <AriaButton
                     aria-label="Select today"
                     // Not a calendar or dialog slot: it sets the day itself, then closes
@@ -255,7 +279,7 @@ export function DatePicker(props: Props) {
                       onChange(todayIso());
                       close();
                     }}
-                    className="rounded-sm px-1 text-xs font-medium text-brand-600 hover:text-brand-700 outline-none focus-visible:ring-2 focus-visible:ring-brand-600 disabled:text-text-disabled disabled:hover:text-text-disabled disabled:cursor-not-allowed"
+                    className={pickerShortcutClass}
                   >
                     Today
                   </AriaButton>
@@ -269,11 +293,35 @@ export function DatePicker(props: Props) {
   );
 }
 
+/** What the phone branch takes: a picker's own props, less the desktop-only ones */
+type NativeProps = Pick<
+  Props,
+  | 'value'
+  | 'onChange'
+  | 'label'
+  | 'minValue'
+  | 'maxValue'
+  | 'id'
+  | 'description'
+  | 'isDisabled'
+  | 'isInvalid'
+  | 'isReadOnly'
+  | 'isRequired'
+  | 'className'
+> & {
+  /** A day (YYYY-MM-DD) or a month (YYYY-MM) */
+  type: 'date' | 'month';
+  /** The error line to show, already chosen by the picker; given only while invalid */
+  error: ReactNode;
+};
+
 /**
- * The phone branch: a native date input inside its label, so tapping either opens the phone's
- * own picker. Help and error lines are tied to it by id, as a Field ties them.
+ * The phone branch of DatePicker and MonthPicker (D-04): a native date or month input inside its
+ * label, so tapping either opens the phone's own picker, 44 px tall with 16 px text. Help and
+ * error lines are tied to it by id, as a Field ties them.
  */
-function NativeDate({
+export function NativePicker({
+  type,
   value,
   onChange,
   label,
@@ -287,7 +335,7 @@ function NativeDate({
   isReadOnly,
   isRequired,
   className,
-}: Props & { error: ReactNode }) {
+}: NativeProps) {
   const lineId = useId();
   const describedBy = [
     description != null ? `${lineId}-description` : '',
@@ -305,12 +353,12 @@ function NativeDate({
           )}
         </span>
         <input
-          type="date"
+          type={type}
           id={id}
           value={value}
           min={minValue}
           max={maxValue}
-          // A cleared or unfinished native date reads as '', the same as on desktop
+          // A cleared or unfinished native value reads as '', the same as on desktop
           onChange={(e) => onChange(e.target.value)}
           disabled={isDisabled}
           readOnly={isReadOnly}
