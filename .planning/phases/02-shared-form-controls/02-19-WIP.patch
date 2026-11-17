@@ -1,0 +1,739 @@
+diff --git a/client/src/components/transactions/PayeeCombobox.test.ts b/client/src/components/transactions/PayeeCombobox.test.ts
+new file mode 100644
+index 0000000..26db278
+--- /dev/null
++++ b/client/src/components/transactions/PayeeCombobox.test.ts
+@@ -0,0 +1,109 @@
++import { createElement } from 'react';
++import { renderToStaticMarkup } from 'react-dom/server';
++import { describe, expect, it } from 'vitest';
++import type { Payee } from '../../types';
++import { isNewPayee, PayeeCombobox, payeeSuggestions } from './PayeeCombobox';
++
++const payee = (name: string, i: number): Payee => ({
++  id: `payee-${i}`,
++  name,
++  defaultCategoryId: null,
++  logo: null,
++  skipCategoryFollowup: 0,
++  createdAt: '2026-11-18T00:00:00.000Z',
++});
++
++/** Twelve payees, in the order a caller gives them (not alphabetical) */
++const PAYEES = [
++  'Corner Grocery',
++  'Fuel Stop',
++  'Groceries Direct',
++  'Bäckerei Müller',
++  'Corner Bakery',
++  'Streamflix',
++  'City Council',
++  'Gym Co',
++  'Pharmacy',
++  'Bookshop',
++  'Corner Café',
++  'Zoo',
++].map(payee);
++
++const names = (list: Payee[]) => list.map((p) => p.name);
++
++describe('payeeSuggestions', () => {
++  it('with no text, the first eight in the order given', () => {
++    expect(names(payeeSuggestions(PAYEES, ''))).toEqual(names(PAYEES.slice(0, 8)));
++  });
++
++  it('with text, at most eight whose lower-cased name contains it, in the order given', () => {
++    expect(names(payeeSuggestions(PAYEES, 'corner'))).toEqual([
++      'Corner Grocery',
++      'Corner Bakery',
++      'Corner Café',
++    ]);
++    // 'gRoCeR' finds both grocers whatever its letter case
++    expect(names(payeeSuggestions(PAYEES, 'gRoCeR'))).toEqual([
++      'Corner Grocery',
++      'Groceries Direct',
++    ]);
++    const many = Array.from({ length: 12 }, (_, i) => payee(`Shop ${i}`, i));
++    expect(payeeSuggestions(many, 'shop')).toHaveLength(8);
++  });
++
++  it('accents count: "backerei" does not find "Bäckerei Müller"', () => {
++    expect(payeeSuggestions(PAYEES, 'backerei')).toEqual([]);
++    expect(names(payeeSuggestions(PAYEES, 'bäckerei'))).toEqual(['Bäckerei Müller']);
++  });
++});
++
++describe('isNewPayee', () => {
++  it('text that is no payee is new, also when nothing matches at all', () => {
++    expect(isNewPayee(PAYEES, 'Corner')).toBe(true);
++    expect(isNewPayee(PAYEES, 'Night Market')).toBe(true);
++  });
++
++  it('an exact match in any letter case is not new, and no text is not new', () => {
++    expect(isNewPayee(PAYEES, 'Corner Grocery')).toBe(false);
++    expect(isNewPayee(PAYEES, 'CORNER GROCERY')).toBe(false);
++    expect(isNewPayee(PAYEES, 'bäckerei müller')).toBe(false);
++    expect(isNewPayee(PAYEES, '')).toBe(false);
++  });
++});
++
++describe('PayeeCombobox', () => {
++  const render = (props: Partial<Parameters<typeof PayeeCombobox>[0]> = {}) =>
++    renderToStaticMarkup(
++      createElement(PayeeCombobox, {
++        value: { id: null, name: 'Bäckerei Ünal' },
++        onChange: () => {},
++        payees: PAYEES,
++        id: 'tx-payee',
++        ...props,
++      }),
++    );
++  const input = (html: string) => html.match(/<input([^>]*)>/)?.[1] ?? '';
++  const attr = (tag: string, name: string) => tag.match(new RegExp(` ${name}="([^"]*)"`))?.[1];
++
++  it('is a combobox named "Payee", with the placeholder "Payee" and the given id', () => {
++    const tag = input(render());
++    expect(attr(tag, 'role')).toBe('combobox');
++    expect(attr(tag, 'aria-label')).toBe('Payee');
++    expect(attr(tag, 'placeholder')).toBe('Payee');
++    expect(attr(tag, 'id')).toBe('tx-payee');
++  });
++
++  it('shows the name exactly as given, non-ASCII letters included', () => {
++    expect(attr(input(render()), 'value')).toBe('Bäckerei Ünal');
++  });
++
++  it("is bare in the row, keeps the panel's classes, and takes the sheet's in their place", () => {
++    const row = attr(input(render()), 'class')!.split(' ');
++    expect(row).toEqual(expect.arrayContaining(['bg-transparent', 'text-sm']));
++    expect(row).not.toContain('border');
++    const panel = attr(input(render({ className: 'border rounded-lg px-3 py-2' })), 'class');
++    expect(panel?.split(' ')).toEqual(expect.arrayContaining(['bg-transparent', 'border', 'px-3']));
++    const sheet = attr(input(render({ fieldClassName: 'w-full text-base border' })), 'class');
++    expect(sheet?.split(' ')).toEqual(['min-w-0', 'flex-1', 'w-full', 'text-base', 'border']);
++  });
++});
+diff --git a/client/src/components/transactions/PayeeCombobox.tsx b/client/src/components/transactions/PayeeCombobox.tsx
+index d5680ec..1fe9850 100644
+--- a/client/src/components/transactions/PayeeCombobox.tsx
++++ b/client/src/components/transactions/PayeeCombobox.tsx
+@@ -1,5 +1,6 @@
+-import { useState, useRef, useEffect } from 'react';
++import { useRef } from 'react';
+ import type { Payee } from '../../types';
++import { Combobox } from '../ui/Combobox';
+ 
+ interface PayeeValue {
+   id: string | null;
+@@ -17,6 +18,35 @@ interface Props {
+   id?: string;
+ }
+ 
++/** How many payees the list shows at most */
++export const PAYEE_SUGGESTIONS = 8;
++
++/**
++ * The payees offered for the typed text, in the order given: the first eight, or the first
++ * eight whose lower-cased name contains the lower-cased text (accents count)
++ */
++export function payeeSuggestions(payees: readonly Payee[], query: string): Payee[] {
++  const q = query.toLowerCase();
++  const matching = q ? payees.filter((p) => p.name.toLowerCase().includes(q)) : payees;
++  return matching.slice(0, PAYEE_SUGGESTIONS);
++}
++
++/** Typed text that is no payee's name in any letter case becomes a new payee */
++export function isNewPayee(payees: readonly Payee[], query: string): boolean {
++  const q = query.toLowerCase();
++  return q !== '' && !payees.some((p) => p.name.toLowerCase() === q);
++}
++
++/** The field's own look when the caller gives none: bare in its cell, as in the register row */
++const bareField =
++  'block w-full bg-transparent text-sm text-text placeholder-text-tertiary focus:outline-none';
++
++/**
++ * The payee field: the shared Combobox with the payee rules. The list opens on focus with the
++ * first eight payees, typing narrows it and keeps the text as a new payee (reported with no id),
++ * and picking a suggestion reports that payee. It never creates, renames or merges a payee; its
++ * caller saves what it reports.
++ */
+ export function PayeeCombobox({
+   value,
+   onChange,
+@@ -25,81 +55,54 @@ export function PayeeCombobox({
+   fieldClassName,
+   id,
+ }: Props) {
+-  const large = fieldClassName !== undefined;
+-  const [query, setQuery] = useState(value.name);
+-  const [open, setOpen] = useState(false);
+-  const containerRef = useRef<HTMLDivElement>(null);
+-
+-  useEffect(() => {
+-    setQuery(value.name);
+-  }, [value.name]);
+-
+-  useEffect(() => {
+-    function handleClick(e: MouseEvent) {
+-      if (!containerRef.current?.contains(e.target as Node)) setOpen(false);
+-    }
+-    document.addEventListener('mousedown', handleClick);
+-    return () => document.removeEventListener('mousedown', handleClick);
+-  }, []);
+-
+-  const filtered = query
+-    ? payees.filter((p) => p.name.toLowerCase().includes(query.toLowerCase())).slice(0, 8)
+-    : payees.slice(0, 8);
+-
+-  const exactMatch = payees.find((p) => p.name.toLowerCase() === query.toLowerCase());
++  const query = value.name;
++  const suggestions = payeeSuggestions(payees, query);
++  // The text last reported, so a choice is not reported again as typing
++  const reported = useRef(query);
++  reported.current = query;
+ 
+-  function select(payee: Payee) {
+-    setQuery(payee.name);
+-    onChange({ id: payee.id, name: payee.name });
+-    setOpen(false);
++  function type(name: string) {
++    if (name === reported.current) return;
++    reported.current = name;
++    onChange({ id: null, name });
+   }
+ 
+-  function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
+-    const name = e.target.value;
+-    setQuery(name);
+-    onChange({ id: null, name });
+-    setOpen(true);
++  function pick(payeeId: string) {
++    // '' is the selection clearing as the text is typed over, which typing already reported
++    const payee = payees.find((p) => p.id === payeeId);
++    if (!payee) return;
++    reported.current = payee.name;
++    onChange({ id: payee.id, name: payee.name });
+   }
+ 
+   return (
+-    <div ref={containerRef} className="relative">
+-      <input
+-        id={id}
+-        type="text"
+-        value={query}
+-        onChange={handleChange}
+-        onFocus={() => setOpen(true)}
+-        placeholder="Payee"
++    // D-12 (owner-approved 17 Nov 2026): Escape with the list open closes only the list, so the
++    // phone sheet stays open; the shared Combobox marks that Escape handled
++    <div className="relative">
++      <Combobox
+         aria-label="Payee"
+-        className={
+-          fieldClassName ??
+-          `block w-full bg-transparent text-sm text-text placeholder-text-tertiary focus:outline-none ${className}`
++        placeholder="Payee"
++        id={id}
++        items={suggestions.map((p) => ({ value: p.id, label: p.name }))}
++        value={value.id ?? ''}
++        onChange={pick}
++        inputValue={query}
++        onInputChange={type}
++        allowsCustomValue
++        menuTrigger="focus"
++        filter={false}
++        emptyState={null}
++        footer={
++          isNewPayee(payees, query) ? (
++            <p className="px-3 py-1.5 text-xs text-text-tertiary">New payee: "{query}"</p>
++          ) : undefined
++        }
++        fieldClassName={fieldClassName ?? `${bareField} ${className}`}
++        // 12rem in the register row and the detail panel; the field's width in the phone sheet
++        popoverClassName={
++          fieldClassName !== undefined ? 'w-[var(--trigger-width)]' : 'w-48 min-w-48!'
+         }
+       />
+-      {open && (filtered.length > 0 || (query && !exactMatch)) && (
+-        <div
+-          className={`absolute z-30 top-full left-0 mt-1 ${large ? 'w-full' : 'w-48'} bg-surface border border-border rounded-md shadow-hover overflow-hidden origin-top-left animate-menu-in`}
+-        >
+-          {filtered.map((p) => (
+-            <button
+-              key={p.id}
+-              type="button"
+-              onMouseDown={(e) => {
+-                e.preventDefault();
+-                select(p);
+-              }}
+-              className={`block w-full text-left px-3 ${large ? 'py-3 text-base' : 'py-1.5 text-sm'} text-text-secondary hover:bg-brand-50 hover:text-brand-700`}
+-            >
+-              {p.name}
+-            </button>
+-          ))}
+-          {query && !exactMatch && (
+-            <div className="px-3 py-1.5 text-xs text-text-tertiary border-t border-border-light">
+-              New payee: "{query}"
+-            </div>
+-          )}
+-        </div>
+-      )}
+     </div>
+   );
+ }
+diff --git a/client/src/components/ui/Combobox.test.ts b/client/src/components/ui/Combobox.test.ts
+index 6305669..2d49f6d 100644
+--- a/client/src/components/ui/Combobox.test.ts
++++ b/client/src/components/ui/Combobox.test.ts
+@@ -163,4 +163,18 @@ describe('Combobox clearing and messages', () => {
+     expect(html).toContain('Pick a live account');
+     expect(html).not.toContain('to continue');
+   });
++
++  it("fieldClassName replaces the field's box and buttons with the caller's input classes", () => {
++    const html = render({ fieldClassName: 'block w-full bg-transparent text-sm' });
++    expect(classes(group(html))).toEqual(['w-full']);
++    expect(classes(input(html))).toEqual([
++      'min-w-0',
++      'flex-1',
++      'block',
++      'w-full',
++      'bg-transparent',
++      'text-sm',
++    ]);
++    expect(html).not.toContain('<button');
++  });
+ });
+diff --git a/client/src/components/ui/Combobox.tsx b/client/src/components/ui/Combobox.tsx
+index 0a0ef19..5edb262 100644
+--- a/client/src/components/ui/Combobox.tsx
++++ b/client/src/components/ui/Combobox.tsx
+@@ -57,6 +57,13 @@ type Props = Names & {
+   footer?: ReactNode;
+   /** Added to the input, for a wrapper that needs its own text size */
+   inputClassName?: string;
++  /**
++   * Replaces the field's box and its buttons (the chevron, and Clear, so it does not combine
++   * with `optional`): the input alone takes these classes, for a
++   * wrapper that keeps an existing screen's own field look (PayeeCombobox in the register row,
++   * the detail panel and the phone sheet)
++   */
++  fieldClassName?: string;
+   /** Added to the popover, for a wrapper that fixes its width */
+   popoverClassName?: string;
+   placeholder?: string;
+@@ -119,7 +126,8 @@ function OptionItem({ option }: { option: SelectOption }) {
+  * The shared Combobox (02-UI-SPEC.md, per-control item 6; D-06): a text field with a listbox
+  * popover for user-grown lists, on React Aria's ComboBox at every width. Typing filters the
+  * options (letter case ignored), the arrows move through them, Enter chooses the highlighted
+- * one and Escape closes the list; focus stays in the field throughout. A single option is
++ * one and Escape closes only the list, never a dialog or sheet around it (D-12); focus stays
++ * in the field throughout. A single option is
+  * never chosen for the person.
+  */
+ export function Combobox(props: Props) {
+@@ -136,6 +144,7 @@ export function Combobox(props: Props) {
+     emptyState,
+     footer,
+     inputClassName = '',
++    fieldClassName,
+     popoverClassName = '',
+     placeholder,
+     description,
+@@ -151,6 +160,9 @@ export function Combobox(props: Props) {
+   } = props;
+   const { contains } = useFilter({ sensitivity: 'base' });
+   const inputRef = useRef<HTMLInputElement>(null);
++  // D-12: whether the list was open when a key came in, read before React Aria handles the key
++  const isOpen = useRef(false);
++  const wasOpen = useRef(false);
+   const names: FieldNames =
+     props.label !== undefined
+       ? { errorLabel, label: props.label }
+@@ -159,6 +171,7 @@ export function Combobox(props: Props) {
+   const error = errorMessage ?? (isRequired ? requiredMessage('choice', subject) : undefined);
+   const canClear =
+     optional && !isDisabled && !isReadOnly && (value !== '' || (inputValue ?? '') !== '');
++  const ownField = fieldClassName !== undefined;
+   const clear = () => {
+     onChange('');
+     onInputChange?.('');
+@@ -173,6 +186,9 @@ export function Combobox(props: Props) {
+       onSelectionChange={(key) => onChange(key == null ? '' : String(key))}
+       inputValue={inputValue}
+       onInputChange={onInputChange}
++      onOpenChange={(open) => {
++        isOpen.current = open;
++      }}
+       defaultFilter={filter === false ? () => true : (filter ?? contains)}
+       allowsCustomValue={allowsCustomValue}
+       menuTrigger={menuTrigger}
+@@ -190,31 +206,50 @@ export function Combobox(props: Props) {
+         isDisabled={isDisabled}
+         isInvalid={isInvalid}
+         isReadOnly={isReadOnly}
+-        className={`${fieldBase} ${fieldHeights[fieldSize]} ${fieldStates} ${groupFocus} w-full`}
++        className={
++          ownField
++            ? 'w-full'
++            : `${fieldBase} ${fieldHeights[fieldSize]} ${fieldStates} ${groupFocus} w-full`
++        }
+       >
+-        <span className="flex h-full min-w-0 items-center gap-1">
++        <span className={`flex min-w-0 items-center gap-1 ${ownField ? '' : 'h-full'}`}>
+           <AriaInput
+             ref={inputRef}
++            onKeyDownCapture={() => {
++              wasOpen.current = isOpen.current;
++            }}
++            // D-12: Escape that closed the list is marked handled, so a dialog or sheet around
++            // the field (Modal.tsx closes unless the event was handled) stays open; with the
++            // list closed, Escape is left to it
++            onKeyDown={(e) => {
++              if (e.key === 'Escape' && wasOpen.current) e.preventDefault();
++            }}
+             placeholder={placeholder}
+-            className={`h-full min-w-0 flex-1 truncate bg-transparent outline-none cursor-[inherit] placeholder:text-text-tertiary ${inputClassName}`}
++            className={
++              ownField
++                ? `min-w-0 flex-1 ${fieldClassName}`
++                : `h-full min-w-0 flex-1 truncate bg-transparent outline-none cursor-[inherit] placeholder:text-text-tertiary ${inputClassName}`
++            }
+           />
+           {/* -mr-2 sets the buttons 4 px from the border, as the pickers' are */}
+-          <span className="-mr-2 flex shrink-0 items-center">
+-            {canClear && (
+-              <AriaButton
+-                aria-label={`Clear ${subject}`}
+-                // Not the ComboBox's trigger slot: it empties the field instead of opening the list
+-                slot={null}
+-                onPress={clear}
+-                className={iconButton}
+-              >
+-                <X size={14} aria-hidden="true" />
++          {!ownField && (
++            <span className="-mr-2 flex shrink-0 items-center">
++              {canClear && (
++                <AriaButton
++                  aria-label={`Clear ${subject}`}
++                  // Not the ComboBox's trigger slot: it empties the field instead of opening the list
++                  slot={null}
++                  onPress={clear}
++                  className={iconButton}
++                >
++                  <X size={14} aria-hidden="true" />
++                </AriaButton>
++              )}
++              <AriaButton className={iconButton}>
++                <ChevronDown size={16} aria-hidden="true" />
+               </AriaButton>
+-            )}
+-            <AriaButton className={iconButton}>
+-              <ChevronDown size={16} aria-hidden="true" />
+-            </AriaButton>
+-          </span>
++            </span>
++          )}
+         </span>
+       </Group>
+       {description != null && <FieldDescription>{description}</FieldDescription>}
+diff --git a/client/src/pages/devGallery/ComboboxCard.tsx b/client/src/pages/devGallery/ComboboxCard.tsx
+index ded6144..cfc152c 100644
+--- a/client/src/pages/devGallery/ComboboxCard.tsx
++++ b/client/src/pages/devGallery/ComboboxCard.tsx
+@@ -1,6 +1,8 @@
+ import { useState } from 'react';
++import { PayeeCombobox } from '../../components/transactions/PayeeCombobox';
+ import { Combobox } from '../../components/ui/Combobox';
+ import type { SelectOption } from '../../components/ui/Select';
++import type { Payee } from '../../types';
+ import { GalleryCard, Specimen } from './Specimen';
+ 
+ /** Sample account names: a user-grown list, which is what a Combobox is for (D-06) */
+@@ -36,6 +38,45 @@ const LONG: SelectOption[] = [
+   { value: 'short', label: 'Personal' },
+ ];
+ 
++/** Twelve sample payees for the payee field, more than the eight it lists */
++const PAYEES: Payee[] = [
++  'Corner Grocery',
++  'Corner Bakery',
++  'Fuel Stop',
++  'Streamflix',
++  'City Council',
++  'Gym Co',
++  'Pharmacy',
++  'Bookshop',
++  'Corner Café',
++  'Bäckerei Müller',
++  'Hardware Barn',
++  'Zoo',
++].map((name, i) => ({
++  id: `payee-${i + 1}`,
++  name,
++  defaultCategoryId: null,
++  logo: null,
++  skipCategoryFollowup: 0,
++  createdAt: '2026-11-18T00:00:00.000Z',
++}));
++
++/** The payee field's value, starting from a typed name that matches no payee */
++function PayeeSpecimen() {
++  const [value, setValue] = useState<{ id: string | null; name: string }>({
++    id: null,
++    name: 'Night Market',
++  });
++  return (
++    <div>
++      <PayeeCombobox value={value} onChange={setValue} payees={PAYEES} />
++      <p data-testid="combobox-readout" className="mt-1 text-xs text-text-tertiary">
++        Payee: {value.name || 'none'}; id: {value.id ?? 'new'}
++      </p>
++    </div>
++  );
++}
++
+ /** A controlled value, so each specimen keeps what is chosen in it */
+ function useChoice(initial = '') {
+   const [value, setValue] = useState(initial);
+@@ -57,8 +98,8 @@ function useReported(initial = '', initialText = '') {
+ /**
+  * The shared Combobox in its five states, then custom values, opening on focus, caller-owned
+  * filtering, empty states, a footer, zero, one and many options, clearing in both naming forms,
+- * two options with one label and a long label (02-UI-SPEC.md, per-control item 6). Focus is the
+- * specimen the keyboard tests Tab onto.
++ * two options with one label, a long label, and the payee field built on it (02-UI-SPEC.md,
++ * per-control item 6). Focus is the specimen the keyboard tests Tab onto.
+  */
+ export function ComboboxCard() {
+   const def = useChoice();
+@@ -194,6 +235,9 @@ export function ComboboxCard() {
+       <Specimen control="Combobox" state="Long text">
+         <Combobox label="Bills account" items={LONG} className="w-full max-w-sm" {...long} />
+       </Specimen>
++      <Specimen control="Combobox" state="Payee field">
++        <PayeeSpecimen />
++      </Specimen>
+     </GalleryCard>
+   );
+ }
+diff --git a/e2e/tests/connection.spec.ts b/e2e/tests/connection.spec.ts
+index 53e6ff4..d38cdf9 100644
+--- a/e2e/tests/connection.spec.ts
++++ b/e2e/tests/connection.spec.ts
+@@ -82,7 +82,7 @@ test('mid-session the app keeps what it loaded, keeps new transactions, and reco
+     // A new transaction is kept on this device until the server is back
+     await page.getByRole('button', { name: 'Add Transaction' }).click();
+     const form = page.getByRole('form', { name: 'New transaction' });
+-    await form.getByRole('textbox', { name: 'Payee' }).fill('Coffee Cart');
++    await form.getByRole('combobox', { name: 'Payee' }).fill('Coffee Cart');
+     await form.getByRole('textbox', { name: 'Outflow' }).fill('4.75');
+     await form.getByRole('button', { name: 'Save' }).click();
+     await expect(form).toBeHidden();
+diff --git a/e2e/tests/gallery/combobox.spec.ts b/e2e/tests/gallery/combobox.spec.ts
+index a5878a2..0cd5195 100644
+--- a/e2e/tests/gallery/combobox.spec.ts
++++ b/e2e/tests/gallery/combobox.spec.ts
+@@ -296,3 +296,35 @@ test('on a phone, rows and buttons are 44 px and nothing is wider than the scree
+   await page.keyboard.press('Escape');
+   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+ });
++
++test('the payee field names a new payee, and ArrowDown then Enter picks the first suggestion', async ({
++  page,
++}) => {
++  await openGallery(page);
++  await onScreen(page, 'Payee field');
++  const payee = field(page, 'Payee field');
++  await expect(payee).toHaveAccessibleName('Payee');
++  await payee.click();
++  const list = page.getByRole('listbox');
++  // The typed name matches no payee: no suggestions, and the new-payee line under the list
++  await expect(list.getByRole('option')).toHaveCount(0);
++  await expect(page.getByText('New payee: "Night Market"')).toBeVisible();
++
++  await payee.fill('corner');
++  await expect(list.getByRole('option')).toHaveText([
++    'Corner Grocery',
++    'Corner Bakery',
++    'Corner Café',
++  ]);
++  await expect(page.getByText('New payee: "corner"')).toBeVisible();
++  await page.keyboard.press('ArrowDown');
++  await page.keyboard.press('Enter');
++  await expect(payee).toHaveValue('Corner Grocery');
++  await expect(readout(page, 'Payee field')).toHaveText('Payee: Corner Grocery; id: payee-1');
++
++  // Emptied, it lists the first eight of the twelve, in the order given
++  await payee.fill('');
++  await expect(list.getByRole('option')).toHaveCount(8);
++  await expect(list.getByRole('option').first()).toHaveText('Corner Grocery');
++  await expect(readout(page, 'Payee field')).toHaveText('Payee: none; id: new');
++});
+diff --git a/e2e/tests/phone/phone-native.spec.ts b/e2e/tests/phone/phone-native.spec.ts
+index a58e65a..2621509 100644
+--- a/e2e/tests/phone/phone-native.spec.ts
++++ b/e2e/tests/phone/phone-native.spec.ts
+@@ -168,11 +168,11 @@ test.describe('register', () => {
+     const form = sheet.getByRole('form', { name: 'New transaction' });
+     // 16px text, so iOS doesn't zoom in when a field is focused
+     const fontSize = await form
+-      .getByRole('textbox', { name: 'Payee' })
++      .getByRole('combobox', { name: 'Payee' })
+       .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+     expect(fontSize).toBeGreaterThanOrEqual(16);
+ 
+-    await form.getByRole('textbox', { name: 'Payee' }).fill('Big Box Store');
++    await form.getByRole('combobox', { name: 'Payee' }).fill('Big Box Store');
+     // A decimal keypad, and a decimal comma works as well as a point
+     const outflow = form.getByRole('textbox', { name: 'Outflow' });
+     await expect(outflow).toHaveAttribute('inputmode', 'decimal');
+diff --git a/e2e/tests/phone/phone.spec.ts b/e2e/tests/phone/phone.spec.ts
+index 761a457..828d6be 100644
+--- a/e2e/tests/phone/phone.spec.ts
++++ b/e2e/tests/phone/phone.spec.ts
+@@ -176,7 +176,7 @@ test('adding a transaction works on a phone', async ({ page, api }) => {
+   await open(page, `/accounts/${account.id}`);
+   await page.getByRole('button', { name: 'Add Transaction' }).click();
+   const form = page.getByRole('form', { name: 'New transaction' });
+-  await form.getByRole('textbox', { name: 'Payee' }).fill('Corner Grocery');
++  await form.getByRole('combobox', { name: 'Payee' }).fill('Corner Grocery');
+   await form.getByRole('textbox', { name: 'Outflow' }).fill('12.34');
+   await form.getByRole('button', { name: 'Save' }).click();
+   await expect(
+diff --git a/e2e/tests/rules.spec.ts b/e2e/tests/rules.spec.ts
+index c1d9566..8308133 100644
+--- a/e2e/tests/rules.spec.ts
++++ b/e2e/tests/rules.spec.ts
+@@ -82,7 +82,7 @@ test.describe('rules', () => {
+     await open(page, `/accounts/${checking.id}`);
+     await page.getByRole('button', { name: 'Add Transaction' }).click();
+     const form = page.getByRole('form', { name: 'New transaction' });
+-    await form.getByRole('textbox', { name: 'Payee' }).fill('Corner Coffee Co');
++    await form.getByRole('combobox', { name: 'Payee' }).fill('Corner Coffee Co');
+     await form.getByRole('textbox', { name: 'Outflow' }).fill('3.75');
+     await form.getByRole('button', { name: 'Save' }).click();
+     await expect(
+diff --git a/e2e/tests/server-mode/auth.spec.ts b/e2e/tests/server-mode/auth.spec.ts
+index c6ab856..3ed26e8 100644
+--- a/e2e/tests/server-mode/auth.spec.ts
++++ b/e2e/tests/server-mode/auth.spec.ts
+@@ -434,7 +434,7 @@ test('with the server unreachable, the app opens with the offline copy and keeps
+   // A new transaction waits on the device, even across a reload
+   await owner.getByRole('button', { name: 'Add Transaction' }).click();
+   const form = owner.getByRole('form', { name: 'New transaction' });
+-  await form.getByRole('textbox', { name: 'Payee' }).fill('Coffee Cart');
++  await form.getByRole('combobox', { name: 'Payee' }).fill('Coffee Cart');
+   await form.getByRole('textbox', { name: 'Outflow' }).fill('4.75');
+   await form.getByRole('button', { name: 'Save' }).click();
+   const waiting = owner.getByRole('region', { name: 'Saved on this device' });
+diff --git a/e2e/tests/settings.spec.ts b/e2e/tests/settings.spec.ts
+index 5620bcb..df474a0 100644
+--- a/e2e/tests/settings.spec.ts
++++ b/e2e/tests/settings.spec.ts
+@@ -285,7 +285,7 @@ test.describe('preferences', () => {
+     ] as const) {
+       await page.getByRole('button', { name: 'Add Transaction' }).click();
+       const form = page.getByRole('form', { name: 'New transaction' });
+-      await form.getByRole('textbox', { name: 'Payee' }).fill(`Bäckerei ${typed}`);
++      await form.getByRole('combobox', { name: 'Payee' }).fill(`Bäckerei ${typed}`);
+       await form.getByRole('textbox', { name: 'Outflow' }).fill(typed);
+       await form.getByRole('button', { name: 'Save' }).click();
+       await expect(register).toContainText(`Bäckerei ${typed}`);
+diff --git a/e2e/tests/transactions.spec.ts b/e2e/tests/transactions.spec.ts
+index 70dde7f..7ffcb95 100644
+--- a/e2e/tests/transactions.spec.ts
++++ b/e2e/tests/transactions.spec.ts
+@@ -24,7 +24,7 @@ async function fillNewTransaction(
+ ) {
+   await page.getByRole('button', { name: 'Add Transaction' }).click();
+   const form = newForm(page);
+-  if (fields.payee) await form.getByRole('textbox', { name: 'Payee' }).fill(fields.payee);
++  if (fields.payee) await form.getByRole('combobox', { name: 'Payee' }).fill(fields.payee);
+   if (fields.category) {
+     await form.getByRole('combobox', { name: 'Category' }).selectOption({ label: fields.category });
+   }
+@@ -1111,7 +1111,7 @@ test.describe('the payee field', () => {
+     await open(page, `/accounts/${checking.id}`);
+     await page.getByRole('button', { name: 'Add Transaction' }).click();
+     const form = newForm(page);
+-    const field = form.getByRole('textbox', { name: 'Payee' });
++    const field = form.getByRole('combobox', { name: 'Payee' });
+ 
+     await field.click();
+     await expect(suggestion(page, 'Fuel Stop')).toBeVisible();
+@@ -1167,7 +1167,7 @@ test.describe('the payee field', () => {
+     await open(page, `/accounts/${checking.id}`);
+     await row(page, 'Streamflix').click();
+     const panel = page.getByRole('complementary', { name: 'Transaction details' });
+-    const field = panel.getByRole('textbox', { name: 'Payee' });
++    const field = panel.getByRole('combobox', { name: 'Payee' });
+ 
+     await field.fill('Night Market');
+     await field.press('Enter');
+@@ -1197,7 +1197,7 @@ test.describe('the payee field', () => {
+     await open(page, `/accounts/${checking.id}`);
+     await row(page, 'Streamflix').click();
+     const panel = page.getByRole('complementary', { name: 'Transaction details' });
+-    const field = panel.getByRole('textbox', { name: 'Payee' });
++    const field = panel.getByRole('combobox', { name: 'Payee' });
+     // The field holds the payee's own name, so the list shows only that payee until typing
+     await field.fill('corner');
+     await expect(suggestion(page, 'Corner Grocery')).toBeVisible();
+@@ -1205,7 +1205,10 @@ test.describe('the payee field', () => {
+     await expect(panel).toBeHidden();
+   });
+ 
+-  test('in the phone sheet, Escape with suggestions open closes the sheet', async ({
++  // D-12, owner-approved 17 Nov 2026: before the shared Combobox this Escape closed the sheet
++  // with the list, losing what was typed; now it closes only the list, and a second Escape
++  // closes the sheet
++  test('in the phone sheet, Escape with suggestions open closes only the list', async ({
+     page,
+     api,
+   }) => {
+@@ -1215,10 +1218,42 @@ test.describe('the payee field', () => {
+     await open(page, `/accounts/${checking.id}`);
+     await page.getByRole('button', { name: 'Add Transaction' }).click();
+     const sheet = page.getByRole('dialog', { name: 'New transaction' });
+-    const field = sheet.getByRole('textbox', { name: 'Payee' });
++    const field = sheet.getByRole('combobox', { name: 'Payee' });
++    // Clicked first, as a person taps it: the click waits for the sheet to finish sliding in.
++    // A list closes when the sheet scrolls under it, which filling a field still moving does
+     await field.click();
++    await field.fill('Corner');
+     await expect(suggestion(page, 'Corner Grocery')).toBeVisible();
++    await expect(field).toHaveAttribute('aria-expanded', 'true');
++    await field.press('Escape');
++    await expect(suggestion(page, 'Corner Grocery')).toBeHidden();
++    // The sheet is still open, not fading out, and saves what was typed in it
++    await sheet.getByRole('textbox', { name: 'Outflow' }).fill('5');
++    await sheet.getByRole('button', { name: 'Save' }).click();
++    await expect(sheet).toBeHidden();
++    const [tx] = await api.transactions(`?account_id=${checking.id}`);
++    expect(tx).toMatchObject({ amount: -500, payeeName: 'Corner' });
++
++    // With the list closed, Escape closes the sheet
++    await page.getByRole('button', { name: 'Add Transaction' }).click();
++    await field.click();
++    await expect(field).toHaveAttribute('aria-expanded', 'true');
++    await field.press('Escape');
++    await expect(field).toHaveAttribute('aria-expanded', 'false');
+     await field.press('Escape');
+     await expect(sheet).toBeHidden();
+   });
++
++  test('ArrowDown then Enter picks the first suggestion', async ({ page, api }) => {
++    const { checking, savings } = await setup(api);
++    await seedPayees(api, savings.id, ['Corner Grocery', 'Corner Bakery']);
++    await open(page, `/accounts/${checking.id}`);
++    await page.getByRole('button', { name: 'Add Transaction' }).click();
++    const field = newForm(page).getByRole('combobox', { name: 'Payee' });
++    await field.fill('corner');
++    await field.press('ArrowDown');
++    await field.press('Enter');
++    await expect(field).toHaveValue('Corner Grocery');
++    await expect(newForm(page)).toBeVisible();
++  });
+ });
