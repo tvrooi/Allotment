@@ -1,10 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
-import { DEMO_PORT, DESKTOP_PORT, MULTI_USER_PORT, SERVER_PORT } from './ports';
+import { DEMO_PORT, DESKTOP_PORT, GALLERY_PORT, MULTI_USER_PORT, SERVER_PORT } from './ports';
 
 // End-to-end tests: real browser, real server, throwaway databases (see global-setup.ts).
 //   npm test                      run everything
 //   npm test -- --project=desktop only the desktop-app suite
 //   npm test -- --project=demo    only the in-browser demo
+//   E2E_GALLERY_ONLY=1 npm test -- --project=gallery
+//                                 only the controls gallery, without starting any server
 //   E2E_SKIP_BUILD=1 npm test     reuse the client builds from the last run
 //   E2E_SERVER_LOGS=1 npm test    show the servers' logs
 //   E2E_CHROMIUM_PATH=/path/to/chrome npm test
@@ -38,7 +40,7 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop',
-      testIgnore: /\/tests\/(server-mode|phone|demo|multi-user)\//,
+      testIgnore: /\/tests\/(server-mode|phone|demo|multi-user|gallery)\//,
       use: { baseURL: `http://localhost:${DESKTOP_PORT}` },
     },
     // The desktop app's pages on a phone-sized screen (iPhone 13/14: 390×844)
@@ -75,6 +77,18 @@ export default defineConfig({
       name: 'server-mode',
       testMatch: /\/tests\/server-mode\/.*\.spec\.ts$/,
       use: { baseURL: `http://localhost:${SERVER_PORT}` },
+    },
+    // The development-only controls gallery, in its own build (`vite build --mode gallery`).
+    // Each test sets its own viewport and theme (tests/gallery/gallery.ts), so they pass alone
+    // and in any order. No service worker, so every run draws the page from the build itself.
+    {
+      name: 'gallery',
+      testMatch: /\/tests\/gallery\/.*\.spec\.ts$/,
+      use: {
+        baseURL: `http://localhost:${GALLERY_PORT}`,
+        viewport: { width: 1280, height: 800 },
+        serviceWorkers: 'block',
+      },
     },
     // Separate budgets per person behind the gateway, each its own server process
     {

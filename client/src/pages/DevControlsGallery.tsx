@@ -1,0 +1,40 @@
+import { useState } from 'react';
+import { BrowserRouter } from 'react-router-dom';
+import { Button } from '../components/ui/Button';
+import { PageHeader } from '../components/ui/PageHeader';
+import { PAGE_GUTTER } from '../components/ui/pageGutter';
+import { usePreferencesStore } from '../store/preferencesStore';
+import { SwitchCard } from './devGallery/SwitchCard';
+
+/**
+ * The development-only controls gallery (/dev/controls): every shared form control in each of
+ * its states, for building them and for the gallery's browser tests (e2e/tests/gallery/).
+ * Only the dev server and `vite build --mode gallery` have it; every other build gets
+ * DevControlsGallery.stub.ts (withoutDevGallery() in vite.config.ts). It fetches nothing and
+ * reads no budget: each card shows its controls on fixed sample values.
+ */
+export default function DevControlsGallery() {
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
+  // The theme goes through the app's own preference, so applyTheme draws it as the app does
+  const switchTheme = () => {
+    usePreferencesStore.getState().setTheme(dark ? 'light' : 'dark');
+    setDark(!dark);
+  };
+  return (
+    <BrowserRouter>
+      <div className="min-h-screen bg-page text-text">
+        <PageHeader
+          title="Controls gallery"
+          actions={
+            <Button variant="secondary" onClick={switchTheme}>
+              {dark ? 'Switch to light theme' : 'Switch to dark theme'}
+            </Button>
+          }
+        />
+        <main className={`${PAGE_GUTTER} pt-6 pb-16 space-y-8`}>
+          <SwitchCard />
+        </main>
+      </div>
+    </BrowserRouter>
+  );
+}
