@@ -22,14 +22,18 @@ function Shown({ value }: { value: string }) {
 }
 
 /**
- * The shared DatePicker in its five states, an empty optional one and a ranged one
- * (02-UI-SPEC.md, per-control item 10), each starting on the pinned day.
+ * The shared DatePicker in its five states, an empty optional one, ranged ones (both bounds, a
+ * floor only, and a ceiling that leaves today out), a required empty one and a required, invalid
+ * empty one (02-UI-SPEC.md, per-control item 10). Each starts on or near the pinned day.
  */
 export function DatePickerCard() {
   const def = useDay(DAY);
   const focus = useDay(DAY);
   const optional = useDay();
   const ranged = useDay(DAY);
+  const fromNovember = useDay(DAY);
+  const required = useDay();
+  const beforeToday = useDay('2026-10-16');
   return (
     <GalleryCard title="DatePicker">
       <Specimen control="DatePicker" state="Default">
@@ -73,6 +77,21 @@ export function DatePickerCard() {
           {...ranged}
         />
         <Shown value={ranged.value} />
+      </Specimen>
+      <Specimen control="DatePicker" state="From a day">
+        <DatePicker label="Paid from" minValue="2026-11-01" {...fromNovember} />
+        <Shown value={fromNovember.value} />
+      </Specimen>
+      <Specimen control="DatePicker" state="Required">
+        <DatePicker label="Bill date" isRequired {...required} />
+        <Shown value={required.value} />
+      </Specimen>
+      <Specimen control="DatePicker" state="Missing">
+        <DatePicker label="Due on" isRequired isInvalid value="" onChange={() => {}} />
+      </Specimen>
+      <Specimen control="DatePicker" state="Before today">
+        <DatePicker label="Closed on" maxValue="2026-10-31" {...beforeToday} />
+        <Shown value={beforeToday.value} />
       </Specimen>
     </GalleryCard>
   );

@@ -226,8 +226,32 @@ export async function chooseOption(field: Locator, name: string) {
   await expect(list).toHaveCount(0);
 }
 
-/** A date field's scope: the page, or a dialog, form or row holding the field */
+/** A date or month field's scope: the page, or a dialog, form or row holding the field */
 type Scope = Page | Locator;
+
+/**
+ * The native `<input type>` in `scope` whose accessible name is `name`, or null. The name is
+ * its aria-label, else its label's text without aria-hidden parts (a required mark), the way a
+ * screen reader reads it; getByLabel would keep the mark. React Aria's own hidden inputs have no
+ * label, so they never match.
+ */
+async function nativeField(scope: Scope, type: 'date' | 'month', name: string) {
+  const inputs = scope.locator(`input[type="${type}"]`);
+  const index = await inputs.evaluateAll(
+    (els, wanted) =>
+      els.findIndex((el) => {
+        const own = el.getAttribute('aria-label');
+        if (own !== null) return own.trim() === wanted;
+        const label = (el as HTMLInputElement).labels?.[0];
+        if (!label) return false;
+        const copy = label.cloneNode(true) as HTMLElement;
+        copy.querySelectorAll('[aria-hidden="true"], input').forEach((part) => part.remove());
+        return copy.textContent?.trim() === wanted;
+      }),
+    name,
+  );
+  return index < 0 ? null : inputs.nth(index);
+}
 
 /**
  * The one way specs enter a date (D-07), into the shared DatePicker
@@ -239,8 +263,8 @@ type Scope = Page | Locator;
  * preference's segment order (the day last, so a short month never clips it).
  */
 export async function fillDate(scope: Scope, name: string, iso: string) {
-  const native = scope.getByLabel(name, { exact: true }).and(scope.locator('input[type="date"]'));
-  if ((await native.count()) > 0) {
+  const native = await nativeField(scope, 'date', name);
+  if (native) {
     await native.fill(iso);
     return;
   }
