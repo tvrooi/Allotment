@@ -86,14 +86,14 @@ normal colour (GLOSSARY.md).
   3. A keyboard-only or screen-reader user can operate every gallery control by its WAI-ARIA pattern with a visible focus ring. On a 390 px phone each control has a 44 px touch target and opens the picker the owner chose for phones.
   4. Choosing a category or payee works exactly as before on every screen that uses it (existing e2e pass), now through the shared Combobox.
   5. The gallery screenshot test runs in CI. Any new package approved in decision 1 arrives only in this phase, with the lockfile updated and install scripts still disabled.
-**Plans:** 2/13 plans executed, one per wave (the e2e ports are fixed, so one browser run at a time), in two PRs (D-10). #267 sends G1 (plans 02-04 to 02-13) to the HIGH tier for a plan review because it changes shared components
+**Plans:** 3/13 plans executed, one per wave (the e2e ports are fixed, so one browser run at a time), in two PRs (D-10). #267 sends G1 (plans 02-04 to 02-13) to the HIGH tier for a plan review because it changes shared components
 **UI hint**: yes
 
 Plans:
 **PR 1, the audit (documentation only, no version change)**
 - [x] 02-01-PLAN.md — Wave 1: the audit document starts: every field of the everyday money screens, by file and line
 - [x] 02-02-PLAN.md — Wave 2: the remaining screens, the list classes (D-06), the questions for the owner, and screenshots of each control type
-- [ ] 02-03-PLAN.md — Wave 3: open the audit PR, then the blocking owner gate (D-10), then record the answer and merge the audit
+- [x] 02-03-PLAN.md — Wave 3: open the audit PR, then the blocking owner gate (D-10), then record the answer and merge the audit
 
 **PR 2, the set (blocked on the owner's go in 02-03)**
 - [ ] 02-04-PLAN.md — Wave 4: the development-only gallery with its own e2e project and Linux baselines; the Switch on React Aria (#264)
@@ -158,6 +158,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Settings split and good moments | 9/9 | Complete    | 2026-11-16 |
-| 2. Shared form controls | 2/13 | In Progress | - |
+| 2. Shared form controls | 3/13 | In Progress | - |
 | 3. Screens on shared controls | 0/TBD | Not started | - |
 | 4. Remaining screens and the guard | 0/TBD | Not started | - |
