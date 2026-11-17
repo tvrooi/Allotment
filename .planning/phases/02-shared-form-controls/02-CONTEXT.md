@@ -94,6 +94,9 @@ This discussion also settled the five owner decisions that #267 lists as its gat
   `reports/ReportBuilderSidebar.tsx`, `pages/CashFlow.tsx`) move to the rebuilt picker with the
   set PR. The owner also accepted every recommendation for the 36 "owner to decide" rows in
   `docs/ui/FORM-CONTROLS-AUDIT.md`; those rows move with their screens in Phases 3 and 4.
+- **D-12:** Escape with a combobox list open closes only the list, never the enclosing dialog or
+  sheet; for PayeeCombobox this is an owner-approved behaviour change (17 Nov 2026), named in the
+  set PR.
 
 ### Claude's Discretion
 - **`budget/ExpectedNote.tsx`** (the other React Aria user): move it onto the shared set in this
