@@ -50,7 +50,7 @@ describe('Input', () => {
 
   it('isInvalid sets aria-invalid; without it there is none', () => {
     expect(render({ 'aria-label': 'Payee', isInvalid: true })).toMatch(/ aria-invalid="true"/);
-    expect(render({ 'aria-label': 'Payee' })).not.toContain('aria-invalid');
+    expect(render({ 'aria-label': 'Payee' })).not.toMatch(/ aria-invalid=/);
   });
 
   it('has a look for disabled, read-only and invalid, with no opacity and no hex colour', () => {

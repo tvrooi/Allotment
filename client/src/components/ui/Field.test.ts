@@ -70,7 +70,7 @@ describe('Field', () => {
 
   it('disabled and read-only reach the input', () => {
     expect(input(render({ isDisabled: true }))).toMatch(/ disabled=""/);
-    expect(input(render({ isReadOnly: true }))).toMatch(/ readonly=""/);
+    expect(input(render({ isReadOnly: true }))).toMatch(/ readonly=""/i);
   });
 
   it('long labels and messages wrap rather than truncate', () => {

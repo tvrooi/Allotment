@@ -22,3 +22,36 @@ export const toggleReadOnly = 'bg-surface-alt ring-1 ring-inset ring-border curs
 
 /** An invalid toggle: a 1 px negative ring around the indicator */
 export const toggleInvalid = 'ring-1 ring-negative';
+
+// Text fields (Input; later Textarea and the picker triggers). Every state applies through the
+// native attribute and React Aria's data attribute alike, because Input is used bare on existing
+// screens as well as inside a Field. Width is left to the caller (Input's default className is
+// w-full), so a caller's own width never fights one set here.
+
+/** A field's box: border, radius, padding, type and placeholder, with the 1 px brand focus ring */
+export const fieldBase =
+  'block rounded-md border border-border bg-surface px-3 text-sm max-md:text-base text-text placeholder:text-text-tertiary outline-none transition-colors focus:border-brand-600 focus:ring-1 focus:ring-brand-600';
+
+/** 40 px beside a md Button, 32 px beside a sm one; always 44 px on phones */
+export const fieldHeights = { md: 'h-10 max-md:min-h-11', sm: 'h-8 max-md:min-h-11' } as const;
+
+/**
+ * Disabled, read-only and invalid, through native attributes and React Aria's data attributes.
+ * Read-only uses the attribute, not `:read-only`, which also matches a disabled input.
+ */
+export const fieldStates = [
+  'disabled:bg-surface-alt disabled:text-text-disabled disabled:border-border-light disabled:cursor-not-allowed',
+  'data-[disabled]:bg-surface-alt data-[disabled]:text-text-disabled data-[disabled]:border-border-light data-[disabled]:cursor-not-allowed',
+  '[&[readonly]]:bg-surface-alt/60 [&[readonly]]:border-border [&[readonly]]:text-text [&[readonly]]:cursor-default',
+  'aria-invalid:border-negative aria-invalid:focus:border-negative aria-invalid:focus:ring-negative',
+  'data-[invalid]:border-negative data-[invalid]:focus:border-negative data-[invalid]:focus:ring-negative',
+].join(' ');
+
+/** A field's visible label */
+export const labelClass = 'text-sm font-medium text-text-secondary';
+
+/** Help text under a field */
+export const helpClass = 'text-xs text-text-tertiary';
+
+/** The error line under a field */
+export const errorClass = 'text-xs text-negative';

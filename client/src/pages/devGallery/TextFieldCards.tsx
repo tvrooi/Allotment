@@ -1,0 +1,171 @@
+import { useId, useState } from 'react';
+import { Field } from '../../components/ui/Field';
+import { errorClass } from '../../components/ui/fieldClasses';
+import { Input } from '../../components/ui/Input';
+import { Label } from '../../components/ui/Label';
+import { GalleryCard, Specimen } from './Specimen';
+
+const LONG_LABEL =
+  'Reference the bank shows on the statement for this payee, exactly as it appears there';
+const LONG_ERROR =
+  'This reference is longer than the bank accepts. Shorten it to 18 characters or fewer and try again.';
+const LONG_VALUE =
+  'WOOLWORTHS METRO 1234 SYDNEY CENTRAL STATION CONCOURSE NSW AUSTRALIA CARD 4321 VALUE DATE 01/11';
+
+/** A controlled value, so each specimen keeps what is typed into it */
+function useText(initial = '') {
+  const [value, setValue] = useState(initial);
+  return { value, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setValue(e.target.value) };
+}
+
+/** Label beside bare Inputs, tied by id, in each field state: the path existing screens use */
+function LabelCard() {
+  const id = useId();
+  const def = useText();
+  const focus = useText();
+  const invalid = useText('12 Smith St');
+  return (
+    <GalleryCard title="Label">
+      <Specimen control="Label" state="Default">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-default`}>Account name</Label>
+          <Input id={`${id}-default`} placeholder="Everyday" {...def} />
+        </div>
+      </Specimen>
+      <Specimen control="Label" state="Focus">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-focus`} isRequired>
+            Nickname
+          </Label>
+          <Input id={`${id}-focus`} required placeholder="Bills" {...focus} />
+        </div>
+      </Specimen>
+      <Specimen control="Label" state="Disabled">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-disabled`}>Bank</Label>
+          <Input id={`${id}-disabled`} disabled value="Up" onChange={() => {}} />
+        </div>
+      </Specimen>
+      <Specimen control="Label" state="Invalid">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-invalid`}>Postcode</Label>
+          <Input
+            id={`${id}-invalid`}
+            isInvalid
+            aria-describedby={`${id}-invalid-error`}
+            {...invalid}
+          />
+          <p id={`${id}-invalid-error`} className={errorClass}>
+            Enter a four-digit postcode.
+          </p>
+        </div>
+      </Specimen>
+      <Specimen control="Label" state="Read-only">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-readonly`}>Account number</Label>
+          <Input id={`${id}-readonly`} readOnly value="062-000 1234 5678" />
+        </div>
+      </Specimen>
+    </GalleryCard>
+  );
+}
+
+/** Field with its Label, help and error parts, in each state, plus help text and long text */
+function FieldCard() {
+  const def = useText();
+  const focus = useText();
+  const invalid = useText('A');
+  const help = useText();
+  const long = useText(LONG_VALUE);
+  return (
+    <GalleryCard title="Field">
+      <Specimen control="Field" state="Default">
+        <Field label="Payee">
+          <Input placeholder="Who was paid" {...def} />
+        </Field>
+      </Specimen>
+      <Specimen control="Field" state="Focus">
+        <Field label="Memo" isRequired>
+          <Input placeholder="What it was for" {...focus} />
+        </Field>
+      </Specimen>
+      <Specimen control="Field" state="Disabled">
+        <Field label="Imported from" isDisabled description="Set by the bank sync">
+          <Input value="Up Everyday" onChange={() => {}} />
+        </Field>
+      </Specimen>
+      <Specimen control="Field" state="Invalid">
+        <Field label="Category name" errorMessage="Use at least two characters.">
+          <Input {...invalid} />
+        </Field>
+      </Specimen>
+      <Specimen control="Field" state="Read-only">
+        <Field label="Created" isReadOnly>
+          <Input value="1 November 2026" />
+        </Field>
+      </Specimen>
+      <Specimen control="Field" state="Help text">
+        <Field label="Statement name" description="As it appears on the bank statement">
+          <Input placeholder="WOOLWORTHS 1234" {...help} />
+        </Field>
+      </Specimen>
+      <Specimen control="Field" state="Long text">
+        <Field label={LONG_LABEL} errorMessage={LONG_ERROR}>
+          <Input {...long} />
+        </Field>
+      </Specimen>
+    </GalleryCard>
+  );
+}
+
+/** Bare Inputs, named by aria-label, in each state; sm beside the md default */
+function InputCard() {
+  const def = useText();
+  const focus = useText();
+  const invalid = useText('-5');
+  const small = useText();
+  const errorId = useId();
+  return (
+    <GalleryCard title="Input">
+      <Specimen control="Input" state="Default">
+        <Input aria-label="Search transactions" placeholder="Search" {...def} />
+      </Specimen>
+      <Specimen control="Input" state="Focus">
+        <Input aria-label="Filter payees" placeholder="Filter" {...focus} />
+      </Specimen>
+      <Specimen control="Input" state="Disabled">
+        <Input
+          aria-label="Locked note"
+          disabled
+          value="Locked by the household"
+          onChange={() => {}}
+        />
+      </Specimen>
+      <Specimen control="Input" state="Invalid">
+        <div className="flex flex-col gap-1">
+          <Input aria-label="Days" isInvalid aria-describedby={errorId} {...invalid} />
+          <p id={errorId} className={errorClass}>
+            Enter a number of days from 1 to 31.
+          </p>
+        </div>
+      </Specimen>
+      <Specimen control="Input" state="Read-only">
+        <Input aria-label="Import ID" readOnly value="up-7f3a9c" />
+      </Specimen>
+      <Specimen control="Input" state="Small">
+        <Input aria-label="Quick find" fieldSize="sm" placeholder="Quick find" {...small} />
+      </Specimen>
+    </GalleryCard>
+  );
+}
+
+/** The text foundation of the shared set: Label, Field and Input (02-UI-SPEC.md items 1 to 3) */
+export function TextFieldCards() {
+  return (
+    <>
+      <LabelCard />
+      <FieldCard />
+      <InputCard />
+    </>
+  );
+}
