@@ -43,6 +43,8 @@ export const fieldStates = [
   'disabled:bg-surface-alt disabled:text-text-disabled disabled:border-border-light disabled:cursor-not-allowed',
   'data-[disabled]:bg-surface-alt data-[disabled]:text-text-disabled data-[disabled]:border-border-light data-[disabled]:cursor-not-allowed',
   '[&[readonly]]:bg-surface-alt/60 [&[readonly]]:border-border [&[readonly]]:text-text [&[readonly]]:cursor-default',
+  // A button or native select has no readonly attribute, so the Select marks its trigger instead
+  'data-[readonly]:bg-surface-alt/60 data-[readonly]:border-border data-[readonly]:text-text data-[readonly]:cursor-default',
   'aria-invalid:border-negative aria-invalid:focus:border-negative aria-invalid:focus:ring-negative',
   'data-[invalid]:border-negative data-[invalid]:focus:border-negative data-[invalid]:focus:ring-negative',
 ].join(' ');
@@ -55,3 +57,23 @@ export const helpClass = 'text-xs text-text-tertiary';
 
 /** The error line under a field */
 export const errorClass = 'text-xs text-negative';
+
+// Lists (Select; later Combobox and the pickers). React Aria moves real focus onto the options, so
+// the keyboard's option gets a ring as well as the hover fill (02-UI-SPEC.md, final check item 3).
+
+/**
+ * A list's popover: the card surface with the menu entrance, at least as wide as its trigger and
+ * never wider than the screen less 16 px
+ */
+export const popoverClass =
+  'rounded-lg border border-border-light bg-surface shadow-card outline-none data-[entering]:animate-menu-in min-w-[var(--trigger-width)] max-w-[calc(100vw-16px)]';
+
+/** The list inside a popover: capped at 288 px, scrolling inside */
+export const listClass = 'max-h-72 overflow-y-auto p-1 outline-none';
+
+/**
+ * One option: hover and keyboard fill, an inset brand ring for the keyboard, the brand-50 fill
+ * when chosen. Its label truncates on one line (the option's own `truncate` span).
+ */
+export const optionClass =
+  'flex items-center justify-between gap-2 min-h-9 max-md:min-h-11 px-3 py-2 rounded-sm text-sm text-text cursor-default outline-none hover:bg-hover data-[focused]:bg-hover data-[focus-visible]:ring-2 data-[focus-visible]:ring-inset data-[focus-visible]:ring-brand-600 data-[selected]:bg-brand-50 data-[selected]:text-brand-700 data-[disabled]:text-text-disabled';
