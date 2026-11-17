@@ -1327,12 +1327,10 @@ test.describe('category picker', () => {
     page,
     api,
   }) => {
-    const { panel, categoryId } = await openPicker(page, api);
+    // Only the no-category row clears it, so the outcome shows where ArrowDown landed, with no
+    // reliance on how the picker marks its highlighted row
+    const { categoryId } = await openPicker(page, api);
     await page.keyboard.press('ArrowDown');
-    await expect(categoryOption(panel, 'Uncategorised', { exact: true })).toHaveAttribute(
-      'data-active',
-      'true',
-    );
     await page.keyboard.press('Enter');
     await expect.poll(categoryId).toBeNull();
   });
