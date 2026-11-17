@@ -87,8 +87,13 @@ This discussion also settled the five owner decisions that #267 lists as its gat
 - **D-11:** MonthPicker is an eleventh shared control in the set PR, with the same states, gallery
   entry and phone rule as DatePicker (native month input on phones). The owner added it on
   16 Nov 2026, beyond WAVG-02's original list; WAVG-02 in `.planning/REQUIREMENTS.md` is amended
-  to match. Whether `MonthRangePicker` is rebuilt on it or only restyled is the planner's call
-  after the audit.
+  to match. **Owner gate, 17 Nov 2026 (02-03-SUMMARY.md):** the desktop MonthPicker is the grid
+  form (a button opening a year stepper, a twelve-month grid and "This month"), and
+  `MonthRangePicker` is **rebuilt in this phase** on the MonthPicker's grid, not left for
+  Reports (Phase 3) and Cash flow (Phase 4). Its three users (`reports/DateRangeControl.tsx`,
+  `reports/ReportBuilderSidebar.tsx`, `pages/CashFlow.tsx`) move to the rebuilt picker with the
+  set PR. The owner also accepted every recommendation for the 36 "owner to decide" rows in
+  `docs/ui/FORM-CONTROLS-AUDIT.md`; those rows move with their screens in Phases 3 and 4.
 
 ### Claude's Discretion
 - **`budget/ExpectedNote.tsx`** (the other React Aria user): move it onto the shared set in this
