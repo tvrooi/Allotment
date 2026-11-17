@@ -57,6 +57,13 @@ type Props = Names & {
   footer?: ReactNode;
   /** Added to the input, for a wrapper that needs its own text size */
   inputClassName?: string;
+  /**
+   * Replaces the field's box and its buttons (the chevron, and Clear, so it does not combine
+   * with `optional`): the input alone takes these classes, for a
+   * wrapper that keeps an existing screen's own field look (PayeeCombobox in the register row,
+   * the detail panel and the phone sheet)
+   */
+  fieldClassName?: string;
   /** Added to the popover, for a wrapper that fixes its width */
   popoverClassName?: string;
   placeholder?: string;
@@ -119,7 +126,8 @@ function OptionItem({ option }: { option: SelectOption }) {
  * The shared Combobox (02-UI-SPEC.md, per-control item 6; D-06): a text field with a listbox
  * popover for user-grown lists, on React Aria's ComboBox at every width. Typing filters the
  * options (letter case ignored), the arrows move through them, Enter chooses the highlighted
- * one and Escape closes the list; focus stays in the field throughout. A single option is
+ * one and Escape closes only the list, never a dialog or sheet around it (D-12); focus stays
+ * in the field throughout. A single option is
  * never chosen for the person.
  */
 export function Combobox(props: Props) {
@@ -136,6 +144,7 @@ export function Combobox(props: Props) {
     emptyState,
     footer,
     inputClassName = '',
+    fieldClassName,
     popoverClassName = '',
     placeholder,
     description,
@@ -151,6 +160,9 @@ export function Combobox(props: Props) {
   } = props;
   const { contains } = useFilter({ sensitivity: 'base' });
   const inputRef = useRef<HTMLInputElement>(null);
+  // D-12: whether the list was open when a key came in, read before React Aria handles the key
+  const isOpen = useRef(false);
+  const wasOpen = useRef(false);
   const names: FieldNames =
     props.label !== undefined
       ? { errorLabel, label: props.label }
@@ -159,6 +171,7 @@ export function Combobox(props: Props) {
   const error = errorMessage ?? (isRequired ? requiredMessage('choice', subject) : undefined);
   const canClear =
     optional && !isDisabled && !isReadOnly && (value !== '' || (inputValue ?? '') !== '');
+  const ownField = fieldClassName !== undefined;
   const clear = () => {
     onChange('');
     onInputChange?.('');
@@ -173,6 +186,9 @@ export function Combobox(props: Props) {
       onSelectionChange={(key) => onChange(key == null ? '' : String(key))}
       inputValue={inputValue}
       onInputChange={onInputChange}
+      onOpenChange={(open) => {
+        isOpen.current = open;
+      }}
       defaultFilter={filter === false ? () => true : (filter ?? contains)}
       allowsCustomValue={allowsCustomValue}
       menuTrigger={menuTrigger}
@@ -190,31 +206,50 @@ export function Combobox(props: Props) {
         isDisabled={isDisabled}
         isInvalid={isInvalid}
         isReadOnly={isReadOnly}
-        className={`${fieldBase} ${fieldHeights[fieldSize]} ${fieldStates} ${groupFocus} w-full`}
+        className={
+          ownField
+            ? 'w-full'
+            : `${fieldBase} ${fieldHeights[fieldSize]} ${fieldStates} ${groupFocus} w-full`
+        }
       >
-        <span className="flex h-full min-w-0 items-center gap-1">
+        <span className={`flex min-w-0 items-center gap-1 ${ownField ? '' : 'h-full'}`}>
           <AriaInput
             ref={inputRef}
+            onKeyDownCapture={() => {
+              wasOpen.current = isOpen.current;
+            }}
+            // D-12: Escape that closed the list is marked handled, so a dialog or sheet around
+            // the field (Modal.tsx closes unless the event was handled) stays open; with the
+            // list closed, Escape is left to it
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && wasOpen.current) e.preventDefault();
+            }}
             placeholder={placeholder}
-            className={`h-full min-w-0 flex-1 truncate bg-transparent outline-none cursor-[inherit] placeholder:text-text-tertiary ${inputClassName}`}
+            className={
+              ownField
+                ? `min-w-0 flex-1 ${fieldClassName}`
+                : `h-full min-w-0 flex-1 truncate bg-transparent outline-none cursor-[inherit] placeholder:text-text-tertiary ${inputClassName}`
+            }
           />
           {/* -mr-2 sets the buttons 4 px from the border, as the pickers' are */}
-          <span className="-mr-2 flex shrink-0 items-center">
-            {canClear && (
-              <AriaButton
-                aria-label={`Clear ${subject}`}
-                // Not the ComboBox's trigger slot: it empties the field instead of opening the list
-                slot={null}
-                onPress={clear}
-                className={iconButton}
-              >
-                <X size={14} aria-hidden="true" />
+          {!ownField && (
+            <span className="-mr-2 flex shrink-0 items-center">
+              {canClear && (
+                <AriaButton
+                  aria-label={`Clear ${subject}`}
+                  // Not the ComboBox's trigger slot: it empties the field instead of opening the list
+                  slot={null}
+                  onPress={clear}
+                  className={iconButton}
+                >
+                  <X size={14} aria-hidden="true" />
+                </AriaButton>
+              )}
+              <AriaButton className={iconButton}>
+                <ChevronDown size={16} aria-hidden="true" />
               </AriaButton>
-            )}
-            <AriaButton className={iconButton}>
-              <ChevronDown size={16} aria-hidden="true" />
-            </AriaButton>
-          </span>
+            </span>
+          )}
         </span>
       </Group>
       {description != null && <FieldDescription>{description}</FieldDescription>}

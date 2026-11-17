@@ -82,7 +82,9 @@ test.describe('rules', () => {
     await open(page, `/accounts/${checking.id}`);
     await page.getByRole('button', { name: 'Add Transaction' }).click();
     const form = page.getByRole('form', { name: 'New transaction' });
-    await form.getByRole('textbox', { name: 'Payee' }).fill('Corner Coffee Co');
+    await form.getByRole('combobox', { name: 'Payee' }).fill('Corner Coffee Co');
+    // React Aria hide-outside: Tab closes the list (02-19 checkpoint decision, option 1)
+    await form.getByRole('combobox', { name: 'Payee' }).press('Tab');
     await form.getByRole('textbox', { name: 'Outflow' }).fill('3.75');
     await form.getByRole('button', { name: 'Save' }).click();
     await expect(

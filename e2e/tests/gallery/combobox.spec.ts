@@ -296,3 +296,35 @@ test('on a phone, rows and buttons are 44 px and nothing is wider than the scree
   await page.keyboard.press('Escape');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test('the payee field names a new payee, and ArrowDown then Enter picks the first suggestion', async ({
+  page,
+}) => {
+  await openGallery(page);
+  await onScreen(page, 'Payee field');
+  const payee = field(page, 'Payee field');
+  await expect(payee).toHaveAccessibleName('Payee');
+  await payee.click();
+  const list = page.getByRole('listbox');
+  // The typed name matches no payee: no suggestions, and the new-payee line under the list
+  await expect(list.getByRole('option')).toHaveCount(0);
+  await expect(page.getByText('New payee: "Night Market"')).toBeVisible();
+
+  await payee.fill('corner');
+  await expect(list.getByRole('option')).toHaveText([
+    'Corner Grocery',
+    'Corner Bakery',
+    'Corner Café',
+  ]);
+  await expect(page.getByText('New payee: "corner"')).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(payee).toHaveValue('Corner Grocery');
+  await expect(readout(page, 'Payee field')).toHaveText('Payee: Corner Grocery; id: payee-1');
+
+  // Emptied, it lists the first eight of the twelve, in the order given
+  await payee.fill('');
+  await expect(list.getByRole('option')).toHaveCount(8);
+  await expect(list.getByRole('option').first()).toHaveText('Corner Grocery');
+  await expect(readout(page, 'Payee field')).toHaveText('Payee: none; id: new');
+});
