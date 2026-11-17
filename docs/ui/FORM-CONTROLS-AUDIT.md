@@ -1251,4 +1251,39 @@ Short questions, each with a recommended answer. The set PR (G1) waits for your 
 
 ## Screenshots
 
-Task 3 of plan 02-02 fills this section.
+Folder: `.ui-evidence/2026-11-17-wave-g0/`, in the checkout and copied to the main checkout (git-ignored,
+never committed; attach them to the PR as a comment to show them). 68 images: each type at 1280 by 800
+and 390 by 844, in light and dark, named `<type>-<width>-<theme>.png` (`-1280-light`, `-1280-dark`,
+`-390-light`, `-390-dark`). They were taken with Playwright on disposable e2e budgets (the desktop
+project's `api` fixture, seeded with mock data only), with the theme switched through the device colour
+scheme that the default `system` theme follows.
+
+| Type                     | Screen                                                                                                                  |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `text-input`             | Goals, Add goal dialog: Name (`goals/GoalFormModal.tsx:141`, raw `<input>`)                                             |
+| `textarea`               | Household, Set up a household: People, one per line (`pages/Household.tsx:335`)                                         |
+| `native-select`          | Goals, Add goal dialog: Progress source (`goals/GoalFormModal.tsx:156`, shared `Select`)                                |
+| `compact-select`         | Home, Edit savings target: Savings rate goal (`dashboard/SummaryStats.tsx:211`, `Select compact`)                       |
+| `checkbox`               | Household, Set up a household: Include bills (`pages/Household.tsx:360`)                                                |
+| `radio`                  | Categories, Edit category: Budget type (`settings/EditCategoryModal.tsx:190`)                                           |
+| `switch`                 | Welcome: Sharing costs with a partner or housemates (`pages/Welcome.tsx:264`)                                           |
+| `date-input`             | Add transaction dialog: Date (`transactions/AddTransactionModal.tsx:315`)                                               |
+| `date-picker`            | Goals, Add goal dialog: Target date, calendar open at 1280, native field at 390 (`goals/GoalFormModal.tsx:213`)         |
+| `month-input`            | Settings, Budget tab: Start month (`settings/BudgetStartSettings.tsx:66`)                                               |
+| `month-range-picker`     | Custom report builder, Custom range, open (`reports/ReportBuilderSidebar.tsx:154`)                                      |
+| `currency-input`         | Add transaction dialog: Amount (`transactions/AddTransactionModal.tsx:251`)                                             |
+| `currency-input-invalid` | The same Amount field with an unreadable amount, invalid state                                                          |
+| `number-input`           | Recurring, Add recurring, Advanced: Date flexibility (`recurring/RecurringFormModal.tsx:518`)                           |
+| `category-picker`        | Add transaction dialog: Category picker, open (`transactions/AddTransactionModal.tsx:462`); a whole-viewport image      |
+| `payee-combobox`         | Account register, inline new transaction: Payee with suggestions (`transactions/TransactionFormRow.tsx`, PayeeCombobox) |
+| `file-input`             | Files page: the Add a file drop zone around the hidden file input (`files/FileParts.tsx:199`)                           |
+
+What they show. Fields differ in height at a glance: the shared `Input` and `Select` are 40 px (44 on
+phones), while raw fields built from padding sit lower (the inline register row, the compact Home
+select, the settings month field) and the inline payee field has square corners where every other
+field is rounded. The autofocused fields (goal Name, transaction Amount, the pickers' search boxes)
+show the brand ring and the global outline together, a doubled focus mark. Native date, month and
+number fields keep a dark calendar or spinner icon in the dark theme, where it is hard to see, and the
+desktop DatePicker reads `mm/dd/yyyy` while its phone field reads `dd/mm/yyyy`. The switch's off state is a low-contrast grey track in both themes (the disabled look #264 fixes was not captured: no disabled control is reachable on a fresh budget without changing code); the invalid CurrencyInput shows a red border and message in both themes. On phones the shared controls
+grow to 44 px with 16 px text, CategoryPicker and the month range open full width, and the payee
+suggestions grow to touch-sized rows.
