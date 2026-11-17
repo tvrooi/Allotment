@@ -1,7 +1,15 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Select } from './Select';
+
+// useIsPhone reads matchMedia, which server rendering has not got: it reports desktop unless a
+// test says it is a phone
+const screen = vi.hoisted(() => ({ phone: false }));
+vi.mock('../../hooks/useIsPhone', () => ({ useIsPhone: () => screen.phone }));
+afterEach(() => {
+  screen.phone = false;
+});
 
 type Props = Parameters<typeof Select>[0];
 const noop = () => {};
@@ -115,5 +123,92 @@ describe('Select on desktop', () => {
     const id = html.match(/id="([^"]*)"[^>]*>How often it repeats/)?.[1];
     expect(id).toBeTruthy();
     expect(attr(trigger(html), 'aria-describedby')?.split(' ')).toContain(id);
+  });
+});
+
+describe('Select on phones', () => {
+  const phone = (props: Partial<Props> = {}) => {
+    screen.phone = true;
+    return render(props);
+  };
+  const select = (html: string) => html.match(/<select([^>]*)>/)?.[1] ?? '';
+  const optionTags = (html: string) => [...html.matchAll(/<option([^>]*)>([^<]*)</g)];
+
+  it('is a native select inside its label, 44 px tall with 16 px text, and no trigger', () => {
+    const html = phone();
+    expect(html).not.toContain('<button');
+    expect(html).toMatch(/^<div[^>]*><label[^>]*><span[^>]*>Frequency<\/span><select/);
+    expect(classes(select(html))).toEqual(
+      expect.arrayContaining(['min-h-11', 'text-base', 'rounded-md', 'border', 'w-full']),
+    );
+  });
+
+  it('shows the placeholder as a first, empty-valued option, and groups as optgroups', () => {
+    const html = phone({
+      placeholder: 'Choose a type',
+      options: [
+        { label: 'Cash', options: [{ value: 'savings', label: 'Savings' }] },
+        { label: 'Credit', options: [{ value: 'loan', label: 'Loan' }] },
+      ],
+    });
+    const options = optionTags(html);
+    expect(options[0][1]).toMatch(/ value=""/);
+    expect(options[0][2]).toBe('Choose a type');
+    expect(html).toMatch(/<optgroup label="Cash"><option value="savings"[^>]*>Savings/);
+    expect(html).toMatch(/<optgroup label="Credit"><option value="loan"[^>]*>Loan/);
+    expect(classes(select(html))).toContain('text-text-tertiary');
+  });
+
+  it('a chosen value is selected and the placeholder kept out of the way', () => {
+    const html = phone({ value: 'monthly' });
+    expect(html).toMatch(/<option value="monthly" selected="">Monthly/);
+    expect(optionTags(html).map(([, , text]) => text)).toEqual(['Weekly', 'Monthly']);
+    expect(classes(select(html))).not.toContain('text-text-tertiary');
+  });
+
+  it('disabled, required and invalid reach the select, with the default line under it', () => {
+    expect(select(phone({ isDisabled: true }))).toMatch(/ disabled=""/);
+    const html = phone({ label: 'Account type', isRequired: true, isInvalid: true });
+    const tag = select(html);
+    expect(tag).toMatch(/ required=""/);
+    expect(attr(tag, 'aria-invalid')).toBe('true');
+    const errorId = html.match(/id="([^"]*)"[^>]*>Select Account type to continue/)?.[1];
+    expect(errorId).toBeTruthy();
+    expect(attr(tag, 'aria-describedby')?.split(' ')).toContain(errorId);
+    expect(html).not.toContain('undefined');
+  });
+
+  it('named only by aria-label, it has no label element and names that in its line', () => {
+    screen.phone = true;
+    const html = renderToStaticMarkup(
+      createElement(Select, {
+        'aria-label': 'Frequency',
+        value: '',
+        onChange: noop,
+        options: FREQUENCIES,
+        isRequired: true,
+        isInvalid: true,
+      }),
+    );
+    expect(html).not.toContain('<label');
+    expect(attr(select(html), 'aria-label')).toBe('Frequency');
+    expect(html).toContain('Select Frequency to continue');
+  });
+
+  it('read-only stays focusable, and only the chosen option can be picked', () => {
+    const html = phone({ value: 'monthly', isReadOnly: true });
+    const tag = select(html);
+    expect(tag).not.toMatch(/ disabled=""/);
+    expect(attr(tag, 'aria-readonly')).toBe('true');
+    expect(attr(tag, 'data-readonly')).toBe('true');
+    expect(html).toMatch(/<option value="weekly" disabled="">/);
+    expect(html).not.toMatch(/<option value="monthly"[^>]*disabled/);
+  });
+
+  it('the description sits under the select and describes it', () => {
+    const html = phone({ description: 'How often it repeats' });
+    const id = html.match(/id="([^"]*)"[^>]*>How often it repeats/)?.[1];
+    expect(id).toBeTruthy();
+    expect(attr(select(html), 'aria-describedby')?.split(' ')).toContain(id);
   });
 });
