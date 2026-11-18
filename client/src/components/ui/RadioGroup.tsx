@@ -107,9 +107,11 @@ type RadioProps = { value: string; isDisabled?: boolean } & (
 export function Radio({ value, isDisabled, children, 'aria-label': ariaLabel }: RadioProps) {
   return (
     <RadioField value={value} isDisabled={isDisabled} aria-label={ariaLabel} className="contents">
+      {/* relative: React Aria's hidden input is absolutely placed; without a positioned label it
+          sits against the page and makes the whole document taller (the phone welcome screen) */}
       <RadioButton
         className={({ isDisabled: disabled, isReadOnly: readOnly }) =>
-          `group inline-flex items-start gap-2 text-sm max-md:min-h-11 max-md:min-w-11 max-md:py-3 [&_input]:outline-none ${children != null ? '' : 'justify-center'} ${disabled ? 'text-text-disabled cursor-not-allowed' : `text-text ${readOnly ? 'cursor-default' : 'cursor-pointer'}`}`
+          `group relative inline-flex items-start gap-2 text-sm max-md:min-h-11 max-md:min-w-11 max-md:py-3 [&_input]:outline-none ${children != null ? '' : 'justify-center'} ${disabled ? 'text-text-disabled cursor-not-allowed' : `text-text ${readOnly ? 'cursor-default' : 'cursor-pointer'}`}`
         }
       >
         {({ isSelected, isDisabled: disabled, isReadOnly: readOnly, isInvalid }) => {

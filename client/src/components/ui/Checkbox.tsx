@@ -76,8 +76,10 @@ export function Checkbox(props: Props) {
       aria-label={props['aria-label']}
       className={lines ? 'flex flex-col items-start gap-1' : 'contents'}
     >
+      {/* relative: React Aria's hidden input is absolutely placed; without a positioned label it
+          sits against the page and makes the whole document taller (the phone welcome screen) */}
       <CheckboxButton
-        className={`group inline-flex items-start gap-2 text-sm ${disabled ? 'text-text-disabled' : 'text-text'} max-md:min-h-11 max-md:min-w-11 max-md:py-3 [&_input]:outline-none ${children != null ? '' : 'justify-center'} ${cursor} ${className}`}
+        className={`group relative inline-flex items-start gap-2 text-sm ${disabled ? 'text-text-disabled' : 'text-text'} max-md:min-h-11 max-md:min-w-11 max-md:py-3 [&_input]:outline-none ${children != null ? '' : 'justify-center'} ${cursor} ${className}`}
       >
         <span
           aria-hidden="true"
