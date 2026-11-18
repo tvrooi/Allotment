@@ -23,8 +23,8 @@ import { usePreferencesStore } from '../../store/preferencesStore';
 import { isIsoDay, todayIso } from '../../utils/calendarDay';
 import { isMonth } from '../../utils/dateRange';
 import { dateExample, segmentLocale } from './dateSegments';
-import { FieldDescription, FieldErrorText } from './Field';
-import { errorClass, fieldBase, fieldStates, helpClass, labelClass } from './fieldClasses';
+import { describedByIds, FieldDescription, FieldErrorText, FieldLines } from './Field';
+import { fieldBase, fieldStates } from './fieldClasses';
 import {
   dateRangeMessage,
   errorLine,
@@ -349,21 +349,12 @@ export function NativePicker({
   className,
 }: NativeProps) {
   const lineId = useId();
-  const describedBy = [
-    present(description) ? `${lineId}-description` : '',
-    present(error) ? `${lineId}-error` : '',
-  ].filter(Boolean);
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
       <label className="flex flex-col gap-1">
-        <span className={`${labelClass} break-words`}>
+        <Label elementType="span" isRequired={isRequired}>
           {label}
-          {isRequired && (
-            <span aria-hidden="true" className="ml-1 text-negative">
-              *
-            </span>
-          )}
-        </span>
+        </Label>
         <input
           type={type}
           id={id}
@@ -376,20 +367,11 @@ export function NativePicker({
           readOnly={isReadOnly}
           required={isRequired}
           aria-invalid={isInvalid || present(error) || undefined}
-          aria-describedby={describedBy.length ? describedBy.join(' ') : undefined}
+          aria-describedby={describedByIds(lineId, description, error)}
           className={`${fieldBase} ${fieldStates} w-full min-h-11 text-base`}
         />
       </label>
-      {present(description) && (
-        <p id={`${lineId}-description`} className={`${helpClass} break-words`}>
-          {description}
-        </p>
-      )}
-      {present(error) && (
-        <p id={`${lineId}-error`} className={`${errorClass} break-words`}>
-          {error}
-        </p>
-      )}
+      <FieldLines id={lineId} description={description} error={error} />
     </div>
   );
 }

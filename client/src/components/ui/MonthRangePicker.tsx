@@ -6,14 +6,8 @@ import { useIsPhone } from '../../hooks/useIsPhone';
 import { formatMonthRange, pickRangeMonth, type MonthRange } from '../../utils/dateRange';
 import { Button } from './Button';
 import { pickerGroupClass, pickerPopoverClass } from './DatePicker';
-import {
-  errorClass,
-  fieldBase,
-  fieldHeights,
-  fieldStates,
-  helpClass,
-  labelClass,
-} from './fieldClasses';
+import { describedByIds, FieldLines } from './Field';
+import { fieldBase, fieldHeights, fieldStates } from './fieldClasses';
 import { Label } from './Label';
 import { MonthGrid } from './MonthPicker';
 import { supportsMonthInput } from './nativeInput';
@@ -52,32 +46,6 @@ const rangeGroupClass = [
   fieldHeights.sm,
 ].join(' ');
 
-/** The help line, and the error line while invalid, under either form */
-function Lines({
-  ids,
-  description,
-  error,
-}: {
-  ids: string;
-  description: ReactNode;
-  error: ReactNode;
-}) {
-  return (
-    <>
-      {description != null && (
-        <p id={`${ids}-description`} className={`${helpClass} break-words`}>
-          {description}
-        </p>
-      )}
-      {error != null && (
-        <p id={`${ids}-error`} className={`${errorClass} break-words`}>
-          {error}
-        </p>
-      )}
-    </>
-  );
-}
-
 /**
  * A month range (02-UI-SPEC.md, per-control item 11; D-04, D-11). On desktop, a compact
  * "Jan 2025 – Nov 2026" trigger opening two of MonthPicker's month grids, From and To, so the two
@@ -108,10 +76,7 @@ export function MonthRangePicker({
   const dialogRef = useRef<HTMLElement>(null);
   const ids = useId();
   const error = isInvalid ? errorMessage : undefined;
-  const describedBy =
-    [description != null ? `${ids}-description` : '', error != null ? `${ids}-error` : '']
-      .filter(Boolean)
-      .join(' ') || undefined;
+  const describedBy = describedByIds(ids, description, error);
   const labelId = `${ids}-label`;
 
   // A browser with no native month input keeps the grids on phones too (02-REVIEW WR-02)
@@ -124,7 +89,7 @@ export function MonthRangePicker({
     };
     const input = (side: 'from' | 'to', name: string) => (
       <label className="flex flex-1 min-w-0 flex-col gap-1">
-        <span className={labelClass}>{name}</span>
+        <Label elementType="span">{name}</Label>
         <input
           type="month"
           id={side === 'from' ? id : undefined}
@@ -143,9 +108,9 @@ export function MonthRangePicker({
     return (
       <div className={`flex flex-col gap-1 w-full ${className}`}>
         {label && (
-          <span id={labelId} className={`${labelClass} break-words`}>
+          <Label elementType="span" id={labelId}>
             {label}
-          </span>
+          </Label>
         )}
         <div
           role="group"
@@ -156,7 +121,7 @@ export function MonthRangePicker({
           {input('from', 'From')}
           {input('to', 'To')}
         </div>
-        <Lines ids={ids} description={description} error={error} />
+        <FieldLines id={ids} description={description} error={error} />
       </div>
     );
   }
@@ -257,7 +222,7 @@ export function MonthRangePicker({
           </Popover>
         </DialogTrigger>
       </Group>
-      <Lines ids={ids} description={description} error={error} />
+      <FieldLines id={ids} description={description} error={error} />
     </div>
   );
 }

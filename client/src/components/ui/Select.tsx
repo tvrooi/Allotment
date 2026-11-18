@@ -8,17 +8,8 @@ import {
   SelectValue,
 } from 'react-aria-components';
 import { useIsPhone } from '../../hooks/useIsPhone';
-import { FieldDescription, FieldErrorText } from './Field';
-import {
-  fieldBase,
-  fieldHeights,
-  fieldStates,
-  errorClass,
-  helpClass,
-  labelClass,
-  listClass,
-  popoverClass,
-} from './fieldClasses';
+import { describedByIds, FieldDescription, FieldErrorText, FieldLines } from './Field';
+import { fieldBase, fieldHeights, fieldStates, listClass, popoverClass } from './fieldClasses';
 import { errorLine, namesOf, present, type LabelNames } from './fieldMessages';
 import { Label } from './Label';
 import { isGroup, listItems } from './listItems';
@@ -169,10 +160,6 @@ function NativeSelect({
 }: Props & { error: ReactNode }) {
   const lineId = useId();
   const chosen = hasOption(options, value) ? value : '';
-  const describedBy = [
-    present(description) ? `${lineId}-description` : '',
-    present(error) ? `${lineId}-error` : '',
-  ].filter(Boolean);
   const option = (o: SelectOption) => (
     <option
       key={o.value}
@@ -187,7 +174,7 @@ function NativeSelect({
       id={id}
       name={name}
       aria-label={names.label === undefined ? names['aria-label'] : undefined}
-      aria-describedby={describedBy.length ? describedBy.join(' ') : undefined}
+      aria-describedby={describedByIds(lineId, description, error)}
       value={chosen}
       onChange={(e) => {
         if (!isReadOnly) onChange(e.target.value);
@@ -220,29 +207,15 @@ function NativeSelect({
     <div className={`flex flex-col gap-1 ${className}`}>
       {names.label !== undefined ? (
         <label className="flex flex-col gap-1">
-          <span className={`${labelClass} break-words`}>
+          <Label elementType="span" isRequired={isRequired}>
             {names.label}
-            {isRequired && (
-              <span aria-hidden="true" className="ml-1 text-negative">
-                *
-              </span>
-            )}
-          </span>
+          </Label>
           {select}
         </label>
       ) : (
         select
       )}
-      {present(description) && (
-        <p id={`${lineId}-description`} className={`${helpClass} break-words`}>
-          {description}
-        </p>
-      )}
-      {present(error) && (
-        <p id={`${lineId}-error`} className={`${errorClass} break-words`}>
-          {error}
-        </p>
-      )}
+      <FieldLines id={lineId} description={description} error={error} />
     </div>
   );
 }

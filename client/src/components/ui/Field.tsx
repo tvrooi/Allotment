@@ -19,6 +19,52 @@ export function FieldErrorText({ children }: { children: ReactNode }) {
 }
 
 /**
+ * The aria-describedby of a hand-built field (a native or month-grid branch, outside a React Aria
+ * field): the ids FieldLines gives its help and error lines, for whichever there is
+ */
+export function describedByIds(
+  id: string,
+  description: ReactNode,
+  error: ReactNode,
+): string | undefined {
+  const ids = [
+    present(description) ? `${id}-description` : '',
+    present(error) ? `${id}-error` : '',
+  ].filter(Boolean);
+  return ids.length ? ids.join(' ') : undefined;
+}
+
+/**
+ * A hand-built field's help line and error line, each only when there is one, with the ids
+ * describedByIds names: FieldDescription and FieldErrorText for a control outside React Aria's
+ * fields. `error` is given only while the control is invalid.
+ */
+export function FieldLines({
+  id,
+  description,
+  error,
+}: {
+  id: string;
+  description: ReactNode;
+  error: ReactNode;
+}) {
+  return (
+    <>
+      {present(description) && (
+        <p id={`${id}-description`} className={`${helpClass} break-words`}>
+          {description}
+        </p>
+      )}
+      {present(error) && (
+        <p id={`${id}-error`} className={`${errorClass} break-words`}>
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+/**
  * Required: a Field always names its control with a visible label (E-03). `errorLabel` names it
  * in the default required line instead (fieldMessages.ts writes that line); a label that is a
  * React node rather than a string gives no words to use, so it needs one.

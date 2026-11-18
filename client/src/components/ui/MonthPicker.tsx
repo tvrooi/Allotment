@@ -12,8 +12,8 @@ import {
   pickerPopoverClass,
   pickerShortcutClass,
 } from './DatePicker';
-import { errorClass, helpClass } from './fieldClasses';
-import { errorLine, fieldSubject, monthRangeMessage, present } from './fieldMessages';
+import { describedByIds, FieldLines } from './Field';
+import { errorLine, fieldSubject, monthRangeMessage } from './fieldMessages';
 import { Label } from './Label';
 import { supportsMonthInput } from './nativeInput';
 
@@ -272,10 +272,6 @@ export function MonthPicker(props: Props) {
 
   const labelId = `${ids}-label`;
   const valueId = `${ids}-value`;
-  const describedBy = [
-    present(description) ? `${ids}-description` : '',
-    present(shownError) ? `${ids}-error` : '',
-  ].filter(Boolean);
   const minYear = parts(minValue)?.year;
 
   return (
@@ -298,7 +294,7 @@ export function MonthPicker(props: Props) {
             id={id}
             // "{Label} Nov 2026" or "{Label} Select month": the visible label is in the name
             aria-labelledby={`${labelId} ${valueId}`}
-            aria-describedby={describedBy.length ? describedBy.join(' ') : undefined}
+            aria-describedby={describedByIds(ids, description, shownError)}
             isDisabled={isDisabled}
             className="flex flex-1 min-w-0 h-full items-center justify-between gap-2 text-left outline-none disabled:cursor-not-allowed"
           >
@@ -334,16 +330,7 @@ export function MonthPicker(props: Props) {
           </AriaButton>
         )}
       </Group>
-      {present(description) && (
-        <p id={`${ids}-description`} className={`${helpClass} break-words`}>
-          {description}
-        </p>
-      )}
-      {present(shownError) && (
-        <p id={`${ids}-error`} className={`${errorClass} break-words`}>
-          {shownError}
-        </p>
-      )}
+      <FieldLines id={ids} description={description} error={shownError} />
     </div>
   );
 }
