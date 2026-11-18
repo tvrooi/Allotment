@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Select, type SelectGroup, type SelectOption } from '../../components/ui/Select';
 import { GalleryCard, Specimen } from './Specimen';
 
-const FREQUENCIES: SelectOption[] = [
+export const FREQUENCIES: SelectOption[] = [
   { value: 'weekly', label: 'Weekly' },
   { value: 'fortnightly', label: 'Fortnightly' },
   { value: 'monthly', label: 'Monthly' },
