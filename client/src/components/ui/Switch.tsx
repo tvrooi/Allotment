@@ -77,7 +77,9 @@ export function Switch(props: Props) {
         ? 'bg-brand-contrast'
         : 'bg-surface';
   const cursor = disabled ? 'cursor-not-allowed' : readOnly ? 'cursor-default' : 'cursor-pointer';
-  const label = children != null ? <span className="min-w-0">{children}</span> : null;
+  // 2 px above and below its 20 px line, so the first line sits level with the 24 px track
+  const label =
+    children != null ? <span className="min-w-0 break-words py-0.5">{children}</span> : null;
   return (
     <SwitchField
       isSelected={checked}
@@ -91,8 +93,11 @@ export function Switch(props: Props) {
     >
       {/* relative: React Aria's hidden input is absolutely placed; without a positioned label it
           sits against the page and makes the whole document taller (the phone welcome screen) */}
+      {/* Labelled as Checkbox and Radio are: 14 px, text-disabled when disabled, and the track
+          level with the first line of a label that wraps; py-2.5 keeps a one-line switch in the
+          middle of its 44 px target */}
       <SwitchButton
-        className={`group relative inline-flex min-h-11 min-w-11 items-center gap-2 [&_input]:outline-none ${label ? '' : 'justify-center'} ${cursor} ${className}`}
+        className={`group relative inline-flex min-h-11 min-w-11 items-start gap-2 py-2.5 text-sm ${disabled ? 'text-text-disabled' : 'text-text'} [&_input]:outline-none ${label ? '' : 'justify-center'} ${cursor} ${className}`}
       >
         {labelSide === 'start' && label}
         <span aria-hidden="true" className={`${track} ${fill} ${toggleFocusRing}`}>
