@@ -20,7 +20,8 @@ import {
 } from 'react-aria-components';
 import { useIsPhone } from '../../hooks/useIsPhone';
 import { usePreferencesStore } from '../../store/preferencesStore';
-import { todayIso } from '../../utils/calendarDay';
+import { isIsoDay, todayIso } from '../../utils/calendarDay';
+import { isMonth } from '../../utils/dateRange';
 import { dateExample, segmentLocale } from './dateSegments';
 import { FieldDescription, FieldErrorText } from './Field';
 import { errorClass, fieldBase, fieldStates, helpClass, labelClass } from './fieldClasses';
@@ -316,6 +317,15 @@ type NativeProps = Pick<
 };
 
 /**
+ * What a native input's value gives the caller: a real YYYY-MM-DD day or YYYY-MM month, else ''.
+ * A browser without the native control (Firefox has no month input) leaves a free-text box,
+ * whose text must never reach a caller as a value.
+ */
+export function nativeValue(type: 'date' | 'month', raw: string): string {
+  return (type === 'month' ? isMonth(raw) : isIsoDay(raw)) ? raw : '';
+}
+
+/**
  * The phone branch of DatePicker and MonthPicker (D-04): a native date or month input inside its
  * label, so tapping either opens the phone's own picker, 44 px tall with 16 px text. Help and
  * error lines are tied to it by id, as a Field ties them.
@@ -358,8 +368,8 @@ export function NativePicker({
           value={value}
           min={minValue}
           max={maxValue}
-          // A cleared or unfinished native value reads as '', the same as on desktop
-          onChange={(e) => onChange(e.target.value)}
+          // A cleared, unfinished or free-typed value reads as '', the same as on desktop
+          onChange={(e) => onChange(nativeValue(type, e.target.value))}
           disabled={isDisabled}
           readOnly={isReadOnly}
           required={isRequired}

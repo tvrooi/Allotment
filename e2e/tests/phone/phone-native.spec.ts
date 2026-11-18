@@ -440,6 +440,56 @@ test('the month range fits the screen and is easy to tap', async ({ page, api })
   }
 });
 
+// A phone browser without a native month input (Firefox) keeps the month grids, stacked to fit
+// the screen, rather than a text box that takes only an exact YYYY-MM (02-REVIEW WR-02)
+test('without a native month input, the month range is the grids and fits the screen', async ({
+  page,
+  api,
+}) => {
+  await page.addInitScript(() => {
+    // As in Firefox: setting an input type the browser lacks leaves it "text"
+    const type = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'type')!;
+    Object.defineProperty(HTMLInputElement.prototype, 'type', {
+      ...type,
+      set(this: HTMLInputElement, value: string) {
+        type.set!.call(this, value === 'month' ? 'text' : value);
+      },
+    });
+  });
+  await seedAccount(api);
+  await open(page, '/reports');
+  await page.getByRole('main').getByRole('button', { name: 'Frozen' }).click();
+  const picker = page.getByRole('dialog', { name: 'Choose months' });
+  await expect(picker).toBeVisible();
+  await expect(page.locator('input[type="month"]')).toHaveCount(0);
+  // The popover around the dialog plays the entrance, so wait for its animations too
+  await picker.evaluate((el) =>
+    Promise.all((el.parentElement ?? el).getAnimations({ subtree: true }).map((a) => a.finished)),
+  );
+  const box = (await picker.boundingBox())!;
+  const viewport = page.viewportSize()!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+  const from = picker.getByRole('group', { name: 'From' });
+  await expectTouchSize(from.getByRole('button', { name: 'Previous year' }));
+  await expectTouchSize(from.getByRole('button', { name: 'Next year' }));
+  const january = from.getByRole('button', { name: /^January \d{4}$/ });
+  await expectTouchSize(january);
+  await expectTouchSize(picker.getByRole('button', { name: 'Done' }));
+  await expectTouchSize(picker.getByRole('button', { name: 'Cancel' }));
+
+  const year = (await january.getAttribute('aria-label'))!.split(' ')[1];
+  await january.click();
+  await picker.getByRole('button', { name: 'Done' }).click();
+  await expect
+    .poll(async () => (await api.call<any[]>('GET', '/dashboards'))[0].dateRange.from)
+    .toBe(`${year}-01`);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    viewport.width,
+  );
+});
+
 test('report summary figures fit their card', async ({ page, api }) => {
   const { checking } = await seedAccount(api);
   // The figures only show once some income has a category (otherwise Reports asks to sort it)

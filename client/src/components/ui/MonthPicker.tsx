@@ -15,6 +15,7 @@ import {
 import { errorClass, helpClass } from './fieldClasses';
 import { fieldSubject, monthRangeMessage, requiredMessage } from './fieldMessages';
 import { Label } from './Label';
+import { supportsMonthInput } from './nativeInput';
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const FULL = [
@@ -73,6 +74,9 @@ function rangeLine(min: string | undefined, max: string | undefined): string | u
   if (hi !== undefined) return monthRangeMessage(undefined, hi);
   return undefined;
 }
+
+/** The year steppers: the picker's icon button, a 44 px target where a phone shows the grid */
+const stepperButton = `${pickerIconButton} max-md:min-h-11 max-md:min-w-11`;
 
 /** How far each arrow key moves along the month grid's rows of three */
 const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 };
@@ -139,7 +143,7 @@ export function MonthGrid({
           slot={null}
           isDisabled={year <= floor}
           onPress={() => setYear(year - 1)}
-          className={pickerIconButton}
+          className={stepperButton}
         >
           <ChevronLeft size={16} aria-hidden />
         </AriaButton>
@@ -148,7 +152,7 @@ export function MonthGrid({
           aria-label="Next year"
           slot={null}
           onPress={() => setYear(year + 1)}
-          className={pickerIconButton}
+          className={stepperButton}
         >
           <ChevronRight size={16} aria-hidden />
         </AriaButton>
@@ -225,7 +229,8 @@ interface Props {
 /**
  * The shared MonthPicker (02-UI-SPEC.md, per-control item 11; D-04, D-11). On desktop, the grid
  * form the owner chose: a trigger showing the month, or "Select month", opening a year stepper
- * and a twelve-month grid. On phones (under 768 px) it is the native month input. Both take and
+ * and a twelve-month grid. On phones (under 768 px) it is the native month input, where the
+ * browser has one (supportsMonthInput); elsewhere the grid, which fits a phone. Both take and
  * give a YYYY-MM string, '' for none, with DatePicker's states and lines.
  */
 export function MonthPicker(props: Props) {
@@ -262,7 +267,8 @@ export function MonthPicker(props: Props) {
   const invalid = isInvalid || outOfRange;
   const shownError = invalid ? error : undefined;
 
-  if (isPhone)
+  // A browser with no native month input keeps the grid on phones too (02-REVIEW WR-02)
+  if (isPhone && supportsMonthInput())
     return <NativePicker {...props} type="month" className={className} error={shownError} />;
 
   const labelId = `${ids}-label`;

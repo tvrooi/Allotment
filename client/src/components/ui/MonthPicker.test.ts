@@ -6,10 +6,13 @@ import { MonthGrid, MonthPicker } from './MonthPicker';
 
 // useIsPhone reads matchMedia, which server rendering has not got: it reports desktop unless a
 // test says it is a phone
-const screen = vi.hoisted(() => ({ phone: false }));
+const screen = vi.hoisted(() => ({ phone: false, nativeMonth: true }));
 vi.mock('../../hooks/useIsPhone', () => ({ useIsPhone: () => screen.phone }));
+// Whether the browser has a native month input; Firefox has not (02-REVIEW WR-02)
+vi.mock('./nativeInput', () => ({ supportsMonthInput: () => screen.nativeMonth }));
 afterEach(() => {
   screen.phone = false;
+  screen.nativeMonth = true;
 });
 
 type Props = Parameters<typeof MonthPicker>[0];
@@ -92,6 +95,14 @@ describe('MonthPicker on phones', () => {
     expect(input(phone({ isDisabled: true }))).toMatch(/ disabled=""/);
     expect(input(phone({ isReadOnly: true }))).toMatch(/ readOnly=""/);
     expect(input(phone({ isRequired: true }))).toMatch(/ required=""/);
+  });
+
+  it('without a native month input, it is the month grid trigger, never a text box', () => {
+    screen.nativeMonth = false;
+    const html = phone({ value: '2026-11' });
+    expect(html).not.toContain('<input');
+    expect(trigger(html)).toBeTruthy();
+    expect(html).toContain(`>${formatMonth('2026-11')}<`);
   });
 });
 

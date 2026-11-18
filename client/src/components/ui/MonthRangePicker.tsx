@@ -16,6 +16,7 @@ import {
 } from './fieldClasses';
 import { Label } from './Label';
 import { MonthGrid } from './MonthPicker';
+import { supportsMonthInput } from './nativeInput';
 
 interface Props {
   /** 'yyyy-MM' */
@@ -81,7 +82,8 @@ function Lines({
  * A month range (02-UI-SPEC.md, per-control item 11; D-04, D-11). On desktop, a compact
  * "Jan 2025 – Nov 2026" trigger opening two of MonthPicker's month grids, From and To, so the two
  * controls cannot drift apart; picks are a draft until Done. On phones (under 768 px), two native
- * month inputs, where the phone's own picker is the draft. Every pick goes through
+ * month inputs, where the phone's own picker is the draft; a browser without a native month input
+ * (supportsMonthInput) keeps the grids, stacked to fit the phone. Every pick goes through
  * pickRangeMonth, so the range never ends before it starts and never passes max.
  */
 export function MonthRangePicker({
@@ -112,7 +114,8 @@ export function MonthRangePicker({
       .join(' ') || undefined;
   const labelId = `${ids}-label`;
 
-  if (isPhone) {
+  // A browser with no native month input keeps the grids on phones too (02-REVIEW WR-02)
+  if (isPhone && supportsMonthInput()) {
     // A cleared or half-typed month reads as '', which pickRangeMonth refuses: the inputs stay
     // on the saved range
     const change = (side: 'from' | 'to', month: string) => {
@@ -211,9 +214,14 @@ export function MonthRangePicker({
               {formatMonthRange(from, to)}
             </span>
           </AriaButton>
-          <Popover placement="bottom start" offset={4} className={pickerPopoverClass}>
+          <Popover
+            placement="bottom start"
+            offset={4}
+            className={`${pickerPopoverClass} max-md:overflow-y-auto`}
+          >
             <Dialog ref={dialogRef} aria-label="Choose months" className="p-3 outline-none">
-              <div className="flex gap-4">
+              {/* Stacked on a phone, which shows the grids only without a native month input */}
+              <div className="flex gap-4 max-md:flex-col">
                 <div className="w-[200px]">
                   <MonthGrid
                     label="From"
