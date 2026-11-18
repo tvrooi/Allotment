@@ -107,6 +107,8 @@ describe('MonthPicker on phones', () => {
 });
 
 describe('MonthGrid', () => {
+  afterEach(() => vi.useRealTimers());
+
   const grid = (props: Partial<Parameters<typeof MonthGrid>[0]> = {}) =>
     renderToStaticMarkup(
       createElement(MonthGrid, {
@@ -126,6 +128,14 @@ describe('MonthGrid', () => {
     expect(html.match(/aria-pressed="/g)).toHaveLength(12);
     expect(html).toMatch(/aria-pressed="true"[^>]*aria-label="November 2026"/);
     expect(html).toContain('aria-label="Select this month"');
+  });
+
+  it("marks this month from the device's today (thisMonthIso), and opens on its year", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2031, 2, 10, 12));
+    const html = grid({ value: '' });
+    expect(html).toMatch(/aria-label="March 2031" data-this-month="true"/);
+    expect(html.match(/data-this-month=/g)).toHaveLength(1);
   });
 
   it('stops at the year 2000, or at a later floor', () => {

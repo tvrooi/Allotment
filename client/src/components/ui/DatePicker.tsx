@@ -1,4 +1,4 @@
-import { getLocalTimeZone, parseDate, today, type CalendarDate } from '@internationalized/date';
+import { parseDate, type CalendarDate } from '@internationalized/date';
 import { ChevronLeft, ChevronRight, CalendarDays, X } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import {
@@ -164,8 +164,9 @@ export function DatePicker(props: Props) {
         : undefined,
   });
   const invalid = isInvalid || incomplete || outOfRange;
-  // Today for the range check comes from the calendar library; the value set is todayIso()
-  const todayAllowed = !outside(today(getLocalTimeZone()), min, max);
+  // The same today the Today button sets (todayIso), so the gate and the value cannot disagree
+  const todayDay = toCalendarDate(todayIso());
+  const todayAllowed = todayDay !== null && !outside(todayDay, min, max);
 
   if (isPhone)
     return (

@@ -71,6 +71,18 @@ describe('MonthRangePicker on desktop', () => {
 });
 
 describe('MonthRangePicker on phones', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("without a max, the latest month is this month on the device's today", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2031, 2, 10, 12));
+    screen.phone = true;
+    const html = renderToStaticMarkup(
+      createElement(MonthRangePicker, { from: '2031-01', to: '2031-02', onChange: noop }),
+    );
+    for (const [, tag] of html.matchAll(/<input([^>]*)>/g)) expect(tag).toMatch(/ max="2031-03"/);
+  });
+
   const phone = (props: Partial<Props> = {}) => {
     screen.phone = true;
     return render(props);

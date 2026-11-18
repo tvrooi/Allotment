@@ -1,8 +1,8 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { format } from 'date-fns';
 import { CalendarRange } from 'lucide-react';
 import { Button as AriaButton, Dialog, DialogTrigger, Group, Popover } from 'react-aria-components';
 import { useIsPhone } from '../../hooks/useIsPhone';
+import { thisMonthIso } from '../../utils/calendarDay';
 import { formatMonthRange, pickRangeMonth, type MonthRange } from '../../utils/dateRange';
 import { Button } from './Button';
 import { pickerGroupClass, pickerPopoverClass } from './DatePicker';
@@ -58,7 +58,7 @@ export function MonthRangePicker({
   from,
   to,
   onChange,
-  max = format(new Date(), 'yyyy-MM'),
+  max = thisMonthIso(),
   defaultOpen = false,
   label,
   description,

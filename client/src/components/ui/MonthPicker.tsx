@@ -1,8 +1,8 @@
-import { getLocalTimeZone, today } from '@internationalized/date';
 import { CalendarRange, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button as AriaButton, Dialog, DialogTrigger, Group, Popover } from 'react-aria-components';
 import { useIsPhone } from '../../hooks/useIsPhone';
+import { thisMonthIso } from '../../utils/calendarDay';
 import { formatMonth, isMonth } from '../../utils/dateRange';
 import {
   NativePicker,
@@ -50,12 +50,6 @@ const toMonth = (year: number, month: number) =>
 
 /** A month as a count of months, so two months compare as numbers */
 const ordinal = (m: { year: number; month: number }) => m.year * 12 + m.month - 1;
-
-/** The current month on this device, from the calendar library as the DatePicker's today is */
-function currentMonth(): string {
-  const now = today(getLocalTimeZone());
-  return toMonth(now.year, now.month);
-}
 
 /** Whether `month` lies outside the inclusive bounds: a month equal to either is allowed */
 function outside(month: string, min: string | undefined, max: string | undefined): boolean {
@@ -108,7 +102,7 @@ export function MonthGrid({
   focusOnOpen = false,
   minYear,
 }: MonthGridProps) {
-  const thisMonth = currentMonth();
+  const thisMonth = thisMonthIso();
   const floor = Math.max(MIN_YEAR, minYear ?? MIN_YEAR);
   const start = parts(value) ?? parts(thisMonth);
   const [year, setYear] = useState(() => Math.max(floor, start?.year ?? floor));
