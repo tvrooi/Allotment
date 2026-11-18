@@ -324,6 +324,11 @@ type SearchListProps = SearchListBodyProps & {
   width?: 'trigger' | string;
   /** Added to the popover */
   className?: string;
+  /**
+   * Where the popover is drawn instead of the end of the page: an element in the caller's own
+   * markup, so the list stays inside the dialog, row or form it opened from
+   */
+  portalContainer?: Element;
 };
 
 type Row = { id: string; pick: () => void };
@@ -416,6 +421,8 @@ export function SearchListBody({
         aria-selected={isSelected}
         aria-disabled={pick ? undefined : true}
         data-focused={id === activeId || undefined}
+        // The category picker's own mark for its highlighted row, which specs read
+        data-active={id === activeId}
         // The highlight only ever moves by key, so it takes the keyboard ring
         data-focus-visible={id === activeId || undefined}
         data-selected={isSelected || undefined}
@@ -511,7 +518,21 @@ export function SearchListBody({
           <div className="px-3 py-4 text-center text-sm text-text-tertiary">{emptyText}</div>
         )}
       </div>
-      {footer != null && <div className="shrink-0 border-t border-border-light">{footer}</div>}
+      {footer != null && (
+        // Escape in the footer (a create form) closes only the list, as it does in the field:
+        // marked handled, so a dialog or sheet behind it (Modal.tsx) stays open
+        <div
+          className="shrink-0 border-t border-border-light"
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
+            e.preventDefault();
+            e.stopPropagation();
+            onClose();
+          }}
+        >
+          {footer}
+        </div>
+      )}
     </>
   );
 }
@@ -524,23 +545,44 @@ export function SearchListBody({
  * typed nothing is, so Enter picks nothing. The arrows stop at the ends. Escape closes only the
  * list and focus returns to the trigger; a click outside closes it with no pick, and a click
  * inside never reaches what is behind it.
+ *
+ *
+ * The popover is non-modal, as the hand-rolled category picker was: nothing behind it is made
+ * inert, so a click outside goes on to the panel heading or row it was aimed at, and the list
+ * closes on that press. A press counts as inside by the React tree, not the page, so a press in
+ * a popover the list opened itself (its footer's Select) leaves it open.
  */
 export function SearchList({
   triggerRef,
   placement = 'bottom start',
   width = 'trigger',
   className = '',
+  portalContainer,
   onClose,
   searchLabel,
   ...body
 }: SearchListProps) {
+  // Set by the press while it passes through the list's React tree, which React handles before
+  // the document hears it
+  const pressedInside = useRef(false);
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+  useEffect(() => {
+    const onPress = () => {
+      if (!pressedInside.current) closeRef.current();
+      pressedInside.current = false;
+    };
+    document.addEventListener('pointerdown', onPress);
+    return () => document.removeEventListener('pointerdown', onPress);
+  }, []);
   return (
     <Popover
       triggerRef={triggerRef}
+      UNSTABLE_portalContainer={portalContainer}
       isOpen
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+      isNonModal
       placement={placement}
       offset={4}
       className={`${popoverClass} flex flex-col ${width === 'trigger' ? '' : width} ${className}`}
@@ -551,6 +593,9 @@ export function SearchList({
         // React events bubble through portals: a click in the list must not reach the trigger's
         // row or any other handler around the caller
         onClick={(e) => e.stopPropagation()}
+        onPointerDown={() => {
+          pressedInside.current = true;
+        }}
       >
         <SearchListBody searchLabel={searchLabel} onClose={onClose} {...body} />
       </Dialog>

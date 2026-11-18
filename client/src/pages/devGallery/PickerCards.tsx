@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
+import { CategoryPicker } from '../../components/transactions/CategoryPicker';
 import { Button } from '../../components/ui/Button';
 import { SearchList, type SearchListSection } from '../../components/ui/Combobox';
+import type { Category, CategoryGroup } from '../../types';
 import { GalleryCard, Specimen } from './Specimen';
 
 /** Two sample sections, in the order they are listed */
@@ -81,13 +83,114 @@ function SearchListSpecimen() {
   );
 }
 
+const CREATED = '2026-11-18T00:00:00.000Z';
+const category = (id: string, name: string, extra: Partial<Category> = {}): Category => ({
+  id,
+  groupId: '',
+  name,
+  icon: null,
+  budgetType: 'flexible',
+  sortOrder: 0,
+  createdAt: CREATED,
+  ...extra,
+});
+
+/** Sample groups: spending groups in a set order, a hidden category and an income group */
+const GROUPS: CategoryGroup[] = [
+  {
+    id: 'everyday',
+    name: 'Everyday',
+    isIncome: 0,
+    sortOrder: 0,
+    createdAt: CREATED,
+    categories: [
+      category('groceries', 'Groceries'),
+      category('dining', 'Dining out'),
+      category('long', 'Weekend markets, bakeries and the corner shop on the way home'),
+      category('old-gym', 'Old gym', { hidden: 1 }),
+    ],
+  },
+  {
+    id: 'bills',
+    name: 'Bills',
+    isIncome: 0,
+    sortOrder: 1,
+    createdAt: CREATED,
+    categories: [category('rent', 'Rent'), category('power', 'Power and gas')],
+  },
+  {
+    id: 'income',
+    name: 'Income',
+    isIncome: 1,
+    sortOrder: 2,
+    createdAt: CREATED,
+    categories: [category('salary', 'Salary', { budgetType: null })],
+  },
+];
+
+const ACCOUNTS = [
+  { id: 'savings', name: 'Rainy day savings' },
+  { id: 'card', name: 'Credit card' },
+];
+
+/**
+ * The category picker as its callers open it: floating beside its button (`anchor`, as the
+ * payee, Review and budget screens do), or in the button's own relative wrapper (as the
+ * transaction row and the category button do). The gallery has no server, so a create fails
+ * unless a spec answers the request.
+ */
+function CategoryPickerSpecimen({ anchored }: { anchored: boolean }) {
+  const [opener, setOpener] = useState<HTMLButtonElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState<string | null>(null);
+  const testId = `category-picker-readout-${anchored ? 'anchored' : 'inline'}`;
+  const picker = open && (
+    <CategoryPicker
+      value={value}
+      groups={GROUPS}
+      transferAccounts={ACCOUNTS}
+      anchor={anchored ? opener : null}
+      fullWidth={!anchored}
+      onClose={() => setOpen(false)}
+      onChange={(next) => {
+        setValue(next);
+        setOpen(false);
+      }}
+    />
+  );
+  return (
+    <div>
+      <div className="relative w-64 max-w-full">
+        <Button ref={setOpener} variant="secondary" onClick={() => setOpen(!open)}>
+          Category: {value ?? 'none'}
+        </Button>
+        {!anchored && picker}
+      </div>
+      {anchored && picker}
+      <p data-testid={testId} className="mt-1 text-xs text-text-tertiary">
+        Chosen: {value ?? 'none'}
+      </p>
+    </div>
+  );
+}
+
 /** The pickers built on the shared searchable list (02-UI-SPEC.md, the CategoryPicker bullet) */
 export function PickerCards() {
   return (
-    <GalleryCard title="Searchable list">
-      <Specimen control="Searchable list" state="Default">
-        <SearchListSpecimen />
-      </Specimen>
-    </GalleryCard>
+    <>
+      <GalleryCard title="Searchable list">
+        <Specimen control="Searchable list" state="Default">
+          <SearchListSpecimen />
+        </Specimen>
+      </GalleryCard>
+      <GalleryCard title="Category picker">
+        <Specimen control="Category picker" state="Anchored">
+          <CategoryPickerSpecimen anchored />
+        </Specimen>
+        <Specimen control="Category picker" state="Inline">
+          <CategoryPickerSpecimen anchored={false} />
+        </Specimen>
+      </GalleryCard>
+    </>
   );
 }

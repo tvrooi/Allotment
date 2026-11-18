@@ -230,15 +230,15 @@ export async function chooseOption(field: Locator, name: string) {
  * The one way specs locate a row of the category picker's list
  * (client/src/components/transactions/CategoryPicker.tsx): the no-category row, a category, or a
  * "Transfer: name" row, in `scope` (the page, or a dialog or panel holding the picker). The
- * picker's rows are buttons today; plan 02-18 moves it onto the shared listbox and changes the
- * role here, so specs change in this one place. It needs no `api`, so the demo spec can use it.
+ * picker is the shared searchable list (SearchList), so every row, the no-category row
+ * included, is a listbox option. It needs no `api`, so the demo spec can use it.
  */
 export function categoryOption(
   scope: Page | Locator,
   name: string | RegExp,
   options: { exact?: boolean } = {},
 ) {
-  return scope.getByRole('button', { name, exact: options.exact });
+  return scope.getByRole('option', { name, exact: options.exact });
 }
 
 /** A date or month field's scope: the page, or a dialog, form or row holding the field */
