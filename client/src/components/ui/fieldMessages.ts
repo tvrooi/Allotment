@@ -58,3 +58,42 @@ export function fieldSubject({ errorLabel, label, ariaLabel }: FieldNames): stri
   // The type guarantees a string; only a caller passing empty strings everywhere reaches ''
   return names.find((name): name is string => typeof name === 'string' && name !== '') ?? '';
 }
+
+/**
+ * A toggle's names (Checkbox, Switch): a visible label as `children`, an `aria-label`, or both,
+ * so a toggle is never unnamed. A label that is a React node rather than a string gives no words
+ * for the default required line, so a required toggle named only by one must pass `errorLabel`.
+ */
+export type ToggleNames =
+  | { children: string; 'aria-label'?: string; isRequired?: boolean; errorLabel?: string }
+  | {
+      children?: NonNullable<ReactNode>;
+      'aria-label': string;
+      isRequired?: boolean;
+      errorLabel?: string;
+    }
+  | {
+      children: NonNullable<ReactNode>;
+      'aria-label'?: undefined;
+      isRequired?: false;
+      errorLabel?: string;
+    }
+  | {
+      children: NonNullable<ReactNode>;
+      'aria-label'?: undefined;
+      isRequired: true;
+      errorLabel: string;
+    };
+
+/** A toggle's own props mapped onto fieldSubject's names: `children` is its label */
+export function toggleNames({
+  errorLabel,
+  children,
+  'aria-label': ariaLabel,
+}: Pick<ToggleNames, 'errorLabel' | 'children' | 'aria-label'>): FieldNames {
+  if (errorLabel !== undefined) return { errorLabel, label: children, ariaLabel };
+  if (typeof children === 'string') return { label: children, ariaLabel };
+  // ToggleNames requires errorLabel for a required toggle named only by a React node, so a
+  // toggle reaching here has an aria-label
+  return { label: children, ariaLabel: ariaLabel ?? '' };
+}

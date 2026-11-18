@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { SwitchButton, SwitchField } from 'react-aria-components';
+import { FieldDescription, FieldErrorText } from './Field';
 import { toggleDisabled, toggleFocusRing, toggleInvalid, toggleReadOnly } from './fieldClasses';
+import { fieldSubject, requiredMessage, toggleNames, type ToggleNames } from './fieldMessages';
 
 type Common = {
   checked: boolean;
@@ -13,14 +15,20 @@ type Common = {
   className?: string;
   /** Which side of the track a visible label sits on */
   labelSide?: 'start' | 'end';
+  /** Help text under the switch, tied to it by aria-describedby */
+  description?: ReactNode;
+  /** The error line while invalid; a required switch defaults to "Turn on {subject} to continue" */
+  errorMessage?: ReactNode;
 };
 
-/** A visible label, or an aria-label when there is none: a switch is never left unnamed */
-type Props = Common &
-  (
-    | { children: NonNullable<ReactNode>; 'aria-label'?: string }
-    | { children?: undefined; 'aria-label': string }
-  );
+/**
+ * A visible label, an aria-label, or both: a switch is never left unnamed. A required switch
+ * whose only name is a React node passes `errorLabel` for its default line (ToggleNames).
+ */
+type Props = Common & ToggleNames;
+
+/** Whether there is something to show: an absent part renders nothing, so it leaves no gap */
+const present = (node: ReactNode) => node != null && node !== false && node !== '';
 
 const track =
   'relative block h-6 w-10 shrink-0 rounded-full transition-colors motion-reduce:transition-none';
@@ -31,19 +39,29 @@ const thumb =
  * The shared on/off switch on React Aria's SwitchField and SwitchButton: a hidden checkbox with
  * role switch inside a label, toggled by click, tap or Space. Disabled, read-only and invalid
  * each have their own look (02-UI-SPEC.md, per-control item 9); a disabled switch never shows the
- * brand colour, and its thumb still shows whether it is on (#264).
+ * brand colour, and its thumb still shows whether it is on (#264). Help text and the error line
+ * sit under it, each only when there is one; without either, the field adds no box of its own.
  */
-export function Switch({
-  checked,
-  onCheckedChange,
-  disabled = false,
-  readOnly = false,
-  isInvalid = false,
-  className = '',
-  labelSide = 'end',
-  children,
-  'aria-label': ariaLabel,
-}: Props) {
+export function Switch(props: Props) {
+  const {
+    checked,
+    onCheckedChange,
+    disabled = false,
+    readOnly = false,
+    isInvalid = false,
+    isRequired = false,
+    description,
+    className = '',
+    labelSide = 'end',
+    children,
+    'aria-label': ariaLabel,
+  } = props;
+  const errorMessage =
+    present(props.errorMessage) || !isRequired
+      ? props.errorMessage
+      : requiredMessage('toggle', fieldSubject(toggleNames(props)));
+  const showError = isInvalid && present(errorMessage);
+  const lines = present(description) || showError;
   const fill = disabled
     ? toggleDisabled
     : readOnly
@@ -69,8 +87,9 @@ export function Switch({
       isDisabled={disabled}
       isReadOnly={readOnly}
       isInvalid={isInvalid}
+      isRequired={isRequired}
       aria-label={ariaLabel}
-      className="contents"
+      className={lines ? 'flex flex-col items-start gap-1' : 'contents'}
     >
       <SwitchButton
         className={`group inline-flex min-h-11 min-w-11 items-center gap-2 [&_input]:outline-none ${label ? '' : 'justify-center'} ${cursor} ${className}`}
@@ -81,6 +100,8 @@ export function Switch({
         </span>
         {labelSide === 'end' && label}
       </SwitchButton>
+      {present(description) && <FieldDescription>{description}</FieldDescription>}
+      {showError && <FieldErrorText>{errorMessage}</FieldErrorText>}
     </SwitchField>
   );
 }

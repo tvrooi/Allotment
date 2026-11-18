@@ -10,6 +10,7 @@ import { PickerCards } from './devGallery/PickerCards';
 import { SelectCard } from './devGallery/SelectCard';
 import { SwitchCard } from './devGallery/SwitchCard';
 import { TextFieldCards } from './devGallery/TextFieldCards';
+import { CheckboxCard, RadioGroupCard } from './devGallery/ToggleCards';
 
 /**
  * The development-only controls gallery (/dev/controls): every shared form control in each of
@@ -43,6 +44,8 @@ export default function DevControlsGallery() {
           <PickerCards />
           <DatePickerCard />
           <MonthPickerCard />
+          <CheckboxCard />
+          <RadioGroupCard />
           <SwitchCard />
         </main>
       </div>
