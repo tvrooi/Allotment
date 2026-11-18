@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Category, CategoryGroup } from '../../types';
-import { categoryKeyboardOrder, categoryListEmpty, categorySections } from './CategoryPicker';
+import {
+  categoryKeyboardOrder,
+  categoryList,
+  categoryListEmpty,
+  categorySections,
+} from './CategoryPicker';
 
 // The picker's module also holds the component, whose create-category hook reaches the API
 // client, which reads window at import; these rules need neither
@@ -144,5 +149,58 @@ describe('categoryListEmpty', () => {
 
   it('is false with matches', () => {
     expect(categoryListEmpty(categorySections(GROUPS, [], '', null))).toBe(false);
+  });
+});
+
+describe('categoryList', () => {
+  const base = {
+    groups: GROUPS,
+    transferAccounts: ACCOUNTS,
+    value: null,
+    allowNone: true,
+    noneLabel: 'Uncategorised',
+    showIcons: false,
+    onChange: () => {},
+  };
+
+  it("hands SearchList categorySections' output, in the caller's order", () => {
+    for (const query of ['', 'r', 'gRoCeR', 'savings']) {
+      expect(categoryList({ ...base, query }).sections).toEqual(
+        categorySections(GROUPS, ACCOUNTS, query, null),
+      );
+    }
+  });
+
+  it('shows "No categories found" only when categoryListEmpty says so', () => {
+    expect(categoryList({ ...base, query: 'zzz' }).emptyText).toBe('No categories found');
+    expect(categoryList({ ...base, query: 'gro' }).emptyText).toBeNull();
+  });
+
+  it("pins the no-category row with the caller's label, in the keys only while nothing is typed", () => {
+    const empty = categoryList({ ...base, query: '', noneLabel: 'No default category' }).pinned!;
+    expect(empty).toMatchObject({
+      label: 'No default category',
+      isSelected: true,
+      inKeyboardOrder: true,
+    });
+    expect(categoryList({ ...base, query: 'gro' }).pinned!.inKeyboardOrder).toBe(false);
+    expect(categoryList({ ...base, query: '', value: 'rent' }).pinned!.isSelected).toBe(false);
+    expect(categoryList({ ...base, query: '', allowNone: false }).pinned).toBeUndefined();
+  });
+
+  it('picks the chosen value as given, and null from the no-category row', () => {
+    const picked: (string | null)[] = [];
+    const list = categoryList({ ...base, query: '', onChange: (id) => picked.push(id) });
+    list.onPick('transfer:sav');
+    list.pinned!.onPick();
+    expect(picked).toEqual(['transfer:sav', null]);
+  });
+
+  it('adds an icon to a category only when the preference shows them', () => {
+    const groups = [group('g', 'G', [category('c', 'Coffee', { icon: 'coffee' })])];
+    const icon = (showIcons: boolean) =>
+      categoryList({ ...base, groups, query: '', showIcons }).sections[0].options[0].icon;
+    expect(icon(false)).toBeUndefined();
+    expect(icon(true)).toBeTruthy();
   });
 });

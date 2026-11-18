@@ -117,3 +117,168 @@ test('a click on an option picks it', async ({ page }) => {
     'true',
   );
 });
+
+// The category picker (client/src/components/transactions/CategoryPicker.tsx) on the shared
+// searchable list (#267, plan 02-18), floating beside its button and inside its button's own
+// wrapper. The gallery has no server: each create test answers POST /api/categories itself.
+
+type PickerState = 'Anchored' | 'Inline';
+const pickerRow = (page: Page, state: PickerState) => specimen(page, 'Category picker', state);
+const pickerOpener = (page: Page, state: PickerState) =>
+  pickerRow(page, state).getByRole('button', { name: /^Category:/ });
+const categorySearch = (page: Page) => page.getByRole('textbox', { name: 'Search categories' });
+const categoryList = (page: Page) => page.getByRole('listbox', { name: 'Search categories' });
+const pickerReadout = (page: Page, state: PickerState) =>
+  page.getByTestId(`category-picker-readout-${state === 'Anchored' ? 'anchored' : 'inline'}`);
+
+async function openPicker(page: Page, state: PickerState) {
+  await pickerOpener(page, state).click();
+  await expect(categorySearch(page)).toBeFocused();
+}
+
+async function openCreate(page: Page, state: PickerState = 'Anchored') {
+  await openGallery(page);
+  await openPicker(page, state);
+  await page.getByRole('button', { name: 'Create new category' }).click();
+  const name = page.getByRole('textbox', { name: 'New category name' });
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAttribute('placeholder', 'Category name');
+  return name;
+}
+
+const CREATED = {
+  id: 'fitness',
+  groupId: 'everyday',
+  name: 'Fitness',
+  icon: null,
+  budgetType: 'flexible',
+  sortOrder: 9,
+  createdAt: '2026-11-18T00:00:00.000Z',
+};
+
+for (const state of ['Anchored', 'Inline'] as const) {
+  test(`${state}: the rows are listbox options, filtered by a search in any letter case`, async ({
+    page,
+  }) => {
+    await openGallery(page);
+    await openPicker(page, state);
+    const list = categoryList(page);
+    // The hidden category stays out; the Transfer section names the accounts
+    await expect(list.getByRole('option', { name: 'Old gym' })).toHaveCount(0);
+    await expect(list.getByRole('group', { name: 'Transfer' }).getByRole('option')).toHaveText([
+      'Transfer: Rainy day savings',
+      'Transfer: Credit card',
+    ]);
+    await expect(list.getByRole('option').first()).toHaveText('Uncategorised');
+    await expect(list.getByRole('option', { name: 'Uncategorised' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    await page.keyboard.type('gRoCeR');
+    await expect(list.getByRole('option')).toHaveText(['Uncategorised', 'Groceries']);
+    await page.keyboard.press('Enter');
+    await expect(categorySearch(page)).toHaveCount(0);
+    await expect(pickerReadout(page, state)).toHaveText('Chosen: groceries');
+
+    await openPicker(page, state);
+    await page.keyboard.type('zzz');
+    await expect(page.getByText('No categories found')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(categorySearch(page)).toHaveCount(0);
+    await expect(pickerOpener(page, state)).toBeFocused();
+    await expect(pickerReadout(page, state)).toHaveText('Chosen: groceries');
+
+    await openPicker(page, state);
+    await categoryList(page).getByRole('option', { name: 'Transfer: Credit card' }).click();
+    await expect(pickerReadout(page, state)).toHaveText('Chosen: transfer:card');
+  });
+
+  test(`${state}: on a phone the picker fits the screen with 44 px rows and 16 px search text`, async ({
+    page,
+  }) => {
+    await openGallery(page, { width: 390 });
+    await openPicker(page, state);
+    await expect(categorySearch(page)).toHaveCSS('font-size', '16px');
+    const option = categoryList(page).getByRole('option', { name: 'Groceries' });
+    await expect
+      .poll(async () => (await option.boundingBox())?.height ?? 0)
+      .toBeGreaterThanOrEqual(44);
+    // The long name truncates on one line: no wider than its row
+    const long = categoryList(page).getByRole('option', { name: /^Weekend markets/ });
+    const longBox = (await long.boundingBox())!;
+    expect(longBox.height).toBeLessThan(60);
+    expect(longBox.x + longBox.width).toBeLessThanOrEqual(390 - 8);
+    const create = page.getByRole('button', { name: 'Create new category' });
+    await expect(create).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+  });
+}
+
+test('while a create is pending its button is disabled and reads "Creating..."', async ({
+  page,
+}) => {
+  let release = () => {};
+  await page.route('**/api/categories', async (route) => {
+    await new Promise<void>((resolve) => (release = resolve));
+    await route.fulfill({ status: 201, json: CREATED });
+  });
+  const name = await openCreate(page);
+  await name.fill('Fitness');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  const creating = page.getByRole('button', { name: 'Creating...' });
+  await expect(creating).toBeDisabled();
+  release();
+  await expect(pickerReadout(page, 'Anchored')).toHaveText('Chosen: fitness');
+});
+
+test('a failed create keeps the form open with an error line and the typed name', async ({
+  page,
+}) => {
+  await page.route('**/api/categories', (route) =>
+    route.fulfill({ status: 422, json: { error: 'Could not create' } }),
+  );
+  const name = await openCreate(page, 'Inline');
+  await name.fill('Fitness');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText("Couldn't create the category. Try again.");
+  await expect(name).toHaveValue('Fitness');
+  await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeEnabled();
+  await expect(pickerReadout(page, 'Inline')).toHaveText('Chosen: none');
+});
+
+test('a successful create sends the group, budget type and name, and picks the new category', async ({
+  page,
+}) => {
+  let sent: unknown = null;
+  await page.route('**/api/categories', async (route) => {
+    sent = route.request().postDataJSON();
+    await route.fulfill({ status: 201, json: CREATED });
+  });
+  const name = await openCreate(page);
+  await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Fixed', exact: true }).click();
+  await name.fill('Fitness');
+  // Enter in the name field creates
+  await name.press('Enter');
+  await expect(categorySearch(page)).toHaveCount(0);
+  await expect(pickerReadout(page, 'Anchored')).toHaveText('Chosen: fitness');
+  expect(sent).toEqual({ groupId: 'everyday', name: 'Fitness', budgetType: 'fixed' });
+});
+
+test('an income group hides the budget types; cancel returns to the create button and clears the name', async ({
+  page,
+}) => {
+  const name = await openCreate(page);
+  await expect(page.getByRole('button', { name: 'Non-Monthly', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /New category group/ }).click();
+  await page.getByRole('option', { name: 'Income', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Flexible', exact: true })).toHaveCount(0);
+  await name.fill('Bonus');
+  await page.getByRole('button', { name: 'Cancel new category' }).click();
+  await expect(name).toHaveCount(0);
+  await page.getByRole('button', { name: 'Create new category' }).click();
+  await expect(page.getByRole('textbox', { name: 'New category name' })).toHaveValue('');
+});
