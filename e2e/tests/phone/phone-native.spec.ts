@@ -411,6 +411,17 @@ test.describe('dialogs and touch targets', () => {
     const payee = sheet.getByRole('combobox', { name: 'Payee' });
     await expect(payee).toBeVisible();
     expect((await size(payee)).height).toBeGreaterThanOrEqual(TOUCH);
+    // Its placeholder is its only prompt, so it is text-tertiary (4.5:1), not text-disabled
+    // (3.34:1; WAVG-02, 02-UI-REVIEW top fix 1)
+    const colours = await payee.evaluate((el) => {
+      const tertiary = document.createElement('span');
+      tertiary.className = 'text-text-tertiary';
+      document.body.append(tertiary);
+      const want = getComputedStyle(tertiary).color;
+      tertiary.remove();
+      return { placeholder: getComputedStyle(el, '::placeholder').color, want };
+    });
+    expect(colours.placeholder).toBe(colours.want);
   });
 
   test('the hide-balances eye is named and 44px', async ({ page, api }) => {
