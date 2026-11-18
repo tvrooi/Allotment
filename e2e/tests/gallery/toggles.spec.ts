@@ -134,3 +134,82 @@ test('every label on the Checkbox card points at its box', async ({ page }) => {
   await openGallery(page);
   expect(await strayLabels(card(page, 'Checkbox'))).toEqual([]);
 });
+
+test('arrow keys move and select through a radio group in order, and Tab leaves it', async ({
+  page,
+}) => {
+  await openGallery(page);
+  const row = specimen(page, 'RadioGroup', 'Focus');
+  const radios = row.getByRole('radio');
+  await specimen(page, 'RadioGroup', 'Default').getByRole('radio', { checked: true }).focus();
+  await page.keyboard.press('Tab');
+  await expect(radios.nth(0)).toBeFocused();
+
+  const ring = indicators(row).nth(0);
+  await expect(ring).toHaveCSS('outline-width', '2px');
+  await expect(ring).toHaveCSS('outline-style', 'solid');
+  await expect(ring).toHaveCSS('outline-color', await tokenColour(page, '--color-brand-600'));
+
+  await page.keyboard.press('ArrowDown');
+  await expect(radios.nth(1)).toBeFocused();
+  await expect(radios.nth(1)).toBeChecked();
+  await page.keyboard.press('ArrowRight');
+  await expect(radios.nth(2)).toBeFocused();
+  await expect(radios.nth(2)).toBeChecked();
+  await expect(radios.nth(0)).not.toBeChecked();
+
+  // One Tab leaves the group, past the disabled one, for the invalid group
+  await page.keyboard.press('Tab');
+  await expect(specimen(page, 'RadioGroup', 'Invalid').getByRole('radio').first()).toBeFocused();
+});
+
+test('a read-only radio group takes focus but the arrow keys do not change it', async ({
+  page,
+}) => {
+  await openGallery(page);
+  const radios = specimen(page, 'RadioGroup', 'Read-only').getByRole('radio');
+  await radios.nth(0).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(radios.nth(0)).toBeChecked();
+  await expect(radios.nth(1)).not.toBeChecked();
+});
+
+for (const { width, theme } of SIZES)
+  test(`an invalid required radio group is described by its default line (${width} px, ${theme})`, async ({
+    page,
+  }) => {
+    await openGallery(page, { width, theme });
+    const row = specimen(page, 'RadioGroup', 'Invalid');
+    const group = row.getByRole('radiogroup');
+    await expect(group).toHaveAttribute('aria-invalid', 'true');
+    await expect(group).toHaveAccessibleDescription(/^Select .+ to continue$/);
+    await expect(row.getByText(/^Select .+ to continue$/)).toHaveCSS(
+      'color',
+      await tokenColour(page, '--color-negative'),
+    );
+  });
+
+test('every radio is a 44 px target at 390 px', async ({ page }) => {
+  await openGallery(page, { width: 390 });
+  const targets = card(page, 'RadioGroup').locator('label');
+  expect(await targets.count()).toBeGreaterThanOrEqual(12);
+  for (const target of await targets.all()) {
+    const box = (await target.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test('a horizontal radio group lays its options side by side', async ({ page }) => {
+  await openGallery(page);
+  const radios = specimen(page, 'RadioGroup', 'Horizontal').locator('label');
+  const first = (await radios.nth(0).boundingBox())!;
+  const second = (await radios.nth(1).boundingBox())!;
+  expect(second.y).toBe(first.y);
+  expect(second.x).toBeGreaterThan(first.x + first.width);
+});
+
+test('every label on the RadioGroup card points at its radio', async ({ page }) => {
+  await openGallery(page);
+  expect(await strayLabels(card(page, 'RadioGroup'))).toEqual([]);
+});
