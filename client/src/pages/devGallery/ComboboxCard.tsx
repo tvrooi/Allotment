@@ -6,7 +6,7 @@ import type { Payee } from '../../types';
 import { GalleryCard, Specimen } from './Specimen';
 
 /** Sample account names: a user-grown list, which is what a Combobox is for (D-06) */
-const ACCOUNTS: SelectOption[] = [
+export const ACCOUNTS: SelectOption[] = [
   { value: 'everyday', label: 'Everyday' },
   { value: 'savings', label: 'Savings' },
   { value: 'joint', label: 'Joint bills' },
@@ -39,7 +39,7 @@ const LONG: SelectOption[] = [
 ];
 
 /** Twelve sample payees for the payee field, more than the eight it lists */
-const PAYEES: Payee[] = [
+export const PAYEES: Payee[] = [
   'Corner Grocery',
   'Corner Bakery',
   'Fuel Stop',

@@ -96,7 +96,7 @@ const category = (id: string, name: string, extra: Partial<Category> = {}): Cate
 });
 
 /** Sample groups: spending groups in a set order, a hidden category and an income group */
-const GROUPS: CategoryGroup[] = [
+export const GROUPS: CategoryGroup[] = [
   {
     id: 'everyday',
     name: 'Everyday',
@@ -128,7 +128,7 @@ const GROUPS: CategoryGroup[] = [
   },
 ];
 
-const ACCOUNTS = [
+export const TRANSFER_ACCOUNTS = [
   { id: 'savings', name: 'Rainy day savings' },
   { id: 'card', name: 'Credit card' },
 ];
@@ -148,7 +148,7 @@ function CategoryPickerSpecimen({ anchored }: { anchored: boolean }) {
     <CategoryPicker
       value={value}
       groups={GROUPS}
-      transferAccounts={ACCOUNTS}
+      transferAccounts={TRANSFER_ACCOUNTS}
       anchor={anchored ? opener : null}
       fullWidth={!anchored}
       onClose={() => setOpen(false)}
