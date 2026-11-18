@@ -125,6 +125,12 @@ Items acknowledged and deferred at milestone close, most recent first:
 |----------|------|--------|-------------|-----------|
 | *(none)* | | | | |
 
+## Deferred Verification
+
+| Phase | State | Resume |
+|-------|-------|--------|
+| 02 | verification_deferred_human | /gsd-verify-work 02 (02-UAT.md: VoiceOver pass, iPhone native pickers, MonthRangePicker clip decision, Welcome Switch restyle, CI on #277 head da59f6d7) |
+
 ## Session Continuity
 
 Last session: 2026-11-17T06:18:23.511Z
