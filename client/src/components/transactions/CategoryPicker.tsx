@@ -306,6 +306,8 @@ export function CategoryPicker({
   const showIcons = usePreferencesStore((s) => s.showCategoryIcons);
 
   const list = {
+    // The raised card the picker has always had, over the list popover's lighter one
+    className: 'shadow-lg!',
     searchLabel: 'Search categories',
     searchPlaceholder: 'Search categories...',
     query,
