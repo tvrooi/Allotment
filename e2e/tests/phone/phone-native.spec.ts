@@ -400,6 +400,19 @@ test.describe('dialogs and touch targets', () => {
     }
   });
 
+  // The bare PayeeCombobox (the register row's look) is about 23px tall at 390px, so the phone
+  // sheet must give it a full-size field of its own (WAVG-03, 02-11 SUMMARY)
+  test('the Payee field of the new-transaction sheet is 44px tall', async ({ page, api }) => {
+    const { checking } = await seedAccount(api);
+    await open(page, `/accounts/${checking.id}`);
+    await page.getByRole('button', { name: 'Add Transaction' }).click();
+    const sheet = page.getByRole('dialog', { name: 'New transaction' });
+    await expectBottomSheet(page, sheet);
+    const payee = sheet.getByRole('combobox', { name: 'Payee' });
+    await expect(payee).toBeVisible();
+    expect((await size(payee)).height).toBeGreaterThanOrEqual(TOUCH);
+  });
+
   test('the hide-balances eye is named and 44px', async ({ page, api }) => {
     await seedAccount(api);
     await open(page, '/dashboard');
