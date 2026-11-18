@@ -530,19 +530,22 @@ Every desktop `<select>` -> React Aria `Select` (`button` + `ListBox` `option`) 
 | A2 | `ImportModal.tsx`, `YnabImportModal.tsx`, and `ImportCategories.tsx` move in G3 (`WAVG-06`) rather than G2 (`TransactionTable.tsx` caller under `D-13`). | Screen Inventory, Open Questions | If the owner/planner applies `D-13` strictly, `ImportModal` moves in G2 instead — trivial to swap between Plan 03-07 and Plan 03-13 before execution. |
 | A3 | `MoneyMoves` (`To` includes `Ready to assign`), `GoalFormModal` (`Manual tracking`), `GoalStatusModal`, `CurrencyDifference` (`No category`), `DeleteCategoryModal`, and `PaydayPlan` category selects either use `CategoryPicker` (with `noneLabel`/filtering) or shared `Combobox` as decided by the WAVG-01 audit. | Provisional List Classification | Resolved at G2/G3 Task 1 when reading the shipped WAVG-01 audit (`D-16`). |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Boundary of "import and export dialogs" in G3 (`WAVG-06` vs `D-13`):**
    - What we know: `WAVG-06` and `03-CONTEXT.md:15-16` place "the import and export dialogs" in G3, and `03-CONTEXT.md:192` notes `ImportModal.tsx (1147 lines)` on the Phase 3 path. However, `ImportModal.tsx` is opened by `TransactionTable.tsx:713` (G2), `YnabImportModal.tsx` is opened by `ImportModal`, `Welcome` (Phase 4), and `DataExport` (Settings), and `DataExport.tsx` is a Settings tab (`Settings.tsx:118` in `wt-f`) rather than a `<Modal>`. There is no separate "export dialog" (`Export` buttons trigger direct CSV/JSON/ZIP downloads).
    - Recommendation: Keep `ImportModal.tsx`, `YnabImportModal.tsx`, and `ImportCategories.tsx` in **G3** (honouring `WAVG-06` and keeping PR G2 focused), and confirm at G3 Task 1 (`D-16`) whether `components/settings/DataExport.tsx`'s two date inputs (`@141, 156`) move in G3 (as the "export" half of WAVG-06) or stay with Settings in Phase 4 (`WAVG-07`).
+   - **RESOLVED (planner position, owner confirmation pending as 03-01 Q3):** the import dialogs move in G3 (03-22 ImportModal, 03-25 YnabImportModal and ImportCategories). No export dialog exists, and the WAVG-01 audit files DataExport's dates under G4: Settings, so `DataExport.tsx` moves with Settings in Phase 4 (03-22 prohibition). The planner decided this; the owner did not. Because it re-scopes WAVG-06's "export dialogs" wording, 03-01 Task 2 asks the owner as Q3 (recommended `q3-phase-4`), 03-16 Task 2 records the answer as the `WAVG-06 export:` line or halts G3 on `move-in-g3`, and 03-23 quotes it in the G3 PR.
 
 2. **`Rules.tsx:92` custom `<button role="switch">` (`Disable rule` / `Enable rule`):**
    - What we know: `Rules.tsx:92-118` renders a custom `<button type="button" role="switch">` (32×18 px on desktop, 44×44 px on phone). It is not `<input>`, `<select>`, or `<textarea>`, so Phase 4's lint rule will not flag it, whereas `ui/Switch` has `min-h-11 min-w-11` (`44×44 px`) at all widths.
    - Recommendation: Check WAVG-01 audit in G2 Task 1 (`D-16`); swap to `ui/Switch` only if the audit classifies it for replacement and desktop row spacing tolerates `min-h-11`.
+   - **RESOLVED (03-06, re-checked by 03-01 Task 1 under D-16):** keep the button as it is. The audit has no row for it and it is not an `<input>`, `<select>` or `<textarea>`, so D-15 (no behaviour or look change beyond the field swap) leaves it alone; 03-06 Task 2 notes it in its summary. If 03-01's reconciliation finds an audit row for it, the audit wins and 03-01 writes `Reconcile: revise`.
 
 3. **Dense/inline variant for `Budget.tsx` `AmountInput` and `Payees.tsx` / `CategoryManager.tsx` inline rename:**
    - What we know: `02-UI-SPEC.md` defines `md` (`h-10`) and `sm` (`h-8`), while inline table editors use `py-0.5` or borderless cell fills.
    - Recommendation: Per `03-CONTEXT.md` Claude's Discretion, inspect shipped `ui/Input.tsx` in G2 Task 1 and add an `inline` / `dense` variant (with gallery entry + Linux screenshot) if `h-8` (`32px`) distorts register/budget table rows.
+   - **RESOLVED (03-06, 03-09, 03-11):** no new variant is planned. The Budget cell uses `CurrencyInput` at `fieldSize` `sm` (03-09 Task 1, keeping `text-right tabular-nums` and the cell width), and the Payees and Category manager inline renames use the shared `Input` at `sm` (03-06 Task 1, 03-11 Task 1). If `sm` distorts a row, the executor extends the shared control with its gallery state and screenshot rather than styling around it (CONTEXT, Claude's Discretion, "Missing variant or state") and records it; the Budget cell's fallback is the shared `Input` with its parser, recorded under "Findings for the owner" (03-09 Task 1, D-15).
 
 ## Environment Availability
 
