@@ -10,7 +10,7 @@ import {
 import { useIsPhone } from '../../hooks/useIsPhone';
 import { describedByIds, FieldDescription, FieldErrorText, FieldLines } from './Field';
 import { fieldBase, fieldHeights, fieldStates, listClass, popoverClass } from './fieldClasses';
-import { errorLine, namesOf, present, type LabelNames } from './fieldMessages';
+import { errorLine, namesOf, present, SELECT_PLACEHOLDER, type LabelNames } from './fieldMessages';
 import { Label } from './Label';
 import { isGroup, listItems } from './listItems';
 
@@ -26,6 +26,7 @@ type Props = LabelNames & {
   onChange: (value: string) => void;
   /** Flat options, headed groups, or both, shown in the order given */
   options: readonly (SelectOption | SelectGroup)[];
+  /** What the unset field shows; "Select one" (SELECT_PLACEHOLDER) unless given */
   placeholder?: string;
   description?: ReactNode;
   errorMessage?: ReactNode;
@@ -90,7 +91,7 @@ export function Select(props: Props) {
       onChange={(key) => {
         if (!isReadOnly) onChange(key == null ? '' : String(key));
       }}
-      placeholder={placeholder}
+      placeholder={placeholder ?? SELECT_PLACEHOLDER}
       isDisabled={isDisabled}
       isInvalid={isInvalid}
       isRequired={isRequired}
@@ -189,7 +190,7 @@ function NativeSelect({
       {/* Unset shows the placeholder; it cannot be chosen back, as on desktop */}
       {(placeholder !== undefined || chosen === '') && (
         <option value="" disabled>
-          {placeholder ?? ''}
+          {placeholder ?? SELECT_PLACEHOLDER}
         </option>
       )}
       {options.map((item) =>

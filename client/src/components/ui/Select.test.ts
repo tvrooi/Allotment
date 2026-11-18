@@ -59,6 +59,13 @@ describe('Select on desktop', () => {
     expect(html).toMatch(/<span[^>]*class="[^"]*text-text-tertiary[^"]*"[^>]*>Choose how often/);
   });
 
+  // Never React Aria's own "Select an item" (02-UI-REVIEW top fix 3)
+  it('with no placeholder given, an unset Select shows "Select one" in the tertiary colour', () => {
+    const html = render();
+    expect(html).toMatch(/<span[^>]*class="[^"]*text-text-tertiary[^"]*"[^>]*>Select one</);
+    expect(html).not.toContain('Select an item');
+  });
+
   it('shows the chosen label, not the placeholder', () => {
     const html = render({ value: 'monthly', placeholder: 'Choose how often' });
     expect(html).toContain('Monthly');
@@ -166,6 +173,12 @@ describe('Select on phones', () => {
     expect(classes(select(html))).toEqual(
       expect.arrayContaining(['min-h-11', 'text-base', 'rounded-md', 'border', 'w-full']),
     );
+  });
+
+  it('with no placeholder given, its unset first option reads "Select one"', () => {
+    const [first] = optionTags(phone());
+    expect(first[1]).toMatch(/ value=""/);
+    expect(first[2]).toBe('Select one');
   });
 
   it('shows the placeholder as a first, empty-valued option, and groups as optgroups', () => {

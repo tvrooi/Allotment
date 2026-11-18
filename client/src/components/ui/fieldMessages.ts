@@ -17,6 +17,13 @@ export function requiredMessage(kind: RequiredKind, subject: string): string {
   return `${ASK[kind]} ${subject} to continue`;
 }
 
+/**
+ * What an unset Select shows when its caller gives no placeholder, in place of React Aria's own
+ * "Select an item" (02-UI-REVIEW top fix 3). Fixed words, so a label's capitals never land
+ * mid-sentence; the same verb as MonthPicker's "Select month".
+ */
+export const SELECT_PLACEHOLDER = 'Select one';
+
 /** "Enter the full date, like 16/11/2026", the example in the picker's segment order */
 export function incompleteDateMessage(example: string): string {
   return `Enter the full date, like ${example}`;
