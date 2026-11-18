@@ -99,7 +99,7 @@ test('Escape and a click outside close with no pick; focus returns to the openin
   await expect(readout(page)).toHaveText('Chosen: none');
 
   await openList(page);
-  // The popover's underlay takes a click outside, so nothing behind it acts on it
+  // A click outside closes the list with no pick
   await page.mouse.click(8, 8);
   await expect(search(page)).toHaveCount(0);
   await expect(readout(page)).toHaveText('Chosen: none');
@@ -281,4 +281,9 @@ test('an income group hides the budget types; cancel returns to the create butto
   await expect(name).toHaveCount(0);
   await page.getByRole('button', { name: 'Create new category' }).click();
   await expect(page.getByRole('textbox', { name: 'New category name' })).toHaveValue('');
+  // Escape in the form closes the picker with no pick, and focus returns to its button
+  await page.keyboard.press('Escape');
+  await expect(categorySearch(page)).toHaveCount(0);
+  await expect(pickerOpener(page, 'Anchored')).toBeFocused();
+  await expect(pickerReadout(page, 'Anchored')).toHaveText('Chosen: none');
 });
