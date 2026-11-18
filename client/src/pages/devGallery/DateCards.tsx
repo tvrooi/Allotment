@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DatePicker } from '../../components/ui/DatePicker';
 import { MonthPicker } from '../../components/ui/MonthPicker';
+import { MonthRangePicker } from '../../components/ui/MonthRangePicker';
 import { formatDay } from '../../utils/dates';
 import { GalleryCard, Specimen } from './Specimen';
 
@@ -165,6 +166,72 @@ export function MonthPickerCard() {
       <Specimen control="MonthPicker" state="Before this month">
         <MonthPicker label="Last full month" maxValue="2026-10" {...beforeThisMonth} />
         <ShownMonth value={beforeThisMonth.value} />
+      </Specimen>
+    </GalleryCard>
+  );
+}
+
+/** The pinned range the MonthRangePicker specimens start on, and their latest month */
+const RANGE = { from: '2026-06', to: '2026-11' };
+const RANGE_MAX = '2026-12';
+
+/** A controlled month range, so each specimen keeps what is picked in it */
+function useRange() {
+  const [range, setRange] = useState(RANGE);
+  return {
+    ...range,
+    max: RANGE_MAX,
+    onChange: (from: string, to: string) => setRange({ from, to }),
+  };
+}
+
+/** A range specimen's value as stored, for specs to read back */
+function ShownRange({ from, to }: { from: string; to: string }) {
+  return (
+    <p className="mt-1 text-xs text-text-tertiary">
+      Value: <output>{`${from} to ${to}`}</output>
+    </p>
+  );
+}
+
+/**
+ * The shared MonthRangePicker in its five states and with a label (02-UI-SPEC.md, per-control
+ * item 11): each starts on June to November 2026, with December 2026 the latest month.
+ */
+export function MonthRangePickerCard() {
+  const def = useRange();
+  const focus = useRange();
+  const labelled = useRange();
+  const fixed = { ...RANGE, max: RANGE_MAX, onChange: () => {} };
+  return (
+    <GalleryCard title="MonthRangePicker">
+      <Specimen control="MonthRangePicker" state="Default">
+        <MonthRangePicker {...def} />
+        <ShownRange {...def} />
+      </Specimen>
+      <Specimen control="MonthRangePicker" state="Focus">
+        <MonthRangePicker {...focus} />
+        <ShownRange {...focus} />
+      </Specimen>
+      <Specimen control="MonthRangePicker" state="Disabled">
+        <MonthRangePicker {...fixed} isDisabled />
+        <ShownRange {...fixed} />
+      </Specimen>
+      <Specimen control="MonthRangePicker" state="Invalid">
+        <MonthRangePicker {...fixed} isInvalid errorMessage="Choose months the bank has sent." />
+        <ShownRange {...fixed} />
+      </Specimen>
+      <Specimen control="MonthRangePicker" state="Read-only">
+        <MonthRangePicker {...fixed} isReadOnly />
+        <ShownRange {...fixed} />
+      </Specimen>
+      <Specimen control="MonthRangePicker" state="Labelled">
+        <MonthRangePicker
+          {...labelled}
+          label="Report months"
+          description="The months the report covers"
+        />
+        <ShownRange {...labelled} />
       </Specimen>
     </GalleryCard>
   );

@@ -1,6 +1,6 @@
 import { getLocalTimeZone, today } from '@internationalized/date';
 import { CalendarRange, ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button as AriaButton, Dialog, DialogTrigger, Group, Popover } from 'react-aria-components';
 import { useIsPhone } from '../../hooks/useIsPhone';
 import { formatMonth, isMonth } from '../../utils/dateRange';
@@ -74,6 +74,9 @@ function rangeLine(min: string | undefined, max: string | undefined): string | u
   return undefined;
 }
 
+/** How far each arrow key moves along the month grid's rows of three */
+const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 };
+
 interface MonthGridProps {
   /** The chosen month, YYYY-MM, or '' for none */
   value: string;
@@ -118,6 +121,15 @@ export function MonthGrid({
     // Not on `year`: stepping the year keeps focus where the person put it
   }, [focusOnOpen]);
 
+  // Arrow keys move along the three-by-four grid, within the year, onto enabled months only
+  function move(event: KeyboardEvent, index: number) {
+    const step = STEPS[event.key];
+    if (step === undefined) return;
+    event.preventDefault();
+    const target = gridRef.current?.querySelectorAll<HTMLButtonElement>('button')[index + step];
+    if (target && !target.disabled) target.focus();
+  }
+
   return (
     <div role={label ? 'group' : undefined} aria-label={label}>
       {label && <p className="text-xs font-medium text-text-tertiary mb-2">{label}</p>}
@@ -155,6 +167,7 @@ export function MonthGrid({
               aria-label={`${FULL[i]} ${year}`}
               data-this-month={month === thisMonth || undefined}
               onClick={() => onPick(month)}
+              onKeyDown={(event) => move(event, i)}
               className={`relative h-9 max-md:min-h-11 rounded-md text-xs font-medium outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-brand-600 ${
                 chosen
                   ? 'bg-brand-600 text-brand-contrast'
