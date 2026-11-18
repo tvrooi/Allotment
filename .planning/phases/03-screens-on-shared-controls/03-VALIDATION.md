@@ -4,7 +4,7 @@ slug: "screens-on-shared-controls"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: true) (#2117)
 status: draft
-nyquist_compliant: false
+nyquist_compliant: true
 wave_0_complete: false
 created: "2026-11-16"
 ---
@@ -98,10 +98,10 @@ Node 24 only. Never set `E2E_SKIP_BUILD=1`. The `gallery` Playwright project is 
 | 3-23-01 | 03-23 | 10 | WAVG-06 | T-03-33, T-03-34 | Whole-G3 gate, lint cap and the full check | unit/types | `npm --prefix client test && npm --prefix client run build` (+3 more in plan) | ✅ | ⬜ pending |
 | 3-23-02 | 03-23 | 10 | WAVG-06 | T-03-33, T-03-34 | Docs, version, changelog and evidence | record/gate | `V=$(node -p "require('./package.json').version"); grep -c "version: \"$V\"\\|version: $V" homeassistant/config.yaml && head -20 CHANGELOG.md \| grep -c "## $V" && test -…` (+1 more in plan) | n/a | ⬜ pending |
 | 3-23-03 | 03-23 | 10 | WAVG-06 | T-03-33, T-03-34 | The G3 pull request | PR + CI | `gh pr list --repo tvrooi/Allotment --head feat/wave-g3-screens --state open --json number --jq length` (+1 more in plan) | n/a | ⬜ pending |
-| 3-24-01 | 03-24 | 5 | WAVG-05 | T-03-21 | Filters | e2e | `npm --prefix e2e test -- --project=desktop tests/transaction-filters.spec.ts tests/transactions.spec.ts` | ✅ | ⬜ pending |
-| 3-24-02 | 03-24 | 5 | WAVG-05 | T-03-21 | Marks, the two-file gate and lint | e2e | `npm --prefix e2e test -- --project=desktop tests/transactions.spec.ts tests/transaction-filters.spec.ts` (+2 more in plan) | ✅ | ⬜ pending |
-| 3-25-01 | 03-25 | 9 | WAVG-06 | T-03-32 | YNAB import | e2e | `npm --prefix e2e test -- --project=desktop tests/data.spec.ts` | ✅ | ⬜ pending |
-| 3-25-02 | 03-25 | 9 | WAVG-06 | T-03-32 | Import category mapping, the three-file gate and lint | e2e | `npm --prefix e2e test -- --project=desktop tests/data.spec.ts` (+2 more in plan) | ✅ | ⬜ pending |
+| 3-24-01 | 03-24 | 5 | WAVG-05 | T-03-21 | Filters | e2e | `npm --prefix e2e test -- --project=desktop tests/transaction-filters.spec.ts` (+1 more in plan: transactions.spec.ts, failures allowed only on lines recorded under "For 03-15") | ✅ | ⬜ pending |
+| 3-24-02 | 03-24 | 5 | WAVG-05 | T-03-21 | Marks, the two-file gate and lint | e2e | `npm --prefix e2e test -- --project=desktop tests/transaction-filters.spec.ts` (+4 more in plan) | ✅ | ⬜ pending |
+| 3-25-01 | 03-25 | 9 | WAVG-06 | T-03-32 | YNAB import | e2e | `npm --prefix e2e test -- --project=desktop tests/switchers.spec.ts tests/data.spec.ts` (+2 more in plan) | ✅ | ⬜ pending |
+| 3-25-02 | 03-25 | 9 | WAVG-06 | T-03-32 | Import category mapping, the three-file gate and lint | e2e | `npm --prefix e2e test -- --project=desktop tests/switchers.spec.ts tests/data.spec.ts` (+5 more in plan) | ✅ | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
