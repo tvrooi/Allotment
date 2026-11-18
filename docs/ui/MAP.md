@@ -142,7 +142,7 @@ unsaved-drafts, phone/phone, phone/polish-phone, phone/iphone-webapp, phone/amou
 Shared form controls (Wave G1, #267): the field and selector files above are built on
 `react-aria-components`, styled from `fieldClasses.ts`. Picker rule: categories use
 `CategoryPicker`, payees use `PayeeCombobox` (both wrappers over `ui/Combobox.tsx`), a fixed list
-uses `Select` from `ui/Select.tsx`, a list the user grows uses `Combobox`; phones get native
+uses `Select` from `components/ui/Select.tsx`, a list the user grows uses `Combobox`; phones get native
 select, date and month controls. Screens still use the native `Select` in `ui/Input.tsx` until
 Phases 3 and 4 move them; only the category and payee pickers and `MonthRangePicker`'s three
 users have moved.
