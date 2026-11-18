@@ -182,7 +182,9 @@ for (const { width, theme } of SIZES)
     const row = specimen(page, 'RadioGroup', 'Invalid');
     const group = row.getByRole('radiogroup');
     await expect(group).toHaveAttribute('aria-invalid', 'true');
-    await expect(group).toHaveAccessibleDescription(/^Select .+ to continue$/);
+    await expect(group).toHaveAccessibleDescription(
+      'How often the bill comes in Select Frequency to continue',
+    );
     await expect(row.getByText(/^Select .+ to continue$/)).toHaveCSS(
       'color',
       await tokenColour(page, '--color-negative'),
