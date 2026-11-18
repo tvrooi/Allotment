@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, open, isoDay, type Api } from './fixtures';
+import { test, expect, open, isoDay, categoryOption, type Api } from './fixtures';
 
 // Rules: build one in the editor, preview and apply it to existing transactions, and
 // check it runs on new ones.
@@ -41,7 +41,7 @@ async function buildCoffeeRule(page: Page, expectedMatches: number) {
   );
   await dialog.getByRole('button', { name: 'Choose a category…' }).click();
   await page.getByPlaceholder('Search categories...').fill('coffee');
-  await page.getByRole('button', { name: /Coffee Shops/ }).click();
+  await categoryOption(page, /Coffee Shops/).click();
   return dialog;
 }
 
