@@ -421,6 +421,8 @@ export function SearchListBody({
         aria-selected={isSelected}
         aria-disabled={pick ? undefined : true}
         data-focused={id === activeId || undefined}
+        // The category picker's own mark for its highlighted row, which specs read
+        data-active={id === activeId}
         // The highlight only ever moves by key, so it takes the keyboard ring
         data-focus-visible={id === activeId || undefined}
         data-selected={isSelected || undefined}
