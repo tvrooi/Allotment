@@ -1,5 +1,14 @@
 import type { Locator, Page } from '@playwright/test';
-import { test, expect, open, isoDay, thisMonth, otherDayThisMonth, type Api } from '../fixtures';
+import {
+  test,
+  expect,
+  open,
+  isoDay,
+  thisMonth,
+  otherDayThisMonth,
+  categoryOption,
+  type Api,
+} from '../fixtures';
 
 // Phone-native layouts (390×844, the "phone" project): the register, budget, payees and
 // rules as cards, dialogs as bottom sheets, transaction details full screen, and touch
@@ -75,7 +84,7 @@ test.describe('register', () => {
 
     await details.getByRole('button', { name: 'Uncategorised' }).click();
     await page.getByPlaceholder('Search categories...').fill('stream');
-    await page.getByRole('button', { name: /Streaming Services/ }).click();
+    await categoryOption(page, /Streaming Services/).click();
     const streaming = await api.category('Streaming Services');
     await expect
       .poll(
