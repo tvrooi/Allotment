@@ -33,7 +33,7 @@ Wave G1's PR opened.
 | E navigation depth  | #235, #243, #245, #240                   | Merged, PR #266, up.173. Issues closed.                    |
 | F settings, delight | #244, #241                               | Merged, PR #273, up.174.                                   |
 | G0 controls audit   | #267 (part)                              | Merged, PR #275 (docs only). #267 stays open.              |
-| G1 control set      | #267 (part), #264                        | PR G1PR open into `redesign`, up.175 prepared, not merged. |
+| G1 control set      | #267 (part), #264                        | PR #277 open into `redesign`, up.175 prepared, not merged. |
 
 Also merged: PR #256, test-only fixes for date- and timing-dependent Household specs.
 
@@ -61,7 +61,7 @@ Not in any wave:
 
 ## Open PRs
 
-- PR G1PR, Wave G1 (#267, #264), base `redesign`: open, up.175 prepared, not merged. Waits for
+- PR #277, Wave G1 (#267, #264), base `redesign`: open, up.175 prepared, not merged. Waits for
   the HIGH-tier review that #267 asks for shared components.
 - Wave E (PR #266) merged after three fix rounds. Rounds 1 and 2 were reviewed by
   Antigravity and the GitHub Codex review (no major issue on the round-2 commit); round 3 was
