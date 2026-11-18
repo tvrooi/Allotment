@@ -6,6 +6,7 @@ import {
   fieldSubject,
   incompleteDateMessage,
   monthRangeMessage,
+  namesOf,
   requiredMessage,
 } from './fieldMessages';
 
@@ -55,6 +56,24 @@ describe('monthRangeMessage', () => {
     );
     expect(monthRangeMessage('2026-01', undefined)).toBe('Choose a month on or after Jan 2026');
     expect(monthRangeMessage(undefined, '2026-10')).toBe('Choose a month on or before Oct 2026');
+  });
+});
+
+// Select, Combobox and RadioGroup map their props through this one helper (02-REVIEW WR-04)
+describe('namesOf', () => {
+  it('a visible label is the subject, and errorLabel wins over it', () => {
+    expect(fieldSubject(namesOf({ label: 'Account type' }))).toBe('Account type');
+    expect(fieldSubject(namesOf({ label: 'Account type', errorLabel: 'an account type' }))).toBe(
+      'an account type',
+    );
+  });
+
+  it('without a label the aria-label is the subject, not the label', () => {
+    expect(namesOf({ 'aria-label': 'Payee' })).toEqual({
+      errorLabel: undefined,
+      ariaLabel: 'Payee',
+    });
+    expect(fieldSubject(namesOf({ 'aria-label': 'Payee', errorLabel: 'a payee' }))).toBe('a payee');
   });
 });
 

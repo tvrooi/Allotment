@@ -49,6 +49,20 @@ export type FieldNames =
   | { errorLabel?: string; label?: ReactNode; ariaLabel: string };
 
 /**
+ * How a Select, Combobox or RadioGroup is named: a visible label, or an aria-label when there is
+ * none, so the control is never left unnamed
+ */
+export type LabelNames =
+  { label: string; 'aria-label'?: string } | { label?: undefined; 'aria-label': string };
+
+/** Those controls' own props (LabelNames and `errorLabel`) mapped onto fieldSubject's names */
+export function namesOf(props: LabelNames & { errorLabel?: string }): FieldNames {
+  return props.label !== undefined
+    ? { errorLabel: props.errorLabel, label: props.label }
+    : { errorLabel: props.errorLabel, ariaLabel: props['aria-label'] };
+}
+
+/**
  * The subject of a default message or a Clear button: `errorLabel` when it is a non-empty string,
  * else the label when it is a non-empty string, else the aria-label. Casing is kept as given, so
  * proper nouns such as Up and acronyms such as ABN keep their capitals.
