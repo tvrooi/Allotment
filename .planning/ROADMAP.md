@@ -86,7 +86,7 @@ normal colour (GLOSSARY.md).
   3. A keyboard-only or screen-reader user can operate every gallery control by its WAI-ARIA pattern with a visible focus ring. On a 390 px phone each control has a 44 px touch target and opens the picker the owner chose for phones.
   4. Choosing a category or payee works exactly as before on every screen that uses it (existing e2e pass), now through the shared Combobox.
   5. The gallery screenshot test runs in CI. Any new package approved in decision 1 arrives only in this phase, with the lockfile updated and install scripts still disabled.
-**Plans:** 17/20 plans executed, one per wave (the e2e ports are fixed, so one browser run at a time), in two PRs (D-10). #267 sends G1 (plans 02-04 to 02-20) to the HIGH tier for a plan review because it changes shared components
+**Plans:** 18/20 plans executed, one per wave (the e2e ports are fixed, so one browser run at a time), in two PRs (D-10). #267 sends G1 (plans 02-04 to 02-20) to the HIGH tier for a plan review because it changes shared components
 **UI hint**: yes
 
 Plans:
@@ -110,7 +110,7 @@ Plans:
 - [x] 02-20-PLAN.md — Wave 15: the import, freshness, polish, recovery and phone specs do the same
 - [x] 02-18-PLAN.md — Wave 16: the last seven specs measured and moved onto the helper; CategoryPicker becomes a wrapper with unchanged behaviour
 - [x] 02-13-PLAN.md — Wave 17: Checkbox, RadioGroup, and the Switch's help text, error line and required message
-- [ ] 02-14-PLAN.md — Wave 18: MonthRangePicker rebuilt on the MonthPicker grid, native on phones; its three users (Reports, the report builder, Cash flow) keep their ranges (D-11, owner gate 17 Nov 2026)
+- [x] 02-14-PLAN.md — Wave 18: MonthRangePicker rebuilt on the MonthPicker grid, native on phones; its three users (Reports, the report builder, Cash flow) keep their ranges (D-11, owner gate 17 Nov 2026)
 - [ ] 02-11-PLAN.md — Wave 19: the gallery's keyboard pass, Escape inside a dialog, phone checks and the full screenshot matrix, MonthRangePicker included
 - [ ] 02-12-PLAN.md — Wave 20: docs, the next 0.2.0-up.N, the full gate on Node 24, evidence, and the set PR (no merge)
 
@@ -165,6 +165,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Settings split and good moments | 9/9 | Complete    | 2026-11-16 |
-| 2. Shared form controls | 17/20 | In Progress | - |
+| 2. Shared form controls | 18/20 | In Progress | - |
 | 3. Screens on shared controls | 0/TBD | Not started | - |
 | 4. Remaining screens and the guard | 0/TBD | Not started | - |
