@@ -108,6 +108,7 @@ None yet.
 
 ### Blockers/Concerns
 
+- [Phase 3 gate, 19 Nov] Phase 3 cannot start: plan 03-01's precondition (D-10) needs the Phase 2 set on origin/redesign, i.e. PR #277 merged (CI green on da59f6d7). Owner merges #277; then refresh worktree agent-p0301-a1 (or redispatch 03-01) and resume job 43910ba8 with the Q1-Q3 answers.
 - [Phase 2 gate] The owner's five Wave G decisions in #267 (dependencies, phones, picker rule, scope, dates) are needed before the G1 spec.
 - [Release] Release of `redesign` is undecided. The orchestrator recommends one release soon because #246 is a Safe mode privacy fix.
 - [Ingest W-1, unresolved] Pay-later plan accounts get payment funding at creation (PAYMENT-PLANS.md, and the code today) versus CARD-PAYMENTS.md's reviewed step. Owner decision; no side taken.
