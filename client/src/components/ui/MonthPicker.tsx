@@ -13,7 +13,7 @@ import {
   pickerShortcutClass,
 } from './DatePicker';
 import { errorClass, helpClass } from './fieldClasses';
-import { fieldSubject, monthRangeMessage, requiredMessage } from './fieldMessages';
+import { errorLine, fieldSubject, monthRangeMessage, present } from './fieldMessages';
 import { Label } from './Label';
 import { supportsMonthInput } from './nativeInput';
 
@@ -257,13 +257,12 @@ export function MonthPicker(props: Props) {
   const subject = fieldSubject({ errorLabel, label });
   const outOfRange = isMonth(value) && outside(value, minValue, maxValue);
   // A caller's message always wins; then the range line, then the required line
-  const error =
-    errorMessage ??
-    (outOfRange
-      ? rangeLine(minValue, maxValue)
-      : isRequired
-        ? requiredMessage('choice', subject)
-        : undefined);
+  const error = errorLine(errorMessage, {
+    isRequired,
+    kind: 'choice',
+    names: { errorLabel, label },
+    own: outOfRange ? rangeLine(minValue, maxValue) : undefined,
+  });
   const invalid = isInvalid || outOfRange;
   const shownError = invalid ? error : undefined;
 
@@ -274,8 +273,8 @@ export function MonthPicker(props: Props) {
   const labelId = `${ids}-label`;
   const valueId = `${ids}-value`;
   const describedBy = [
-    description != null ? `${ids}-description` : '',
-    shownError != null ? `${ids}-error` : '',
+    present(description) ? `${ids}-description` : '',
+    present(shownError) ? `${ids}-error` : '',
   ].filter(Boolean);
   const minYear = parts(minValue)?.year;
 
@@ -335,12 +334,12 @@ export function MonthPicker(props: Props) {
           </AriaButton>
         )}
       </Group>
-      {description != null && (
+      {present(description) && (
         <p id={`${ids}-description`} className={`${helpClass} break-words`}>
           {description}
         </p>
       )}
-      {shownError != null && (
+      {present(shownError) && (
         <p id={`${ids}-error`} className={`${errorClass} break-words`}>
           {shownError}
         </p>

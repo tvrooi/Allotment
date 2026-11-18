@@ -1,6 +1,7 @@
 // The one place the shared controls' default error messages and the subject they name are written
-// (02-UI-SPEC.md, "Copywriting Contract"). Controls import these; none repeats the wording or the
-// `errorLabel ?? label` fallback, which is undefined for a control named only by aria-label.
+// (02-UI-SPEC.md, "Copywriting Contract"). Controls import these; none repeats the wording, the
+// `errorLabel ?? label` fallback (undefined for a control named only by aria-label), or the rule
+// for when a message counts as given (`present`, `errorLine`).
 // Bounds are shown through formatDay and formatMonth: no date arithmetic or slicing here.
 import type { ReactNode } from 'react';
 import { formatMonth } from '../../utils/dateRange';
@@ -36,6 +37,36 @@ export function monthRangeMessage(...[min, max]: Bounds): string {
   if (min === undefined) return `Choose a month on or before ${formatMonth(max)}`;
   if (max === undefined) return `Choose a month on or after ${formatMonth(min)}`;
   return `Choose a month between ${formatMonth(min)} and ${formatMonth(max)}`;
+}
+
+/**
+ * Whether a help or error line has something to show. An absent one (undefined, null, '', or the
+ * false of a caller's `cond && 'text'`) renders nothing, so it leaves no gap.
+ */
+export const present = (node: ReactNode): boolean => node != null && node !== false && node !== '';
+
+/**
+ * The error line a control shows while invalid: the caller's message when it gave one; else the
+ * control's own line (a date's half-typed or range line); else, for a required control, the
+ * default required line naming `names`' subject; else nothing.
+ */
+export function errorLine(
+  errorMessage: ReactNode,
+  {
+    isRequired,
+    kind,
+    names,
+    own,
+  }: {
+    isRequired: boolean;
+    kind: RequiredKind;
+    names: FieldNames;
+    own?: ReactNode;
+  },
+): ReactNode {
+  if (present(errorMessage)) return errorMessage;
+  if (present(own)) return own;
+  return isRequired ? requiredMessage(kind, fieldSubject(names)) : undefined;
 }
 
 /**

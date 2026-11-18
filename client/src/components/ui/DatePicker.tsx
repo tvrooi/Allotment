@@ -27,9 +27,10 @@ import { FieldDescription, FieldErrorText } from './Field';
 import { errorClass, fieldBase, fieldStates, helpClass, labelClass } from './fieldClasses';
 import {
   dateRangeMessage,
+  errorLine,
   fieldSubject,
   incompleteDateMessage,
-  requiredMessage,
+  present,
 } from './fieldMessages';
 import { Label } from './Label';
 
@@ -152,15 +153,16 @@ export function DatePicker(props: Props) {
   const incomplete = halfTyped && isRequired && !isPhone;
   const outOfRange = day !== null && outside(day, min, max);
   // A caller's message always wins; then the half-typed line, the range line, the required line
-  const error =
-    errorMessage ??
-    (incomplete
+  const error = errorLine(errorMessage, {
+    isRequired,
+    kind: 'choice',
+    names: { errorLabel, label },
+    own: incomplete
       ? incompleteDateMessage(dateExample(format))
       : outOfRange
         ? rangeLine(min, max)
-        : isRequired
-          ? requiredMessage('choice', subject)
-          : undefined);
+        : undefined,
+  });
   const invalid = isInvalid || incomplete || outOfRange;
   // Today for the range check comes from the calendar library; the value set is todayIso()
   const todayAllowed = !outside(today(getLocalTimeZone()), min, max);
@@ -231,8 +233,8 @@ export function DatePicker(props: Props) {
             <CalendarDays size={16} aria-hidden />
           </AriaButton>
         </Group>
-        {description != null && <FieldDescription>{description}</FieldDescription>}
-        {error != null && <FieldErrorText>{error}</FieldErrorText>}
+        {present(description) && <FieldDescription>{description}</FieldDescription>}
+        {present(error) && <FieldErrorText>{error}</FieldErrorText>}
         <Popover placement="bottom end" offset={4} className={pickerPopoverClass}>
           <Dialog className="p-3 outline-none">
             {({ close }) => (
@@ -348,8 +350,8 @@ export function NativePicker({
 }: NativeProps) {
   const lineId = useId();
   const describedBy = [
-    description != null ? `${lineId}-description` : '',
-    error != null ? `${lineId}-error` : '',
+    present(description) ? `${lineId}-description` : '',
+    present(error) ? `${lineId}-error` : '',
   ].filter(Boolean);
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
@@ -373,17 +375,17 @@ export function NativePicker({
           disabled={isDisabled}
           readOnly={isReadOnly}
           required={isRequired}
-          aria-invalid={isInvalid || error != null || undefined}
+          aria-invalid={isInvalid || present(error) || undefined}
           aria-describedby={describedBy.length ? describedBy.join(' ') : undefined}
           className={`${fieldBase} ${fieldStates} w-full min-h-11 text-base`}
         />
       </label>
-      {description != null && (
+      {present(description) && (
         <p id={`${lineId}-description`} className={`${helpClass} break-words`}>
           {description}
         </p>
       )}
-      {error != null && (
+      {present(error) && (
         <p id={`${lineId}-error`} className={`${errorClass} break-words`}>
           {error}
         </p>

@@ -19,7 +19,7 @@ import {
   listClass,
   popoverClass,
 } from './fieldClasses';
-import { fieldSubject, namesOf, requiredMessage, type LabelNames } from './fieldMessages';
+import { errorLine, namesOf, present, type LabelNames } from './fieldMessages';
 import { Label } from './Label';
 import { isGroup, listItems } from './listItems';
 
@@ -84,9 +84,7 @@ export function Select(props: Props) {
     name,
   } = props;
   const isPhone = useIsPhone();
-  const error =
-    errorMessage ??
-    (isRequired ? requiredMessage('choice', fieldSubject(namesOf(props))) : undefined);
+  const error = errorLine(errorMessage, { isRequired, kind: 'choice', names: namesOf(props) });
 
   if (isPhone)
     return <NativeSelect {...props} className={className} error={isInvalid ? error : undefined} />;
@@ -132,8 +130,8 @@ export function Select(props: Props) {
           <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-text-tertiary" />
         </span>
       </AriaButton>
-      {description != null && <FieldDescription>{description}</FieldDescription>}
-      {error != null && <FieldErrorText>{error}</FieldErrorText>}
+      {present(description) && <FieldDescription>{description}</FieldDescription>}
+      {present(error) && <FieldErrorText>{error}</FieldErrorText>}
       <Popover offset={4} className={popoverClass}>
         <ListBox
           className={listClass}
@@ -172,8 +170,8 @@ function NativeSelect({
   const lineId = useId();
   const chosen = hasOption(options, value) ? value : '';
   const describedBy = [
-    description != null ? `${lineId}-description` : '',
-    error != null ? `${lineId}-error` : '',
+    present(description) ? `${lineId}-description` : '',
+    present(error) ? `${lineId}-error` : '',
   ].filter(Boolean);
   const option = (o: SelectOption) => (
     <option
@@ -235,12 +233,12 @@ function NativeSelect({
       ) : (
         select
       )}
-      {description != null && (
+      {present(description) && (
         <p id={`${lineId}-description`} className={`${helpClass} break-words`}>
           {description}
         </p>
       )}
-      {error != null && (
+      {present(error) && (
         <p id={`${lineId}-error`} className={`${errorClass} break-words`}>
           {error}
         </p>

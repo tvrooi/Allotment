@@ -20,7 +20,7 @@ import {
   optionClass,
   popoverClass,
 } from './fieldClasses';
-import { fieldSubject, namesOf, requiredMessage, type LabelNames } from './fieldMessages';
+import { errorLine, fieldSubject, namesOf, present, type LabelNames } from './fieldMessages';
 import { Label } from './Label';
 import { listItems } from './listItems';
 import type { SelectGroup, SelectOption } from './Select';
@@ -138,8 +138,9 @@ export function Combobox(props: Props) {
   // D-12: whether the list was open when a key came in, read before React Aria handles the key
   const isOpen = useRef(false);
   const wasOpen = useRef(false);
-  const subject = fieldSubject(namesOf(props));
-  const error = errorMessage ?? (isRequired ? requiredMessage('choice', subject) : undefined);
+  const names = namesOf(props);
+  const subject = fieldSubject(names);
+  const error = errorLine(errorMessage, { isRequired, kind: 'choice', names });
   const canClear =
     optional && !isDisabled && !isReadOnly && (value !== '' || (inputValue ?? '') !== '');
   const ownField = fieldClassName !== undefined;
@@ -223,8 +224,8 @@ export function Combobox(props: Props) {
           )}
         </span>
       </Group>
-      {description != null && <FieldDescription>{description}</FieldDescription>}
-      {error != null && <FieldErrorText>{error}</FieldErrorText>}
+      {present(description) && <FieldDescription>{description}</FieldDescription>}
+      {present(error) && <FieldErrorText>{error}</FieldErrorText>}
       <Popover offset={4} className={`${popoverClass} ${popoverClassName}`}>
         <ListBox
           className={listClass}

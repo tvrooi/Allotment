@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { SwitchButton, SwitchField } from 'react-aria-components';
 import { FieldDescription, FieldErrorText } from './Field';
 import { toggleDisabled, toggleFocusRing, toggleInvalid, toggleReadOnly } from './fieldClasses';
-import { fieldSubject, requiredMessage, toggleNames, type ToggleNames } from './fieldMessages';
+import { errorLine, present, toggleNames, type ToggleNames } from './fieldMessages';
 
 type Common = {
   checked: boolean;
@@ -26,9 +26,6 @@ type Common = {
  * whose only name is a React node passes `errorLabel` for its default line (ToggleNames).
  */
 type Props = Common & ToggleNames;
-
-/** Whether there is something to show: an absent part renders nothing, so it leaves no gap */
-const present = (node: ReactNode) => node != null && node !== false && node !== '';
 
 const track =
   'relative block h-6 w-10 shrink-0 rounded-full transition-colors motion-reduce:transition-none';
@@ -56,10 +53,11 @@ export function Switch(props: Props) {
     children,
     'aria-label': ariaLabel,
   } = props;
-  const errorMessage =
-    present(props.errorMessage) || !isRequired
-      ? props.errorMessage
-      : requiredMessage('toggle', fieldSubject(toggleNames(props)));
+  const errorMessage = errorLine(props.errorMessage, {
+    isRequired,
+    kind: 'toggle',
+    names: toggleNames(props),
+  });
   const showError = isInvalid && present(errorMessage);
   const lines = present(description) || showError;
   const fill = disabled

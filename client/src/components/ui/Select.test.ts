@@ -119,6 +119,30 @@ describe('Select on desktop', () => {
     expect(html).not.toContain('to continue');
   });
 
+  // The same rule as Field and the toggles (02-REVIEW WR-05): an empty message counts as none,
+  // so it neither hides the default line nor leaves an empty error element and its gap
+  it.each(['', false] as const)(
+    'a required, invalid Select given errorMessage %j shows the default line',
+    (errorMessage) => {
+      const html = render({
+        label: 'Account type',
+        isRequired: true,
+        isInvalid: true,
+        errorMessage,
+      });
+      expect(html).toContain('Select Account type to continue');
+    },
+  );
+
+  it.each(['', false] as const)(
+    'an optional Select given errorMessage %j has no error element',
+    (errorMessage) => {
+      const html = render({ isInvalid: true, errorMessage });
+      expect(html).not.toContain('slot="errorMessage"');
+      expect(html).not.toContain('FieldError');
+    },
+  );
+
   it('the description sits under the trigger and describes it', () => {
     const html = render({ description: 'How often it repeats' });
     const id = html.match(/id="([^"]*)"[^>]*>How often it repeats/)?.[1];

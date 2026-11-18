@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { FieldError, Text, TextField } from 'react-aria-components';
 import { errorClass, helpClass } from './fieldClasses';
-import { fieldSubject, requiredMessage } from './fieldMessages';
+import { errorLine, present } from './fieldMessages';
 import { Label } from './Label';
 
 /** Help text under a control, tied to it through aria-describedby by the surrounding field */
@@ -17,9 +17,6 @@ export function FieldDescription({ children }: { children: ReactNode }) {
 export function FieldErrorText({ children }: { children: ReactNode }) {
   return <FieldError className={`${errorClass} break-words`}>{children}</FieldError>;
 }
-
-/** Whether there is something to show: an absent part renders nothing, so it leaves no gap */
-const present = (node: ReactNode) => node != null && node !== false && node !== '';
 
 /**
  * Required: a Field always names its control with a visible label (E-03). `errorLabel` names it
@@ -59,10 +56,7 @@ export function Field(props: Props) {
     children,
   } = props;
   const { isInvalid = present(props.errorMessage) } = props;
-  const errorMessage =
-    present(props.errorMessage) || !isRequired
-      ? props.errorMessage
-      : requiredMessage('text', fieldSubject(props));
+  const errorMessage = errorLine(props.errorMessage, { isRequired, kind: 'text', names: props });
   return (
     <TextField
       isRequired={isRequired}

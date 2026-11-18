@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { RadioButton, RadioField, RadioGroup as AriaRadioGroup } from 'react-aria-components';
 import { FieldDescription, FieldErrorText } from './Field';
 import { toggleDisabled, toggleFocusRing, toggleInvalid, toggleReadOnly } from './fieldClasses';
-import { fieldSubject, namesOf, requiredMessage, type LabelNames } from './fieldMessages';
+import { errorLine, namesOf, present, type LabelNames } from './fieldMessages';
 import { Label } from './Label';
 
 type Props = LabelNames & {
@@ -27,9 +27,6 @@ type Props = LabelNames & {
   children: ReactNode;
 };
 
-/** Whether there is something to show: an absent part renders nothing, so it leaves no gap */
-const present = (node: ReactNode) => node != null && node !== false && node !== '';
-
 /**
  * The shared radio group on React Aria's RadioGroup: one choice from a short list, moved and
  * chosen with the arrow keys (WAI-ARIA radio group), one Tab stop for the whole group. Its label
@@ -49,10 +46,11 @@ export function RadioGroup(props: Props) {
     className = '',
     children,
   } = props;
-  const errorMessage =
-    present(props.errorMessage) || !isRequired
-      ? props.errorMessage
-      : requiredMessage('choice', fieldSubject(namesOf(props)));
+  const errorMessage = errorLine(props.errorMessage, {
+    isRequired,
+    kind: 'choice',
+    names: namesOf(props),
+  });
   return (
     <AriaRadioGroup
       // React Aria treats '' as a chosen value of its own; null is none
