@@ -83,6 +83,35 @@ test('a disabled switch in the dark theme has the surface-alt track (#264)', asy
 });
 
 for (const theme of ['light', 'dark'] as const)
+  test(`an invalid required switch is described by its default line (${theme})`, async ({
+    page,
+  }) => {
+    await openGallery(page, { theme });
+    const row = specimen(page, 'Switch', 'Invalid');
+    const control = row.getByRole('switch');
+    await expect(control).toHaveAttribute('aria-invalid', 'true');
+    await expect(control).toHaveAttribute('required', '');
+    await expect(control).toHaveAccessibleDescription(/^Turn on .+ to continue$/);
+    const line = row.getByText(/^Turn on .+ to continue$/);
+    await expect(line).toHaveCSS('color', await tokenColour(page, '--color-negative'));
+
+    // Turning it on clears the error, and the line leaves no gap behind
+    await row.locator('label').click();
+    await expect(control).toBeChecked();
+    await expect(line).toHaveCount(0);
+  });
+
+test('help text and an errorLabel line describe their switches', async ({ page }) => {
+  await openGallery(page);
+  await expect(
+    specimen(page, 'Switch', 'Help text').getByRole('switch'),
+  ).toHaveAccessibleDescription('Transactions arrive within the hour');
+  await expect(
+    specimen(page, 'Switch', 'Error label').getByRole('switch'),
+  ).toHaveAccessibleDescription('Turn on Up sync to continue');
+});
+
+for (const theme of ['light', 'dark'] as const)
   test(`the Switch card matches its baseline in the ${theme} theme`, async ({ page }) => {
     test.skip(!PIXELS, 'Linux baselines; on macOS run them with e2e/gallery-baselines.sh');
     await openGallery(page, { theme, width: 1280 });

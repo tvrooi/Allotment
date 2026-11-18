@@ -24,6 +24,17 @@ const thumb = (html: string) =>
 // visible label or an aria-label has no accessible name, so its props refuse it
 // @ts-expect-error a Switch needs children or an aria-label
 export const unnamed = () => createElement(Switch, { checked: false, onCheckedChange: noop });
+export const requiredNode = () =>
+  // @ts-expect-error a required Switch named only by a React node needs an errorLabel
+  createElement(Switch, {
+    checked: false,
+    onCheckedChange: noop,
+    isRequired: true,
+    children: createElement('b', null, 'Up sync'),
+  });
+
+const input = (html: string) => html.match(/<input([^>]*)>/)?.[1] ?? '';
+const attr = (tag: string, name: string) => tag.match(new RegExp(` ${name}="([^"]*)"`))?.[1];
 
 describe('Switch', () => {
   it('an enabled switch is an input with role switch and a brand track when on', () => {
@@ -108,5 +119,76 @@ describe('Switch', () => {
       { isInvalid: true },
     ])
       expect(render(props)).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+  });
+
+  // Plan 02-15's markup, recorded before help text and the error line were added: a Switch given
+  // none of the new props must render exactly this, so Welcome.tsx's switches are unchanged
+  it('a Switch with none of the new props renders the markup it had before them', () => {
+    const shapes: Partial<Props>[] = [
+      {},
+      { checked: true, 'aria-label': undefined, children: 'Weekly summary' },
+      { disabled: true, checked: true },
+      { readOnly: true },
+      { isInvalid: true },
+      { labelSide: 'start', className: 'w-full justify-between', children: 'Up sync' },
+    ];
+    expect(shapes.map((props) => render(props))).toMatchInlineSnapshot(`
+      [
+        "<div class="contents" data-rac=""><label data-react-aria-pressable="true" class="group inline-flex min-h-11 min-w-11 items-center gap-2 [&amp;_input]:outline-none justify-center cursor-pointer " data-rac=""><span style="border:0;clip:rect(0 0 0 0);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap"><input aria-label="Sample setting" aria-describedby="react-aria-_R_0_ react-aria-_R_0H1_" type="checkbox" data-react-aria-pressable="true" tabindex="0" role="switch"/></span><span aria-hidden="true" class="relative block h-6 w-10 shrink-0 rounded-full transition-colors motion-reduce:transition-none bg-text-tertiary  group-data-[focus-visible]:outline-2 group-data-[focus-visible]:outline-offset-2 group-data-[focus-visible]:outline-brand-600"><span class="absolute left-1 top-1 size-4 rounded-full transition-transform motion-reduce:transition-none bg-surface "></span></span></label></div>",
+        "<div class="contents" data-rac="" data-selected="true"><label data-react-aria-pressable="true" class="group inline-flex min-h-11 min-w-11 items-center gap-2 [&amp;_input]:outline-none  cursor-pointer " data-rac="" data-selected="true"><span style="border:0;clip:rect(0 0 0 0);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap"><input aria-describedby="react-aria-_R_0_ react-aria-_R_0H1_" type="checkbox" data-react-aria-pressable="true" tabindex="0" role="switch" checked=""/></span><span aria-hidden="true" class="relative block h-6 w-10 shrink-0 rounded-full transition-colors motion-reduce:transition-none bg-brand-600  group-data-[focus-visible]:outline-2 group-data-[focus-visible]:outline-offset-2 group-data-[focus-visible]:outline-brand-600"><span class="absolute left-1 top-1 size-4 rounded-full transition-transform motion-reduce:transition-none bg-brand-contrast translate-x-4"></span></span><span class="min-w-0">Weekly summary</span></label></div>",
+        "<div class="contents" data-rac="" data-selected="true" data-disabled="true"><label data-react-aria-pressable="true" class="group inline-flex min-h-11 min-w-11 items-center gap-2 [&amp;_input]:outline-none justify-center cursor-not-allowed " data-rac="" data-selected="true" data-disabled="true"><span style="border:0;clip:rect(0 0 0 0);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap"><input aria-label="Sample setting" aria-describedby="react-aria-_R_0_ react-aria-_R_0H1_" disabled="" type="checkbox" data-react-aria-pressable="true" role="switch" checked=""/></span><span aria-hidden="true" class="relative block h-6 w-10 shrink-0 rounded-full transition-colors motion-reduce:transition-none bg-surface-alt ring-1 ring-inset ring-border cursor-not-allowed group-data-[focus-visible]:outline-2 group-data-[focus-visible]:outline-offset-2 group-data-[focus-visible]:outline-brand-600"><span class="absolute left-1 top-1 size-4 rounded-full transition-transform motion-reduce:transition-none bg-text-disabled translate-x-4"></span></span></label></div>",
+        "<div class="contents" data-rac="" data-readonly="true"><label data-react-aria-pressable="true" class="group inline-flex min-h-11 min-w-11 items-center gap-2 [&amp;_input]:outline-none justify-center cursor-default " data-rac="" data-readonly="true"><span style="border:0;clip:rect(0 0 0 0);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap"><input aria-label="Sample setting" aria-readonly="true" aria-describedby="react-aria-_R_0_ react-aria-_R_0H1_" type="checkbox" data-react-aria-pressable="true" tabindex="0" role="switch"/></span><span aria-hidden="true" class="relative block h-6 w-10 shrink-0 rounded-full transition-colors motion-reduce:transition-none bg-surface-alt ring-1 ring-inset ring-border cursor-default group-data-[focus-visible]:outline-2 group-data-[focus-visible]:outline-offset-2 group-data-[focus-visible]:outline-brand-600"><span class="absolute left-1 top-1 size-4 rounded-full transition-transform motion-reduce:transition-none bg-text-secondary "></span></span></label></div>",
+        "<div class="contents" data-rac="" data-invalid="true"><label data-react-aria-pressable="true" class="group inline-flex min-h-11 min-w-11 items-center gap-2 [&amp;_input]:outline-none justify-center cursor-pointer " data-rac="" data-invalid="true"><span style="border:0;clip:rect(0 0 0 0);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap"><input aria-label="Sample setting" aria-invalid="true" aria-describedby="react-aria-_R_0_ react-aria-_R_0H1_" type="checkbox" data-react-aria-pressable="true" tabindex="0" role="switch"/></span><span aria-hidden="true" class="relative block h-6 w-10 shrink-0 rounded-full transition-colors motion-reduce:transition-none bg-text-tertiary ring-1 ring-negative group-data-[focus-visible]:outline-2 group-data-[focus-visible]:outline-offset-2 group-data-[focus-visible]:outline-brand-600"><span class="absolute left-1 top-1 size-4 rounded-full transition-transform motion-reduce:transition-none bg-surface "></span></span></label></div>",
+        "<div class="contents" data-rac=""><label data-react-aria-pressable="true" class="group inline-flex min-h-11 min-w-11 items-center gap-2 [&amp;_input]:outline-none  cursor-pointer w-full justify-between" data-rac=""><span style="border:0;clip:rect(0 0 0 0);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap"><input aria-label="Sample setting" aria-describedby="react-aria-_R_0_ react-aria-_R_0H1_" type="checkbox" data-react-aria-pressable="true" tabindex="0" role="switch"/></span><span class="min-w-0">Up sync</span><span aria-hidden="true" class="relative block h-6 w-10 shrink-0 rounded-full transition-colors motion-reduce:transition-none bg-text-tertiary  group-data-[focus-visible]:outline-2 group-data-[focus-visible]:outline-offset-2 group-data-[focus-visible]:outline-brand-600"><span class="absolute left-1 top-1 size-4 rounded-full transition-transform motion-reduce:transition-none bg-surface "></span></span></label></div>",
+      ]
+    `);
+  });
+
+  it('a required, invalid switch names its plain-text label in the default line', () => {
+    const html = render({
+      'aria-label': undefined,
+      children: 'Weekly summary',
+      isRequired: true,
+      isInvalid: true,
+    });
+    expect(attr(input(html), 'required')).toBe('');
+    expect(attr(input(html), 'aria-invalid')).toBe('true');
+    expect(html).toContain('Turn on Weekly summary to continue');
+  });
+
+  it('errorLabel names the subject with its capitals, and an aria-label alone names it too', () => {
+    expect(render({ isRequired: true, isInvalid: true, errorLabel: 'Up sync' })).toContain(
+      'Turn on Up sync to continue',
+    );
+    const named = render({ isRequired: true, isInvalid: true });
+    expect(named).toContain('Turn on Sample setting to continue');
+    expect(named).not.toContain('undefined');
+  });
+
+  it("a caller's errorMessage replaces the whole default line", () => {
+    const html = render({ isRequired: true, isInvalid: true, errorMessage: 'Needed for sync' });
+    expect(html).toContain('Needed for sync');
+    expect(html).not.toContain('Turn on');
+  });
+
+  it('an invalid switch that is not required shows no error line without a message', () => {
+    const html = render({ isInvalid: true });
+    expect(html).not.toContain('slot="errorMessage"');
+    expect(html).not.toMatch(/text-negative/);
+  });
+
+  it("the description and the error are in the input's aria-describedby", () => {
+    const html = render({
+      isRequired: true,
+      isInvalid: true,
+      description: 'Checks Up every hour',
+    });
+    const describedBy = attr(input(html), 'aria-describedby')?.split(' ') ?? [];
+    const description = html.match(/id="([^"]*)"[^>]*>Checks Up every hour/)?.[1];
+    const error = html.match(/id="([^"]*)"[^>]*>Turn on Sample setting to continue/)?.[1];
+    expect(description).toBeTruthy();
+    expect(error).toBeTruthy();
+    expect(describedBy).toContain(description);
+    expect(describedBy).toContain(error);
   });
 });
