@@ -388,12 +388,15 @@ const OPEN: {
 const listPopover = (page: Page) =>
   page.locator('[data-trigger]').filter({ has: page.getByRole('listbox') });
 
-/** The page region holding both boxes, 8 px around them, inside the viewport */
+/**
+ * The page region holding both boxes, 8 px around them, inside the viewport, on whole pixels so
+ * a box's fractional edge never changes the picture's size
+ */
 function around(a: Region, b: Region, viewport: { width: number; height: number }): Region {
-  const x = Math.max(0, Math.min(a.x, b.x) - 8);
-  const y = Math.max(0, Math.min(a.y, b.y) - 8);
-  const right = Math.min(viewport.width, Math.max(a.x + a.width, b.x + b.width) + 8);
-  const bottom = Math.min(viewport.height, Math.max(a.y + a.height, b.y + b.height) + 8);
+  const x = Math.max(0, Math.floor(Math.min(a.x, b.x) - 8));
+  const y = Math.max(0, Math.floor(Math.min(a.y, b.y) - 8));
+  const right = Math.min(viewport.width, Math.ceil(Math.max(a.x + a.width, b.x + b.width) + 8));
+  const bottom = Math.min(viewport.height, Math.ceil(Math.max(a.y + a.height, b.y + b.height) + 8));
   return { x, y, width: right - x, height: bottom - y };
 }
 
@@ -409,6 +412,15 @@ async function pictureOpen(
   await settle(page);
   const popover = await open(specimenRow);
   await expect(popover).toBeVisible();
+  // Measured once the popover's entrance has played out: mid-animation its box is a pixel or
+  // two off, and the picture's size with it
+  await popover.evaluate((el) =>
+    Promise.all(
+      (el.closest('[data-trigger]') ?? el)
+        .getAnimations({ subtree: true })
+        .map((animation) => animation.finished),
+    ),
+  );
   const viewport = page.viewportSize()!;
   const popoverBox = (await popover.boundingBox())!;
   const rowBox = (await specimenRow.boundingBox())!;
