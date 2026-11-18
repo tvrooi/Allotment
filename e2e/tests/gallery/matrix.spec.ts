@@ -157,3 +157,25 @@ for (const theme of ['light', 'dark'] as const)
       });
     });
 
+/**
+ * A clock far from the gallery's pinned day. The full-page pictures run on it, so a specimen that
+ * read today's date instead of its pinned value would show it and fail both checks below.
+ */
+const ELSEWHEN = new Date('2031-03-05T12:00:00');
+
+for (const width of [1280, 390] as const)
+  for (const theme of ['light', 'dark'] as const)
+    test(`the whole gallery matches its baseline at ${width} px (${theme})`, async ({ page }) => {
+      await page.clock.setFixedTime(ELSEWHEN);
+      await openGallery(page, { theme, width });
+      // Every platform: nothing shows the clock's date, and the page does not scroll sideways
+      const text = await page.locator('main').innerText();
+      for (const shown of ['2031', '05/03', '5 Mar']) expect(text).not.toContain(shown);
+      expect(text).toContain('16 Nov 2026');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
+
+      test.skip(!PIXELS, 'Linux baselines; on macOS run them with e2e/gallery-baselines.sh');
+      await expectScreenshot(page, `gallery-${width}-${theme}`, { fullPage: true });
+    });
