@@ -34,14 +34,15 @@ result: [pending]
 
 ### 5. CI on the fixed head of #277
 expected: Every CI job is green on da59f6d7 (pushed 19 Nov), including the gallery pixel tests against the remade baselines, lint within its cap, and combobox.spec.ts:134.
-result: [pending]
+result: pass
+source: CI on da59f6d7, all jobs green (client, lint, server, electron, e2e 1-4 incl. gallery pixels, builds, homeassistant), checked 19 Nov by the orchestrator
 
 ## Summary
 
 total: 5
-passed: 0
+passed: 1
 issues: 0
-pending: 5
+pending: 4
 skipped: 0
 blocked: 0
 
