@@ -35,6 +35,12 @@ export const requiredNode = () =>
   });
 
 describe('Checkbox', () => {
+  // React Aria's hidden input is absolutely placed; an unpositioned label lets it sit against the
+  // page and stretch the document (plan 02-12, found on the phone welcome screen's switches)
+  it('the label is positioned, so the hidden input stays inside it', () => {
+    expect(render()).toMatch(/<label[^>]* class="group relative /);
+  });
+
   it('an unchecked box has the tertiary border on the surface and no mark', () => {
     const html = render();
     expect(box(html)).toContain('ring-text-tertiary');

@@ -30,6 +30,14 @@ const circles = (html: string) =>
 export const unnamed = () => createElement(RadioGroup, { value: '', onChange: noop });
 
 describe('RadioGroup', () => {
+  // React Aria's hidden input is absolutely placed; an unpositioned label lets it sit against the
+  // page and stretch the document (plan 02-12, found on the phone welcome screen's switches)
+  it('the label is positioned, so the hidden input stays inside it', () => {
+    for (const label of render().match(/<label[^>]*>/g) ?? [])
+      expect(label).toMatch(/ class="group relative /);
+    expect(render().match(/<label[^>]*>/g)?.length).toBe(2);
+  });
+
   it('its label is a span, and each Radio is a label wrapping its input', () => {
     const html = render();
     expect(html).toMatch(/<span[^>]*id="[^"]*"[^>]*>Repeat/);

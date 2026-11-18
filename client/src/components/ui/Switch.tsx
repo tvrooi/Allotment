@@ -91,8 +91,10 @@ export function Switch(props: Props) {
       aria-label={ariaLabel}
       className={lines ? 'flex flex-col items-start gap-1' : 'contents'}
     >
+      {/* relative: React Aria's hidden input is absolutely placed; without a positioned label it
+          sits against the page and makes the whole document taller (the phone welcome screen) */}
       <SwitchButton
-        className={`group inline-flex min-h-11 min-w-11 items-center gap-2 [&_input]:outline-none ${label ? '' : 'justify-center'} ${cursor} ${className}`}
+        className={`group relative inline-flex min-h-11 min-w-11 items-center gap-2 [&_input]:outline-none ${label ? '' : 'justify-center'} ${cursor} ${className}`}
       >
         {labelSide === 'start' && label}
         <span aria-hidden="true" className={`${track} ${fill} ${toggleFocusRing}`}>
