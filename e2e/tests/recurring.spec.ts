@@ -295,4 +295,44 @@ test.describe('recurring', () => {
     const edit = page.getByRole('dialog', { name: 'Edit recurring' });
     await expect(edit.getByRole('textbox', { name: 'Date flexibility' })).toHaveValue('5');
   });
+
+  test('custom upcoming length refuses 0 or non-numeric input and saves 3 weeks', async ({
+    page,
+    api,
+  }) => {
+    await api.createAccount('Checking', 500_000);
+    await openAll(page);
+    await page.getByRole('button', { name: /^Upcoming:/ }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Change upcoming length' });
+    await chooseOption(dialog.getByRole('button', { name: 'Upcoming length' }), 'Custom length');
+
+    const count = dialog.getByRole('textbox', { name: 'Custom length number' });
+    const unit = dialog.getByRole('button', { name: 'Custom length unit' });
+    const save = dialog.getByRole('button', { name: 'Save' });
+
+    await count.fill('0');
+    await expect(dialog.getByText('Enter a whole number of 1 or more.')).toBeVisible();
+    await expect(save).toBeDisabled();
+
+    await count.fill('abc');
+    await expect(dialog.getByText('Enter a whole number of 1 or more.')).toBeVisible();
+    await expect(save).toBeDisabled();
+
+    await count.fill('');
+    await count.fill('3');
+    await expect(dialog.getByText('Enter a whole number of 1 or more.')).toHaveCount(0);
+    await chooseOption(unit, 'Weeks');
+    await expect(dialog).toContainText('21 days');
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(dialog).toBeHidden();
+
+    await expect(page.getByRole('button', { name: 'Upcoming: 3 weeks' })).toBeVisible();
+    const savedPref = await page.evaluate(() => {
+      const raw = localStorage.getItem('budget-preferences');
+      return raw ? JSON.parse(raw).state?.upcomingLength : null;
+    });
+    expect(savedPref).toBe('3-week');
+  });
 });
