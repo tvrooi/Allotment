@@ -29,6 +29,8 @@ type NumberFieldProps = {
   /** Decorative trailing unit such as '%', hidden from screen readers */
   suffix?: string;
   isDisabled?: boolean;
+  /** Change this value to explicitly reset the visible draft from `value` */
+  resetKey?: string | number;
   className?: string;
   id?: string;
 };
@@ -65,21 +67,40 @@ export function NumberField({
   fieldSize = 'md',
   suffix,
   isDisabled = false,
+  resetKey,
   className,
   id,
 }: NumberFieldProps) {
   const [draft, setDraft] = useState(() => ({
     text: toDraft(value),
     lastValue: value,
-    fromEdit: false,
+    lastResetKey: resetKey,
+    pendingEdit: false,
     committed: true,
   }));
-  // Keep the typed string when the caller rounds or normalises the value we just emitted;
-  // only an unprompted prop change (reset, preset, reopen) replaces the draft.
-  if (draft.fromEdit) {
-    setDraft((prev) => ({ ...prev, lastValue: value, fromEdit: false }));
+  // Keep the typed string across both synchronous and deferred (startTransition) caller rounding;
+  // consume pendingEdit only once the caller's updated value arrives (or on blur), while an
+  // explicit resetKey change or unprompted prop change replaces the draft.
+  if (resetKey !== draft.lastResetKey) {
+    setDraft({
+      text: toDraft(value),
+      lastValue: value,
+      lastResetKey: resetKey,
+      pendingEdit: false,
+      committed: true,
+    });
   } else if (value !== draft.lastValue) {
-    setDraft({ text: toDraft(value), lastValue: value, fromEdit: false, committed: true });
+    if (draft.pendingEdit) {
+      setDraft((prev) => ({ ...prev, lastValue: value, pendingEdit: false }));
+    } else {
+      setDraft({
+        text: toDraft(value),
+        lastValue: value,
+        lastResetKey: resetKey,
+        pendingEdit: false,
+        committed: true,
+      });
+    }
   }
 
   const parsed = parseDraft(draft.text, min, max, allowDecimal, optional);
@@ -97,7 +118,9 @@ export function NumberField({
   });
   useEffect(() => {
     if (!needsCommit) return;
-    setDraft((prev) => (prev.committed ? prev : { ...prev, committed: true, fromEdit: true }));
+    setDraft((prev) =>
+      prev.committed ? prev : { ...prev, committed: true, pendingEdit: true },
+    );
     onChangeRef.current(pendingValue);
   }, [needsCommit, pendingValue]);
 
@@ -114,22 +137,27 @@ export function NumberField({
       inputMode={allowDecimal ? 'decimal' : 'numeric'}
       fieldSize={fieldSize}
       value={draft.text}
+      onBlur={() => {
+        if (draft.pendingEdit) {
+          setDraft((prev) => (prev.pendingEdit ? { ...prev, pendingEdit: false } : prev));
+        }
+      }}
       onChange={(e) => {
         const nextText = e.target.value;
         const next = parseDraft(nextText, min, max, allowDecimal, optional);
         if (next.valid) {
           setDraft((prev) => ({
+            ...prev,
             text: nextText,
-            lastValue: prev.lastValue,
-            fromEdit: true,
+            pendingEdit: true,
             committed: true,
           }));
           onChange(next.value);
         } else {
           setDraft((prev) => ({
+            ...prev,
             text: nextText,
-            lastValue: prev.lastValue,
-            fromEdit: false,
+            pendingEdit: false,
             committed: false,
           }));
         }

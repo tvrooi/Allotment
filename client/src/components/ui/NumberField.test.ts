@@ -229,6 +229,53 @@ describe('NumberField', () => {
     mounted.unmount();
   });
 
+  it('keeps the typed draft across deferred startTransition rounding, then resets on external update or resetKey (R2-CR-02)', () => {
+    let bps = 314; // 3.14%
+    let deferredBps: number | null = null;
+    const mounted = mountNumberField({
+      label: 'Goal growth % a year',
+      value: bps / 100,
+      onChange: (next) => {
+        // Parent defers the rounded basis-point update (as in React startTransition):
+        // child renders first with the previous prop before the parent commits.
+        if (next !== null) deferredBps = Math.round(next * 100);
+      },
+      min: -100,
+      max: 50,
+      allowDecimal: true,
+    });
+
+    mounted.type('3.146');
+    expect(deferredBps).toBe(315);
+    expect(mounted.input.props.value).toBe('3.146');
+
+    // Deferred parent update now arrives with the rounded 3.15
+    bps = deferredBps!;
+    mounted.rerender({ value: bps / 100 });
+    expect(mounted.input.props.value).toBe('3.146');
+    expect(mounted.allValid).toBe(true);
+
+    // Subsequent external reset (no edit in between) updates the visible text
+    bps = 650;
+    mounted.rerender({ value: bps / 100 });
+    expect(mounted.input.props.value).toBe('6.5');
+
+    // Same-value deferred rounding followed by explicit resetKey resets even if value is unchanged
+    mounted.type('6.501');
+    expect(deferredBps).toBe(650);
+    expect(mounted.input.props.value).toBe('6.501');
+    mounted.rerender({ value: 6.5, resetKey: 1 });
+    expect(mounted.input.props.value).toBe('6.5');
+
+    // Same-value rounding followed by blur + external value change also resets
+    mounted.type('6.501');
+    expect(mounted.input.props.value).toBe('6.501');
+    mounted.blur();
+    mounted.rerender({ value: 7 });
+    expect(mounted.input.props.value).toBe('7');
+    mounted.unmount();
+  });
+
   it('commits a newly valid retained draft before enabling Save when bounds relax (CR-03)', () => {
     let saved: number | null = 12;
     const mounted = mountNumberField({
