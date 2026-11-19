@@ -22,7 +22,7 @@ vi.mock('./useRuleLookups', () => ({
   }),
 }));
 
-import { SplitEditor } from './RuleEditorModal';
+import { SplitEditor, TagInput } from './RuleEditorModal';
 
 afterEach(resetHookHarness);
 
@@ -77,5 +77,29 @@ describe('SplitEditor stable row keys (WR-01)', () => {
     // Must keep row 1's key rather than reusing row 0's index key (which would keep row 0's stale NumberField draft)
     expect(remainingRows[0].key).toBe(secondKey);
     expect(remainingRows[0].key).not.toBe(firstKey);
+  });
+});
+
+describe('TagInput field wrapper and chips (WR-05)', () => {
+  it('wraps chips (old chip classes) and a borderless Input inside a field-styled focus-within container', () => {
+    const mounted = mountComponent(
+      (props: { value: string[] }) => TagInput({ value: props.value, onChange: vi.fn() }),
+      { value: ['Aldi'] },
+    );
+    const wrapper = mounted.tree as ReactElement<{
+      className: string;
+      children: [ReactElement<{ className: string }>[], ReactElement<{ className: string }>];
+    }>;
+    expect(wrapper.props.className).toContain('border-border');
+    expect(wrapper.props.className).toContain('focus-within:ring-brand-600');
+
+    const chip = wrapper.props.children[0][0];
+    expect(chip.props.className).toBe(
+      'flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-md bg-surface-alt text-xs text-text',
+    );
+
+    const input = wrapper.props.children[1];
+    expect(input.props.className).toContain('border-0');
+    expect(input.props.className).toContain('bg-transparent');
   });
 });

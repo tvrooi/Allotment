@@ -12,6 +12,7 @@ import { Field } from '../ui/Field';
 import { Input } from '../ui/Input';
 import { NumberField } from '../ui/NumberField';
 import { Select } from '../ui/Select';
+import { fieldBase, fieldStates } from '../ui/fieldClasses';
 import { percentRangeMessage } from '../ui/fieldMessages';
 import { AmountFields, useAmountValidity } from '../ui/amountValidity';
 import { CategorySelectButton } from '../transactions/CategorySelectButton';
@@ -372,7 +373,13 @@ function ConditionValue({
 }
 
 /** Free-text list: Enter or comma adds an entry, Backspace on an empty box removes the last */
-function TagInput({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+export function TagInput({
+  value,
+  onChange,
+}: {
+  value: string[];
+  onChange: (v: string[]) => void;
+}) {
   const [draft, setDraft] = useState('');
   const add = () => {
     const t = draft.trim();
@@ -380,11 +387,13 @@ function TagInput({ value, onChange }: { value: string[]; onChange: (v: string[]
     setDraft('');
   };
   return (
-    <div className="w-full flex flex-wrap items-center gap-1.5">
+    <div
+      className={`${fieldBase} ${fieldStates} w-full min-h-8 max-md:min-h-11 flex flex-wrap items-center gap-1 py-1 focus-within:border-brand-600 focus-within:ring-1 focus-within:ring-brand-600`}
+    >
       {value.map((v) => (
         <span
           key={v}
-          className="flex items-center gap-1 pl-2 pr-1 py-1 rounded-md bg-surface-alt border border-border-light text-xs text-text"
+          className="flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-md bg-surface-alt text-xs text-text"
         >
           {v}
           <button
@@ -412,7 +421,7 @@ function TagInput({ value, onChange }: { value: string[]; onChange: (v: string[]
         }}
         onBlur={add}
         placeholder={value.length ? '' : 'Type and press Enter…'}
-        className="flex-1 min-w-28"
+        className="flex-1 min-w-24 h-6! min-h-0! border-0! bg-transparent! px-0! py-0.5! focus:ring-0!"
       />
     </div>
   );
