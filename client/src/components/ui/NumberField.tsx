@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useReportAmountValidity } from './amountValidity';
 import { Field } from './Field';
 import type { fieldHeights } from './fieldClasses';
@@ -71,18 +71,34 @@ export function NumberField({
     text: toDraft(value),
     lastValue: value,
     fromEdit: false,
+    committed: true,
   }));
   // Keep the typed string when the caller rounds or normalises the value we just emitted;
   // only an unprompted prop change (reset, preset, reopen) replaces the draft.
   if (draft.fromEdit) {
     setDraft((prev) => ({ ...prev, lastValue: value, fromEdit: false }));
   } else if (value !== draft.lastValue) {
-    setDraft({ text: toDraft(value), lastValue: value, fromEdit: false });
+    setDraft({ text: toDraft(value), lastValue: value, fromEdit: false, committed: true });
   }
 
   const parsed = parseDraft(draft.text, min, max, allowDecimal, optional);
   const valid = parsed.valid;
-  useReportAmountValidity(valid);
+  const needsCommit = valid && !draft.committed;
+  const pendingValue = parsed.valid ? parsed.value : null;
+
+  // Keep Save disabled until a retained draft that became valid after a bound change has been
+  // published to the caller, so submitting can never send a stale controlled value.
+  useReportAmountValidity(valid && draft.committed);
+
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  });
+  useEffect(() => {
+    if (!needsCommit) return;
+    setDraft((prev) => (prev.committed ? prev : { ...prev, committed: true, fromEdit: true }));
+    onChangeRef.current(pendingValue);
+  }, [needsCommit, pendingValue]);
 
   const defaultError = allowDecimal
     ? percentRangeMessage(min, max)
@@ -101,10 +117,20 @@ export function NumberField({
         const nextText = e.target.value;
         const next = parseDraft(nextText, min, max, allowDecimal, optional);
         if (next.valid) {
-          setDraft((prev) => ({ text: nextText, lastValue: prev.lastValue, fromEdit: true }));
+          setDraft((prev) => ({
+            text: nextText,
+            lastValue: prev.lastValue,
+            fromEdit: true,
+            committed: true,
+          }));
           onChange(next.value);
         } else {
-          setDraft((prev) => ({ text: nextText, lastValue: prev.lastValue, fromEdit: false }));
+          setDraft((prev) => ({
+            text: nextText,
+            lastValue: prev.lastValue,
+            fromEdit: false,
+            committed: false,
+          }));
         }
       }}
       className={suffix ? 'w-full pr-8' : 'w-full'}

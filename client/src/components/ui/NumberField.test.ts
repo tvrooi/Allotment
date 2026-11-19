@@ -351,4 +351,35 @@ describe('NumberField', () => {
     expect(mounted.allValid).toBe(true);
     mounted.unmount();
   });
+
+  it('commits a newly valid retained draft before enabling Save when bounds relax (CR-03)', () => {
+    let saved: number | null = 12;
+    const mounted = mountNumberField({
+      label: 'Rows above the header',
+      value: saved,
+      onChange: (next) => {
+        saved = next;
+        mounted.rerender({ value: saved });
+      },
+      min: 1,
+      max: 60,
+    });
+
+    mounted.type('61');
+    expect(saved).toBe(12);
+    expect(mounted.input.props.value).toBe('61');
+    expect(mounted.allValid).toBe(false);
+
+    // Relaxing max to 100 makes '61' valid: caller must receive 61 so Save never submits stale 12
+    mounted.rerender({ max: 100 });
+    expect(saved).toBe(61);
+    expect(mounted.input.props.value).toBe('61');
+    expect(mounted.allValid).toBe(true);
+
+    // Tightening max to 50 disables Save again without altering saved
+    mounted.rerender({ max: 50 });
+    expect(saved).toBe(61);
+    expect(mounted.allValid).toBe(false);
+    mounted.unmount();
+  });
 });
