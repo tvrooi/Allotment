@@ -104,6 +104,8 @@ export function TargetCard({
           <CurrencyInput
             id={amountId}
             value={amount}
+            // Signed, so a typed negative meets the positive-amount check instead of becoming positive
+            allowNegative
             onChange={setAmount}
             // Enter submits without leaving the field, so what is typed counts at once
             onTextChange={(cents) => {

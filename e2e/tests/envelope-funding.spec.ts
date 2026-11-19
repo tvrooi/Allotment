@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, open, isoDay, thisMonth, categoryOption } from './fixtures';
+import { test, expect, open, isoDay, thisMonth, categoryOption, typeAmount } from './fixtures';
 
 /** Move money's From or To: a category button (named "Move from: <shown>") over the picker */
 const moveField = (page: Page, side: 'from' | 'to') =>
@@ -227,3 +227,19 @@ for (const phone of [false, true]) {
     await expect(row.getByRole('button', { name: /^Assigned to Rent/ })).toHaveCount(0);
   });
 }
+
+// A typed negative amount is refused before any preview, as the old field did
+test('a negative move amount is refused', async ({ page, api }) => {
+  await api.category('Groceries');
+  await api.category('Rent / Mortgage');
+  await open(page, '/budget');
+  await page.getByRole('button', { name: /^(Cover overspending|Move between envelopes)$/ }).click();
+  await pickMove(page, 'from', 'Groceries');
+  await pickMove(page, 'to', 'Rent / Mortgage');
+  await typeAmount(page.getByLabel('Move amount'), '-50');
+  await page.getByRole('button', { name: 'Preview move' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Enter a positive amount.' }),
+  ).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Money move preview' })).toHaveCount(0);
+});

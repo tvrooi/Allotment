@@ -100,3 +100,27 @@ test('a recurring target repeats every 1 to 60 months', async ({ page, api }) =>
   await page.keyboard.press('Enter');
   await expect.poll(saved).toEqual({ cycleMonths: 12, amount: 70000 });
 });
+
+// A typed negative amount is refused, never saved as its positive (Enter and click alike)
+test('a negative target amount is refused', async ({ page, api }) => {
+  const food = await api.category('Groceries');
+  await api.call('PUT', `/budget/category/${food.id}/target`, { type: 'monthly', amount: 80000 });
+  const savedAmount = async () => {
+    const groups = await api.call<
+      { categories: { id: string; target: { amount: number } | null }[] }[]
+    >('GET', `/budget/${thisMonth()}`);
+    return groups.flatMap((g) => g.categories).find((c) => c.id === food.id)?.target?.amount;
+  };
+  await open(page, `/budget/category/${food.id}`);
+  const form = page.getByRole('form', { name: 'Category target' });
+  const amount = form.getByLabel('Target amount');
+  await amount.click();
+  await expect(amount).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type('-50');
+  await page.keyboard.press('Enter');
+  await expect(form.getByRole('alert')).toHaveText('Enter a target amount above zero.');
+  await form.getByRole('button', { name: 'Save target' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Enter a target amount above zero.');
+  expect(await savedAmount()).toBe(80000);
+});

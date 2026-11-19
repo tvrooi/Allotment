@@ -245,6 +245,8 @@ export function MoneyMoves({ month, categories }: { month: string; categories: B
                 ref={amountField}
                 id={amountId}
                 aria-label="Move amount"
+                // Signed, so a typed negative meets the positive-amount check instead of becoming positive
+                allowNegative
                 value={amount}
                 onChange={(cents) => {
                   setAmount(cents);

@@ -256,3 +256,22 @@ test('a percentage rule takes a whole percent from 0 to 100', async ({ page, api
   await page.getByRole('button', { name: 'Edit plan' }).click();
   await expect(page.getByLabel('Percent', { exact: true })).toHaveValue('25');
 });
+
+// A typed negative pay or rule amount reaches the server's nonnegative check and saves nothing
+for (const field of ['Expected take-home pay', 'Rule amount 1'])
+  test(`a negative ${field} is refused`, async ({ page, api }) => {
+    await api.category('Groceries');
+    await open(page, '/budget');
+    await page.getByRole('button', { name: 'Until next payday' }).click();
+    await page.getByRole('button', { name: 'New payday plan' }).click();
+    await fillDate(page, 'Anchor payday', isoDay());
+    await typeAmount(page.getByLabel('Expected take-home pay'), '1000');
+    await page.getByRole('button', { name: 'Add funding rule' }).click();
+    await page.getByRole('button', { name: /^Category 1: / }).click();
+    await categoryOption(page, 'Groceries', { exact: true }).click();
+    await typeAmount(page.getByLabel('Rule amount 1', { exact: true }), '400');
+    await typeAmount(page.getByLabel(field, { exact: true }), '-50');
+    await page.getByRole('button', { name: 'Save payday plan' }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    expect(await api.call('GET', '/payday')).toEqual([]);
+  });
