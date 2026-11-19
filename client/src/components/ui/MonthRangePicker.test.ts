@@ -152,6 +152,17 @@ describe('MonthRangePicker on phones', () => {
     expect(emptyHtml).toContain('>Select month<');
   });
 
+  it('reveals the native month input and hides the display span on keyboard focus (WR-03)', () => {
+    const html = phone();
+    for (const tag of inputs(html)) {
+      expect(tag).toMatch(/\bpeer\b/);
+      expect(tag).toContain('focus-visible:opacity-100');
+    }
+    expect(html.indexOf('<input')).toBeLessThan(html.indexOf('data-month-display="from"'));
+    expect(html).toMatch(/data-month-display="from"[^>]*peer-focus-visible:invisible/);
+    expect(html).toMatch(/data-month-display="to"[^>]*peer-focus-visible:invisible/);
+  });
+
   it('a label names the group instead of Months', () => {
     expect(group(phone({ label: 'Report months' }))).toMatch(/ aria-labelledby="/);
     expect(phone({ label: 'Report months' })).toContain('>Report months<');

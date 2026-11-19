@@ -107,18 +107,7 @@ export function MonthRangePicker({
             data-readonly={isReadOnly || undefined}
             className={phoneBoxClass}
           >
-            <span
-              aria-hidden="true"
-              data-month-display={side}
-              className={`min-w-0 truncate tabular-nums ${formatted ? '' : 'text-text-tertiary'}`}
-            >
-              {formatted || 'Select month'}
-            </span>
-            <CalendarRange
-              size={16}
-              aria-hidden="true"
-              className={`shrink-0 ${isDisabled ? 'text-text-disabled' : 'text-text-tertiary'}`}
-            />
+            {/* Input comes first with `peer` so keyboard focus shows native segment editing and hides the display span (WR-03) */}
             <input
               type="month"
               id={inputId}
@@ -130,9 +119,21 @@ export function MonthRangePicker({
               readOnly={isReadOnly}
               aria-invalid={isInvalid || undefined}
               aria-describedby={describedBy}
-              className={`absolute inset-0 h-full w-full min-h-11 text-base opacity-0 ${
+              className={`peer absolute inset-0 z-10 h-full w-full min-h-11 rounded-md bg-transparent px-3 text-base text-text outline-none opacity-0 focus-visible:opacity-100 ${
                 isDisabled ? 'cursor-not-allowed' : isReadOnly ? 'cursor-default' : 'cursor-pointer'
               }`}
+            />
+            <span
+              aria-hidden="true"
+              data-month-display={side}
+              className={`min-w-0 truncate tabular-nums peer-focus-visible:invisible ${formatted ? '' : 'text-text-tertiary'}`}
+            >
+              {formatted || 'Select month'}
+            </span>
+            <CalendarRange
+              size={16}
+              aria-hidden="true"
+              className={`shrink-0 peer-focus-visible:invisible ${isDisabled ? 'text-text-disabled' : 'text-text-tertiary'}`}
             />
           </div>
         </div>
