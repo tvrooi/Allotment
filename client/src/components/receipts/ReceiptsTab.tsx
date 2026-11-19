@@ -440,7 +440,6 @@ function ReaderSettingsSection() {
             <Combobox
               label="Model"
               placeholder="Choose a model…"
-              optional
               items={choices.map((m) => ({
                 value: m.name,
                 label: `${m.name}${
@@ -449,8 +448,11 @@ function ReaderSettingsSection() {
               }))}
               value={model}
               onChange={(value) => {
+                // Emptying the text to search clears the selection; that is not a choice, and
+                // saving it would drop the model mid-edit, so only a picked model is saved
+                if (!value) return;
                 setModel(value);
-                void apply({ model: value || null });
+                void apply({ model: value });
               }}
             />
           )}
