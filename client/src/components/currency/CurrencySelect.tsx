@@ -26,6 +26,7 @@ export function CurrencySelect({
   disabled,
   id,
   'aria-label': ariaLabel = 'Currency',
+  'aria-describedby': describedBy,
   className = '',
 }: Props) {
   // Callers pass a new array each render: keyed on its contents, so ~150 names are looked up
@@ -62,6 +63,7 @@ export function CurrencySelect({
       options={options}
       isDisabled={disabled}
       aria-label={ariaLabel}
+      aria-describedby={describedBy}
       className={widthClass}
     />
   );
