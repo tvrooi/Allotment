@@ -143,10 +143,23 @@ test('on a phone it is two native month inputs that keep the range in order', as
   await expect(to).toHaveAttribute('min', '2026-06');
   await expect(to).toHaveAttribute('max', '2026-12');
 
+  // Short month text shows whole at 390 px without clipping (MonthRangePicker phone: short)
+  const fromDisplay = row.locator('[data-month-display="from"]');
+  const toDisplay = row.locator('[data-month-display="to"]');
+  await expect(fromDisplay).toHaveText('Jun 2026');
+  await expect(toDisplay).toHaveText('Nov 2026');
+
+  await from.fill('2026-11');
+  await expect(fromDisplay).toHaveText('Nov 2026');
+  expect(await fromDisplay.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(shown(page, 'Default')).toHaveText('2026-11 to 2026-11');
+
   // A From after To moves To up to it
   await from.fill('2026-12');
   await expect(shown(page, 'Default')).toHaveText('2026-12 to 2026-12');
   await expect(to).toHaveValue('2026-12');
+  await expect(fromDisplay).toHaveText('Dec 2026');
+  await expect(toDisplay).toHaveText('Dec 2026');
   // A From after max changes nothing
   await from.fill('2027-01');
   await expect(from).toHaveValue('2026-12');
