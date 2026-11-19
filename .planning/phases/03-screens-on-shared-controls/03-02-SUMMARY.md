@@ -15,13 +15,13 @@ provides:
 affects: [03-03, 03-05, 03-07, 03-08, 03-09, 03-10, 03-12, 03-13, 03-14, 03-24]
 
 plan_head_before: 808984250e319d11d39d25bca6aeb6592c7a35f9
-plan_head_after: bff044f931696257c969cca144e2b923d76dd15f
-commits: 11
+plan_head_after: c1697be73ef933a63c0e411abbe3f7e8b4619e24
+commits: 17
 
 actuals:
-  tokens: 17578
+  tokens: 15648
   tasks: 3
-  commits: 11
+  commits: 17
 
 tech-stack:
   added: []
@@ -36,6 +36,7 @@ key-files:
     - client/src/components/ui/numberText.test.ts
     - client/src/components/ui/NumberField.tsx
     - client/src/components/ui/NumberField.test.ts
+    - client/src/components/ui/hookTestHarness.ts
   modified:
     - client/src/components/ui/fieldMessages.ts
     - client/src/components/ui/fieldMessages.test.ts
@@ -159,16 +160,16 @@ None - plan executed as written. (Note: `npm --prefix client ci --prefer-offline
 ## Verification Results
 
 - `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/numberText.test.ts src/components/ui/fieldMessages.test.ts` — PASS (2 files, 27/27 tests)
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/NumberField.test.ts` — PASS (1 file, 11/11 tests)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/NumberField.test.ts` — PASS (1 file, 14/14 tests)
 - `grep -c 'type="number"' client/src/components/ui/NumberField.tsx` — `0`
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/CurrencyInput.test.ts` — PASS (1 file, 10/10 tests)
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test` — PASS (95 files, 895/895 tests)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/CurrencyInput.test.ts` — PASS (1 file, 11/11 tests)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test` — PASS (95 files, 899/899 tests)
 - `(cd client && PATH=/opt/homebrew/opt/node@24/bin:$PATH npx tsc --noEmit)` — PASS (0 errors)
 - `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix lint test` — PASS (86/86 tests)
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix lint run lint` — PASS (0 errors, 126 warnings; cap 128; 0 warnings on all 8 files changed by this plan)
-- `git diff --check 808984250e319d11d39d25bca6aeb6592c7a35f9..HEAD` — PASS
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix lint run lint` — PASS (0 errors, 126 warnings; cap 128; 0 warnings on all touched files under `client/src/components/ui/`)
+- `git diff --check 808984250e319d11d39d25bca6aeb6592c7a35f9..HEAD -- client/` — PASS
 - `git diff --name-only b16a7144^..b16a7144` — lists only `client/src/components/ui/CurrencyInput.test.ts` and `client/src/components/ui/CurrencyInput.tsx`
-- `git diff --name-only 808984250e319d11d39d25bca6aeb6592c7a35f9..bff044f9` — lists only the 8 scoped files under `client/src/components/ui/` plus `03-02-SUMMARY.md`
+- `git diff --name-only 808984250e319d11d39d25bca6aeb6592c7a35f9..c1697be7 -- client/` — lists only files under `client/src/components/ui/`
 
 ## Threat Flags
 
@@ -214,12 +215,31 @@ Addressed all 5 critical findings and 2 warnings from `03-02-REVIEW.md` (each te
   - **RED:** Unmounting `CurrencyInput` with a callback ref returning a cleanup function failed (`expected "vi.fn()" to be called 1 times, but got 0 times`).
   - **Fix:** Preserved callback ref cleanup return values in `setRefs`, clearing `inputRef.current` before invoking consumer cleanup, while keeping classic null-detach and object-ref detachment intact.
 
+## Review fixes (iteration 2)
+
+Addressed all 4 critical findings and 1 warning from `03-02-REVIEW-2.md` (each test written first and verified RED before the fix, committed individually under `client/src/components/ui/`):
+
+- **R2-WR-01** (`75a997e3`, `fix(03-02): R2-WR-01 share hook test harness across ui interaction tests`):
+  - Removed the duplicated React-scheduling hook/effect runners from `NumberField.test.ts` and `CurrencyInput.test.ts` in favour of one shared `client/src/components/ui/hookTestHarness.ts` whose `act()` renders the child before deferred parent prop updates so child-first timing bugs surface directly.
+- **R2-CR-02** (`f77f2fc5`, `fix(03-02): R2-CR-02 preserve NumberField draft across deferred rounding`):
+  - **RED:** Deferred `startTransition` rounding (`3.14 -> '3.146'`, child renders first with `3.14`, then parent commits rounded `3.15`) failed with `expected '3.15' to be '3.146'`.
+  - **Fix:** Kept `pendingEdit` open across child-first renders until the caller's updated value arrives (or blur), and added optional `resetKey` to `NumberField.tsx` for explicit draft resets even when `value` is unchanged.
+- **R2-CR-03** (`845f81d5`, `fix(03-02): R2-CR-03 validate controlled value against active bounds in NumberField`):
+  - **RED:** Tightening `max` from `50` to `3.147` after `'3.146'` rounded to controlled `3.15` failed with `expected true to be false` on `mounted.allValid`.
+  - **Fix:** Checked both the parsed draft and the caller's controlled `value` against `[min, max]` (`isValueInBounds`) in `NumberField.tsx` so Save stays disabled and the field shows invalid whenever the stored value exceeds active bounds.
+- **R2-CR-04** (`c0c14c0a`, `fix(03-02): R2-CR-04 gate NumberField bound reconciliation on isDisabled`):
+  - **RED:** Disabling `NumberField` while `'61'` was retained over `max = 60` and raising `max` to `100` failed with `expected "vi.fn()" to not be called at all, but actually been called 1 times` (`[61]`).
+  - **Fix:** Gated bound-change reconciliation and input edits on `!isDisabled` in `NumberField.tsx`, emitting zero callbacks while disabled and reconciling once re-enabled.
+- **R2-CR-01** (`c1697be7`, `fix(03-02): R2-CR-01 reset explicit-commit CurrencyInput draft on focused value change`):
+  - **RED:** Resetting `value` from `1200` to `2000` while an explicit-commit `CurrencyInput` was focused with `'100+50'` failed with `expected '100+50' to be '20.00'`.
+  - **Fix:** Treated any `value` prop change in explicit-commit mode (`!commitOnBlur`) as an authoritative external reset even while focused, resetting `raw`, `dirty`, `invalid` and `readable` together for both valid and invalid drafts.
+
 ## Self-Check: PASSED
 
-- All 8 created/modified files exist under `client/src/components/ui/`.
-- All 3 task commits (`1447577a`, `fc38d142`, `b16a7144`) and all 7 review-fix commits (`f18a0810`, `75628091`, `c7128a83`, `d96c25f3`, `4580121c`, `bf47d1bb`, `bff044f9`) are ancestors of `HEAD` on `worktree-agent-p0302-a1`.
-- Zero changes to `STATE.md`, `ROADMAP.md`, or any file outside the assigned scope.
-- All plan verification commands, full client unit suite (895 tests), `tsc --noEmit`, and `lint` (0 errors, 0 new warnings) passed.
+- All created/modified files exist under `client/src/components/ui/`.
+- All 3 task commits (`1447577a`, `fc38d142`, `b16a7144`), 7 iteration-1 review commits (`f18a0810`, `75628091`, `c7128a83`, `d96c25f3`, `4580121c`, `bf47d1bb`, `bff044f9`), and 5 iteration-2 review commits (`75a997e3`, `f77f2fc5`, `845f81d5`, `c0c14c0a`, `c1697be7`) are ancestors of `HEAD` on `worktree-agent-p0302-a1`.
+- Zero changes to `STATE.md`, `ROADMAP.md`, or any file outside `client/src/components/ui/` and `.planning/phases/03-screens-on-shared-controls/03-02-*.md`.
+- All plan verification commands, full client unit suite (899 tests), `tsc --noEmit`, and `lint` (0 errors, 0 new warnings) passed.
 
 ---
 *Phase: 03-screens-on-shared-controls*
