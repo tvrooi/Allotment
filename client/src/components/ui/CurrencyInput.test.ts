@@ -448,6 +448,47 @@ describe('CurrencyInput', () => {
     expect(mounted.input.props.value).toBe('-$12.50');
     mounted.unmount();
   });
+
+  it('preserves React 19 callback ref cleanup, null-detach callbacks and object refs (WR-02)', () => {
+    // 1. Callback ref returning a cleanup function: cleanup runs on unmount, ref is not called with null
+    const cleanup = vi.fn();
+    const callsWithCleanup: Array<HTMLInputElement | null> = [];
+    const mountedWithCleanup = mountCurrencyInput(
+      { value: 0, onChange: () => {}, 'aria-label': 'Amount' },
+      (node) => {
+        callsWithCleanup.push(node);
+        return cleanup;
+      },
+    );
+    expect(callsWithCleanup).toEqual([mountedWithCleanup.dom]);
+    expect(cleanup).not.toHaveBeenCalled();
+
+    mountedWithCleanup.unmount();
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    expect(callsWithCleanup).toEqual([mountedWithCleanup.dom]);
+
+    // 2. Classic callback ref without cleanup: receives node on mount and null on unmount
+    const callsClassic: Array<HTMLInputElement | null> = [];
+    const mountedClassic = mountCurrencyInput(
+      { value: 0, onChange: () => {}, 'aria-label': 'Amount' },
+      (node) => {
+        callsClassic.push(node);
+      },
+    );
+    expect(callsClassic).toEqual([mountedClassic.dom]);
+    mountedClassic.unmount();
+    expect(callsClassic).toEqual([mountedClassic.dom, null]);
+
+    // 3. Object ref: receives node on mount and null on unmount
+    const objRef = createRef<HTMLInputElement>();
+    const mountedObj = mountCurrencyInput(
+      { value: 0, onChange: () => {}, 'aria-label': 'Amount' },
+      objRef,
+    );
+    expect(objRef.current).toBe(mountedObj.dom);
+    mountedObj.unmount();
+    expect(objRef.current).toBeNull();
+  });
 });
 
 describe('readMoneyText', () => {

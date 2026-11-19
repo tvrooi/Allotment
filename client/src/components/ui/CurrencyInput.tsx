@@ -91,8 +91,18 @@ export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function Curren
   const setRefs = useCallback(
     (node: HTMLInputElement | null) => {
       inputRef.current = node;
-      if (typeof ref === 'function') ref(node);
-      else if (ref) ref.current = node;
+      if (typeof ref === 'function') {
+        const cleanup: unknown = ref(node);
+        if (typeof cleanup === 'function') {
+          const detach = cleanup as () => void;
+          return () => {
+            inputRef.current = null;
+            detach();
+          };
+        }
+        return;
+      }
+      if (ref) ref.current = node;
     },
     [ref],
   );
