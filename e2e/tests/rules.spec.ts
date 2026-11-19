@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, open, isoDay, categoryOption, type Api } from './fixtures';
+import { test, expect, open, isoDay, categoryOption, setToggle, type Api } from './fixtures';
 
 // Rules: build one in the editor, preview and apply it to existing transactions, and
 // check it runs on new ones.
@@ -56,9 +56,16 @@ test.describe('rules', () => {
     await dialog.getByRole('button', { name: 'Save rule' }).click();
 
     const apply = page.getByRole('dialog', { name: 'Apply rule to existing transactions' });
+    const firstBox = apply.getByRole('checkbox', { name: 'Include this transaction' }).first();
     await expect(apply.getByRole('checkbox', { name: 'Include this transaction' })).toHaveCount(3);
-    // Leave one out
-    await apply.getByRole('checkbox', { name: 'Include this transaction' }).first().uncheck();
+    // Clicking the cell padding outside the checkbox label still toggles the row (WR-05)
+    const firstCell = apply.locator('tbody tr').first().locator('td').first();
+    await firstCell.click({ position: { x: 2, y: 2 } });
+    await expect(firstBox).not.toBeChecked();
+    await firstCell.click({ position: { x: 2, y: 2 } });
+    await expect(firstBox).toBeChecked();
+    // Leave one out via the checkbox itself (must not double-toggle)
+    await setToggle(firstBox, false);
     await apply.getByRole('button', { name: 'Apply to 2 transactions' }).click();
     await expect(apply).toContainText('Updated 2 transactions');
     await apply.getByRole('button', { name: 'Done' }).click();

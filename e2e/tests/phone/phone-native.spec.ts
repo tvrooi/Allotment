@@ -7,6 +7,7 @@ import {
   thisMonth,
   otherDayThisMonth,
   categoryOption,
+  setToggle,
   type Api,
 } from '../fixtures';
 
@@ -306,12 +307,17 @@ test.describe('payees', () => {
       .toMatchObject({ defaultCategoryId: groceries.id });
 
     // Merge two
-    await page.getByRole('checkbox', { name: 'Select Corner Grocery' }).check();
-    await page.getByRole('checkbox', { name: 'Select Streamflix Premium' }).check();
+    await setToggle(page.getByRole('checkbox', { name: 'Select Corner Grocery' }), true);
+    await setToggle(page.getByRole('checkbox', { name: 'Select Streamflix Premium' }), true);
     await page.getByRole('button', { name: 'Merge 2 payees' }).click();
     const merge = page.getByRole('dialog', { name: 'Merge payees' });
     await expectBottomSheet(page, merge);
-    await merge.getByRole('radio', { name: /Corner Grocery/ }).check();
+    await setToggle(
+      merge.getByRole('radiogroup', { name: 'Payee to keep' }).getByRole('radio', {
+        name: /Corner Grocery/,
+      }),
+      true,
+    );
     await merge.getByRole('button', { name: 'Merge' }).click();
     await expect(cards).toHaveCount(1);
     await expect(cards).toContainText('2 transactions');
