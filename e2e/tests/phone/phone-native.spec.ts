@@ -8,6 +8,7 @@ import {
   otherDayThisMonth,
   categoryOption,
   setToggle,
+  typeAmount,
   type Api,
 } from '../fixtures';
 
@@ -226,16 +227,22 @@ test.describe('budget', () => {
     await planned.click();
     const sheet = page.getByRole('dialog', { name: 'Plan Groceries' });
     await expectBottomSheet(page, sheet);
-    await sheet.getByRole('textbox', { name: 'Assigned to Groceries' }).fill('425');
+    await typeAmount(sheet.getByRole('textbox', { name: 'Assigned to Groceries' }), '425');
     await sheet.getByRole('button', { name: 'Save' }).click();
     await expect(sheet).toBeHidden();
     await expect(card).toContainText('$382.50 available');
 
     // Enter saves too; the next 12 months are only overwritten after reviewing their preview
     await card.getByRole('button', { name: /^Assigned to Groceries/ }).click();
-    await sheet.getByRole('checkbox', { name: 'Use this amount for the next 12 months' }).check();
+    await setToggle(
+      sheet.getByRole('checkbox', { name: 'Use this amount for the next 12 months' }),
+      true,
+    );
     const input = sheet.getByRole('textbox', { name: 'Assigned to Groceries' });
-    await input.fill('30');
+    await input.click();
+    await expect(input).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('30');
     await input.press('Enter');
     const review = sheet.getByRole('region', { name: 'Next 12 months preview' });
     await expect(review).toContainText('12 of 12 months change');
