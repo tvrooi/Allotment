@@ -63,7 +63,6 @@ export function NoteField({
           onBlur={() => void save()}
           aria-describedby={`${id}-status`}
           placeholder="Add a note"
-          className="w-full min-h-0 px-2 py-1.5"
         />
       </Field>
       <span id={`${id}-status`} role="status" className="text-nav">
