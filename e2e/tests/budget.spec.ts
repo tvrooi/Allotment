@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, open, isoDay, thisMonth, typeAmount } from './fixtures';
+import { test, expect, open, isoDay, thisMonth, setToggle, typeAmount } from './fixtures';
 
 // The zero-based budget: To Be Budgeted = income + carry-over − planned.
 
@@ -530,7 +530,7 @@ test('a quick fill can leave envelopes out, and Replace or Set to zero takes mon
     await held;
     await route.continue();
   });
-  await page.getByRole('checkbox', { name: 'Include Groceries' }).uncheck();
+  await setToggle(page.getByRole('checkbox', { name: 'Include Groceries' }), false);
   await expect(page.getByRole('button', { name: /^Assign \$/ })).toBeDisabled();
   release();
   await expect(preview.getByText('left out')).toBeVisible();
@@ -547,7 +547,7 @@ test('a quick fill can leave envelopes out, and Replace or Set to zero takes mon
 
   // Set to zero takes the $80 back, and says so
   await openAutoAssign(page);
-  await page.getByRole('radio', { name: /Set to zero/ }).check();
+  await setToggle(page.getByRole('radio', { name: /Set to zero/ }), true);
   await expect(preview).toContainText('take back $80');
   await expect(preview).toContainText('will be overspent');
   await page.getByRole('button', { name: 'Take back $80' }).click();
