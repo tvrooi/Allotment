@@ -73,6 +73,9 @@ Branch: `redesign` at 0.2.0-up.173, ahead of `main`; latest tag v0.2.0-up.153; u
 
 ### Decisions
 
+- [Owner, 19 Nov 2026, Phase 3 Q1-Q3] Q1 "Change dates to shorthand Nov, Sep, Oct etc." -> `MonthRangePicker phone: short` (03-03 Task 3 'short' branch). Q2 "accept" -> `Welcome switch rows: accept`. Q3 "leave export yes" -> `Export dialogs: phase-4`.
+- [Owner, 19 Nov 2026, Phase 4 04-01] "i agree with phase 4 decisions": delete WAVES.md in the G5 PR after moving still-true traps to HANDOVER-UI.md; the Tax work-from-home rate stays a plain shared Input (tenths of a cent, no rounding).
+- [Owner, 19 Nov 2026, workers] Coding work goes to Gemini 4 Neon High (hdispatch coder: gemini/gemini-4-neon-high/high); review to ChatGPT Sol 6.2 High (reviewer: codex/gpt-6.2-sol/high). The orchestrator stays on Claude.
 Decisions are logged in PROJECT.md Key Decisions (`<decisions>` block). Recent ones affecting current work:
 
 - [Init]: Milestone v1.0 is Waves F and G only; other open work is backlog (owner, 14 Nov 2026).
