@@ -6,7 +6,7 @@ import { Checkbox } from '../ui/Checkbox';
 import { Combobox } from '../ui/Combobox';
 import { fieldBase, fieldHeights, fieldStates } from '../ui/fieldClasses';
 import { Input } from '../ui/Input';
-import type { ListGroup, ListOption } from '../ui/listItems';
+import type { ListOption } from '../ui/listItems';
 
 export interface PickerOption {
   id: string;
@@ -21,9 +21,9 @@ type Props = {
   options: PickerOption[];
   placeholder?: string;
   /** Condition field kind: single-value pickers delegate to the matching shared picker */
-  kind?: OptionPickerKind;
+  kind: OptionPickerKind;
   /** Accessible name for the picker when rendered as a Combobox or multi-select trigger */
-  label?: string;
+  label: string;
 } & (
   | { multiple?: false; value: string; onChange: (id: string) => void }
   | { multiple: true; value: string[]; onChange: (ids: string[]) => void }
@@ -68,38 +68,15 @@ function SingleOptionPicker({
   placeholder = 'Select…',
   label,
 }: {
-  kind?: OptionPickerKind;
+  kind: OptionPickerKind;
   options: PickerOption[];
   value: string;
   onChange: (id: string) => void;
   placeholder?: string;
-  label?: string;
+  label: string;
 }) {
   const byId = useMemo(() => new Map(options.map((o) => [o.id, o])), [options]);
-  const items = useMemo((): readonly (ListOption | ListGroup)[] => {
-    if (!options.some((o) => o.group)) {
-      return options.map((o) => ({ value: o.id, label: o.label }));
-    }
-    const grouped = new Map<string, ListOption[]>();
-    const ungrouped: ListOption[] = [];
-    for (const o of options) {
-      const opt: ListOption = { value: o.id, label: o.label };
-      if (o.group) {
-        const list = grouped.get(o.group) ?? [];
-        list.push(opt);
-        grouped.set(o.group, list);
-      } else {
-        ungrouped.push(opt);
-      }
-    }
-    return [
-      ...ungrouped,
-      ...[...grouped.entries()].map(([groupLabel, groupOpts]) => ({
-        label: groupLabel,
-        options: groupOpts,
-      })),
-    ];
-  }, [options]);
+  const isDeleted = Boolean(value) && !byId.has(value);
 
   if (kind === 'category') {
     return (
@@ -108,10 +85,11 @@ function SingleOptionPicker({
           value={value || null}
           onChange={(id) => onChange(id ?? '')}
           placeholder={placeholder}
-          label={label ?? 'Category'}
+          label={label}
           allowNone={false}
           allowCreate={false}
           includeHidden
+          extraItem={isDeleted ? { value, label: '(deleted)' } : undefined}
         />
       </div>
     );
@@ -121,19 +99,24 @@ function SingleOptionPicker({
     return (
       <div className="min-w-0 flex-1">
         <MerchantSelect
-          value={{ id: value || null, name: (value && byId.get(value)?.label) || '' }}
+          value={{ id: value || null, name: value ? (byId.get(value)?.label ?? '(deleted)') : '' }}
           onChange={(v) => onChange(v.id ?? '')}
           placeholder={placeholder}
-          label={label ?? 'Payee'}
+          label={label}
         />
       </div>
     );
   }
 
+  const items: ListOption[] = [
+    ...(isDeleted ? [{ value, label: '(deleted)' }] : []),
+    ...options.map((o) => ({ value: o.id, label: o.label })),
+  ];
+
   return (
     <div className="min-w-0 flex-1">
       <Combobox
-        aria-label={label ?? (kind === 'account' ? 'Account' : 'Value')}
+        aria-label={label}
         fieldSize="sm"
         items={items}
         value={value}

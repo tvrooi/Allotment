@@ -238,6 +238,33 @@ test.describe('rules', () => {
     await expect(save).toBeEnabled();
   });
 
+  test('editing a rule whose account was removed shows (deleted) and lets the owner pick a live one (WR-02)', async ({
+    page,
+    api,
+  }) => {
+    const checking = await api.createAccount('Checking', 100_000);
+    const removed = await api.createAccount('Old Account', 0);
+    await api.call('POST', '/rules', {
+      conditions: [{ field: 'account', op: 'is', value: removed.id }],
+      actions: [{ type: 'set_notes', value: 'migrated' }],
+    });
+    await api.call('DELETE', `/accounts/${removed.id}`);
+
+    await open(page, '/rules');
+    await page.getByRole('button', { name: 'Edit', exact: true }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Edit rule' });
+    const accountBox = dialog.getByRole('combobox', { name: 'Account' });
+    await expect(accountBox).toHaveValue('(deleted)');
+
+    await accountBox.fill('Check');
+    await page.getByRole('listbox').getByRole('option', { name: 'Checking', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Save rule' }).click();
+    await expect(dialog).toBeHidden();
+
+    const rules = await api.call<any[]>('GET', '/rules');
+    expect(rules[0].conditions).toEqual([{ field: 'account', op: 'is', value: checking.id }]);
+  });
+
   test('rule editor shared controls: named fields, date, pickers and tag-list save intact', async ({
     page,
     api,
