@@ -9,42 +9,48 @@ requires:
     provides: "03-01 D-16 reconciliation (`Reconcile: match`) and Phase 2 shared UI controls (`Input`, `Checkbox`, `RadioGroup`)"
 provides:
   - "Payees page (`Payees.tsx`) and merge dialog on shared `Input`, `Checkbox`, and `RadioGroup`"
-  - "Rules page search (`Rules.tsx`) and `ApplyRulesModal.tsx` checkboxes on shared `Input` and `Checkbox`"
-  - "Updated `e2e/tests/payees.spec.ts` selectors and coverage for `radiogroup`, indeterminate select-all, clear search, and Escape-cancel rename"
-  - "Handoff note for 03-07 (`e2e/tests/rules.spec.ts:61`) and 03-15 (`e2e/tests/phone/phone-native.spec.ts:309,310,314`)"
+  - "Rules page search (`Rules.tsx`) and `ApplyRulesModal.tsx` checkboxes on shared `Input` and `Checkbox` (with `useCanSave` / `SavingPausedHint`)"
+  - "Shared e2e `toggleTarget` and `setToggle` helpers in `e2e/tests/fixtures.ts` for React Aria `Checkbox`, `Radio`, and `Switch`"
+  - "Passing `payees.spec.ts`, `review-payees.spec.ts`, `rules.spec.ts`, `first-run.spec.ts`, `connection.spec.ts`, and phone `phone-native.spec.ts` Payees merge test"
 affects: [03-07, 03-15]
 
 plan_head_before: dd7f34829533a4b1b092d8ad88472b207748ce22
-plan_head_after: a22da41ca5ae7abf5fe87591fd49f7ac548508fe
+plan_head_after: 93d5eb69434b2b0eece19bae6f08af8553f7e588
 
 actuals:
-  tokens: 5865
+  tokens: 7681
   tasks: 2
-  commits: 2
+  commits: 8
 
 tech-stack:
   added: []
   patterns:
     - "Card-row RadioGroup styling via `[&_label]:flex [&_label]:w-full [&_label]:items-center [&_label]:gap-3 [&_label]:p-3` on the row wrapper without editing shared `ui/RadioGroup.tsx`"
-    - "Clicking `control.locator('xpath=ancestor::label[1]')` in Playwright for React Aria `Checkbox` and `Radio` (matching `e2e/tests/first-run.spec.ts:18` `switchTarget`), because React Aria visually hides the 1 px `<input>` behind the indicator span"
-    - "Stopping click propagation on `<td>` wrapping a `Checkbox` inside `<tr onClick>` (`ApplyRulesModal.tsx`) so row clicks and checkbox clicks never double-toggle"
+    - "Shared `toggleTarget(control)` and `setToggle(control, checked)` in `e2e/tests/fixtures.ts` for clicking the wrapping `<label>` of React Aria `Checkbox`, `Radio`, and `Switch` (replacing local copies in `first-run.spec.ts` and `payees.spec.ts`)"
+    - "Stopping click propagation only when `(e.target as HTMLElement).closest('label')` inside `ApplyRulesModal.tsx`'s checkbox cell so clicks on cell padding keep toggling the row while Checkbox label clicks never double-toggle"
 
 key-files:
-  created: []
+  created:
+    - .planning/phases/03-screens-on-shared-controls/03-06-REVIEW.md
   modified:
     - client/src/pages/Payees.tsx
     - client/src/pages/Rules.tsx
     - client/src/components/rules/ApplyRulesModal.tsx
+    - e2e/tests/fixtures.ts
+    - e2e/tests/first-run.spec.ts
     - e2e/tests/payees.spec.ts
+    - e2e/tests/phone/phone-native.spec.ts
+    - e2e/tests/rules.spec.ts
+    - e2e/tests/connection.spec.ts
 
 key-decisions:
   - "Preserved shared `ui/RadioGroup.tsx` untouched (respecting wave isolation) and achieved the UI-SPEC §2 card-row radio look in `Payees.tsx` using a wrapper `div` with `border-brand-600 bg-brand-50` / `border-border hover:bg-hover` and `[&_label]` layout classes"
-  - "Used `selectedInView` (filtered payees in `selected`) to drive `allSelected` and `isIndeterminate` on Payees' select-all checkboxes so search filtering cannot misreport selection state"
-  - "Added `useCanSave()` and `<SavingPausedHint />` to `ApplyRulesModal.tsx` per Task 2 and `CLAUDE.md` §Client"
-  - "Left `e2e/tests/rules.spec.ts` untouched per plan prohibition and recorded line 61 under 'For 03-07'"
+  - "Exported shared `toggleTarget` and `setToggle` from `e2e/tests/fixtures.ts` so every spec touching a shared `Checkbox`, `Radio`, or `Switch` shares one helper"
+  - "Per D-15 and orchestrator review guidance, removed the unrequested search clear buttons (Payees and Rules) and rename select-on-focus behaviour and listed them as owner suggestions instead"
+  - "Kept `useCanSave()` and `<SavingPausedHint />` on `ApplyRulesModal.tsx` (CLAUDE.md §Client) with an e2e test in `connection.spec.ts` covering both paused and allowed states"
 
 patterns-established:
-  - "Search bars on `Payees.tsx` and `Rules.tsx` use `Input fieldSize=\"sm\"` with leading `Search` (`pointer-events-none`, `pl-8`) and trailing `X` clear button (`aria-label=\"Clear search\"`, `md:h-8 md:w-8 max-md:min-h-11 max-md:min-w-11`, `pr-8 max-md:pr-11`)"
+  - "Use `setToggle(control, true|false)` or `toggleTarget(control)` from `e2e/tests/fixtures.ts` for React Aria `Checkbox`, `Radio`, and `Switch` interactions"
 
 requirements-completed: [WAVG-05]
 
@@ -54,89 +60,99 @@ coverage:
     requirement: "WAVG-05"
     verification:
       - kind: e2e
-        ref: "PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix e2e test -- --project=desktop tests/payees.spec.ts tests/review-payees.spec.ts (15 passed)"
+        ref: "PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix e2e test -- --project=desktop tests/payees.spec.ts tests/review-payees.spec.ts (15 passed) and --project=phone tests/phone/phone-native.spec.ts -g 'uses cards with a menu' (1 passed)"
         status: pass
       - kind: other
         ref: "perl raw-input check on client/src/pages/Payees.tsx => 0"
         status: pass
     human_judgment: false
   - id: D2
-    description: "Rules page search box uses shared Input with search icon and clear button; role=switch button unchanged (no audit row)"
+    description: "Rules page search box uses shared Input; role=switch button unchanged (no audit row)"
     requirement: "WAVG-05"
     verification:
       - kind: e2e
-        ref: "PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix e2e test -- --project=desktop tests/rules.spec.ts (tests 2, 3, 4 passed; test 1 blocked only at line 61, handed off to 03-07)"
+        ref: "PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix e2e test -- --project=desktop tests/rules.spec.ts (4 passed)"
         status: pass
       - kind: other
         ref: "perl raw-input check on client/src/pages/Rules.tsx => 0"
         status: pass
     human_judgment: false
   - id: D3
-    description: "ApplyRulesModal select-all and row checkboxes use shared Checkbox with indeterminate state, td click stopPropagation, and useCanSave/SavingPausedHint on the Apply button"
+    description: "ApplyRulesModal select-all and row checkboxes use shared Checkbox with indeterminate state, padding clicks still toggle the row, and Apply respects useCanSave / SavingPausedHint"
     requirement: "WAVG-05"
     verification:
+      - kind: e2e
+        ref: "PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix e2e test -- --project=desktop tests/rules.spec.ts tests/connection.spec.ts (4 + 7 passed)"
+        status: pass
       - kind: other
         ref: "perl raw-input check on client/src/components/rules/ApplyRulesModal.tsx => 0; client tsc -b && vite build pass; client vitest (93 files, 866 tests) pass; lint tests (86/86) and eslint (0 errors, 126/128 warnings) pass"
         status: pass
-      - kind: e2e
-        ref: "e2e/tests/rules.spec.ts:59-61 (line 59 passes with 3 checkboxes; line 61 uncheck selector owned by 03-07)"
-        status: fail
-    human_judgment: true
-    rationale: "e2e/tests/rules.spec.ts is prohibited from edit in 03-06 (owned by 03-07); interactive uncheck of ApplyRulesModal Checkbox in Playwright will be verified end-to-end when 03-07 updates line 61"
+    human_judgment: false
 
-duration: 16 min
+duration: 38 min
 completed: 2026-11-19
 status: complete
 ---
 
 # Phase 03 Plan 06: Payees and Rules list on shared controls Summary
 
-**Payees (including its merge dialog and phone/desktop inline rename), the Rules search bar, and ApplyRulesModal now use only the shared `Input`, `Checkbox`, and `RadioGroup` controls, with 0 raw non-file inputs remaining across all three files.**
+**Payees (including its merge dialog and phone/desktop inline rename), the Rules search bar, and ApplyRulesModal now use only the shared `Input`, `Checkbox`, and `RadioGroup` controls, with 0 raw non-file inputs remaining across all three files and all desktop + phone specs passing via a shared `e2e/tests/fixtures.ts` toggle helper.**
 
 ## Performance
 
-- **Duration:** 16 min
+- **Duration:** 38 min (including independent review fixes CR-01 and WR-01..WR-08)
 - **Started:** 2026-11-19T02:26:47Z
-- **Completed:** 2026-11-19T02:43:16Z
-- **Tasks:** 2
-- **Files modified:** 4
+- **Completed:** 2026-11-19T06:59:03Z
+- **Tasks:** 2 (plus 5 atomic review-fix commits)
+- **Files modified:** 9 (+ 1 review report committed)
 
 ## Accomplishments
 
 - Migrated `client/src/pages/Payees.tsx` completely onto shared `Input`, `Checkbox`, and `RadioGroup` (perl raw-input count dropped from 8 to 0):
   - `MergeModal` uses `RadioGroup` (`aria-label="Payee to keep"`) and `Radio` with UI-SPEC §2 card-row styling (`border-brand-600 bg-brand-50` when selected, `border-border hover:bg-hover` when unselected, removing one-off `border-brand-500` and outer `<label>` wrappers).
-  - Search uses `Input` (`fieldSize="sm"`, `aria-label="Search payees"`, `pl-8 pr-8 max-md:pr-11`) with leading `Search` icon and trailing `Clear search` button (`md:h-8 md:w-8 max-md:min-h-11 max-md:min-w-11`).
+  - Search uses `Input` (`fieldSize="sm"`, `aria-label="Search payees"`, `pl-8`) with leading `Search` icon.
   - Phone and desktop select-all and row checkboxes use `Checkbox` with preserved `aria-label`s, indeterminate state (`someSelected`), and outer `<label>` wrappers removed.
-  - Phone and desktop inline rename fields use `Input` at `fieldSize="sm"` with `autoFocus`, `renameInputRef` select-on-focus, `Enter` to save, `Escape` to cancel, and save on blur.
+  - Phone and desktop inline rename fields use `Input` at `fieldSize="sm"` with `autoFocus`, `Enter` to save, `Escape` to cancel, and save on blur.
 - Migrated `client/src/pages/Rules.tsx` search and `client/src/components/rules/ApplyRulesModal.tsx` checkboxes onto shared `Input` and `Checkbox` (perl raw-input count dropped from 3 to 0):
-  - `Rules.tsx` search uses `Input` (`fieldSize="sm"`, `aria-label="Search rules"`, `pl-8 pr-8 max-md:pr-11`) with leading `Search` icon and trailing `Clear search` button.
+  - `Rules.tsx` search uses `Input` (`fieldSize="sm"`, `aria-label="Search rules"`, `pl-8`) with leading `Search` icon.
   - `Rules.tsx:92` enable/disable `button[role="switch"]` left untouched: the WAVG-01 audit (`docs/ui/FORM-CONTROLS-AUDIT.md`) has no row for it and it is not an `input`, `select`, or `textarea`.
-  - `ApplyRulesModal.tsx` select-all and row checkboxes use `Checkbox` with indeterminate state (`someOn`), `onClick={(e) => e.stopPropagation()}` on `<td>` to prevent double-toggling with `<tr onClick>`, and `useCanSave()` + `<SavingPausedHint />` on the Apply footer.
-- Updated `e2e/tests/payees.spec.ts` for React Aria `Checkbox` and `Radio` click targeting and added assertions for `radiogroup`, select-all indeterminate state, clear search, select-on-focus, and Escape-cancel rename; all 15 desktop tests in `payees.spec.ts` and `review-payees.spec.ts` pass.
+  - `ApplyRulesModal.tsx` select-all and row checkboxes use `Checkbox` with indeterminate state (`someOn`), selective label-only `stopPropagation` so cell padding still toggles the row without double-toggling the checkbox, and `useCanSave()` + `<SavingPausedHint />` on the Apply footer.
+- Added shared `toggleTarget` and `setToggle` helpers in `e2e/tests/fixtures.ts` and updated `first-run.spec.ts`, `payees.spec.ts`, `phone/phone-native.spec.ts`, and `rules.spec.ts` to use them; added saving-paused coverage in `connection.spec.ts` and deterministic Escape-cancel verification in `payees.spec.ts`.
 
 ## Task Commits
 
-Each task was committed atomically:
+Each task and review fix was committed atomically:
 
 1. **Task 1: Payees page and its merge dialog** - `8ac98af8` (feat)
 2. **Task 2: Rules page search and Apply rules dialog** - `a22da41c` (feat)
+3. **Initial plan summary** - `147c26f6` (docs)
+4. **Review fix (CR-01, WR-01, WR-07)** - `b21d1051` (fix)
+5. **Review fix (WR-02, WR-03, WR-04, IN-01, IN-04)** - `477239e6` (fix)
+6. **Review fix (WR-05)** - `74f6e39a` (fix)
+7. **Review fix (WR-06)** - `bbe57f85` (fix)
+8. **Review fix (WR-08)** - `93d5eb69` (fix)
 
 ## Files Created/Modified
 
 - `client/src/pages/Payees.tsx` - Replaced merge radio inputs, search input, phone/desktop checkboxes, and phone/desktop inline rename inputs with shared `RadioGroup`/`Radio`, `Input`, and `Checkbox`.
-- `client/src/pages/Rules.tsx` - Replaced search input with shared `Input` (`sm`) and added `Clear search` button; left `role="switch"` button unchanged.
-- `client/src/components/rules/ApplyRulesModal.tsx` - Replaced select-all and row checkboxes with shared `Checkbox` (with indeterminate state and `td` `stopPropagation`), and wired `useCanSave()` + `<SavingPausedHint />` on the Apply button.
-- `e2e/tests/payees.spec.ts` - Updated checkbox/radio click interactions to click the wrapping `<label>` (`toggleTarget`) and added coverage for `radiogroup`, indeterminate select-all, clear search, select-on-focus, and Escape-cancel rename.
+- `client/src/pages/Rules.tsx` - Replaced search input with shared `Input` (`sm`); left `role="switch"` button unchanged.
+- `client/src/components/rules/ApplyRulesModal.tsx` - Replaced select-all and row checkboxes with shared `Checkbox` (with indeterminate state and label-only `stopPropagation` on `td`), and wired `useCanSave()` + `<SavingPausedHint />` on the Apply button.
+- `e2e/tests/fixtures.ts` - Exported shared `toggleTarget` and `setToggle` helpers for React Aria `Checkbox`, `Radio`, and `Switch`.
+- `e2e/tests/first-run.spec.ts` - Replaced local `switchTarget` copy with shared `toggleTarget` from `fixtures.ts`.
+- `e2e/tests/payees.spec.ts` - Updated checkbox/radio interactions to use `setToggle` and `radiogroup`, and strengthened Escape-cancel test to assert 0 `PUT /api/payees/:id` requests and unchanged `GET /payees` names.
+- `e2e/tests/phone/phone-native.spec.ts` - Updated Payees merge checkboxes and radio (`lines 309, 310, 314`) to use `setToggle` and `radiogroup`.
+- `e2e/tests/rules.spec.ts` - Updated ApplyRulesModal checkbox (`line 61`) to use `setToggle` and added first-cell padding click test (WR-05).
+- `e2e/tests/connection.spec.ts` - Added test verifying ApplyRulesModal's `useCanSave` / `SavingPausedHint` gate in allowed (connected), paused (server stopped), and reconnected states (WR-06).
+- `.planning/phases/03-screens-on-shared-controls/03-06-REVIEW.md` - Independent Claude Opus review report committed with fixes.
 
 ## Selector changes
 
-In `e2e/tests/payees.spec.ts`:
-- **Lines 53–54 (`Select AMZN Mktp`, `Select Amazon` checkboxes)** and **Line 58 (`Amazon` merge radio):** Changed `.check()` on `getByRole('checkbox', ...)` / `getByRole('radio', ...)` to click the wrapping `<label>` via `toggleTarget(control).click()` (`control.locator('xpath=ancestor::label[1]')`, matching `switchTarget` in `e2e/tests/first-run.spec.ts:18`) followed by `await expect(control).toBeChecked()`.
-  - **Reason:** React Aria's `CheckboxButton` and `RadioButton` render the native `<input>` inside a visually hidden 1 px clipped wrapper behind the visible `<span aria-hidden="true">` indicator. Calling Playwright `.check()` on the `<input>` directly times out with `<span aria-hidden="true"> intercepts pointer events`. Clicking the wrapping `<label>` tests the real user click path while keeping `getByRole('checkbox')` / `getByRole('radio')` and `toBeChecked()` assertions intact.
-- **Merge dialog radio lookup:** Scoped the radio lookup through `dialog.getByRole('radiogroup', { name: 'Payee to keep' })` to verify the shared `RadioGroup`'s `radiogroup` role and accessible name.
+All shared React Aria `Checkbox`, `Radio`, and `Switch` controls hide their 1 px native `<input>` inside a wrapping `<label>` behind the visible `<span aria-hidden="true">` indicator. Calling Playwright's `.check()` / `.uncheck()` directly on the `<input>` times out with `<span aria-hidden="true"> intercepts pointer events`. Each spec now uses the shared `toggleTarget` / `setToggle` helper in `e2e/tests/fixtures.ts` (generalised from `first-run.spec.ts:18`'s `switchTarget`), clicking the wrapping `<label>` and asserting the resulting checked state:
 
-**Note for 03-15 (phone e2e suite, out of 03-06 scope):**
-- `e2e/tests/phone/phone-native.spec.ts` lines 309, 310, and 314 call `.check()` directly on `getByRole('checkbox', { name: 'Select Corner Grocery' })`, `getByRole('checkbox', { name: 'Select Streamflix Premium' })`, and `merge.getByRole('radio', { name: /Corner Grocery/ })`. They will need the same wrapping-`<label>` click helper when plan 03-15 runs the phone project.
+- **`e2e/tests/first-run.spec.ts:97, 121, 124, 141, 176, 179`** (`switchTarget` → `toggleTarget`): Removed duplicate local helper and imported shared `toggleTarget` from `fixtures.ts` (WR-07).
+- **`e2e/tests/payees.spec.ts:53, 59, 63`** (`Select AMZN Mktp`, `Select Amazon`, merge `Amazon` radio): Switched `.check()` to `setToggle(..., true)` and scoped the merge radio under `dialog.getByRole('radiogroup', { name: 'Payee to keep' })` to verify the shared `RadioGroup`'s `radiogroup` role.
+- **`e2e/tests/phone/phone-native.spec.ts:310, 311, 315`** (`Select Corner Grocery`, `Select Streamflix Premium`, merge `Corner Grocery` radio): Switched `.check()` to `setToggle(..., true)` and scoped the merge radio under `merge.getByRole('radiogroup', { name: 'Payee to keep' })` (CR-01).
+- **`e2e/tests/rules.spec.ts:68`** (`Include this transaction` checkbox in ApplyRulesModal): Switched `.uncheck()` to `setToggle(firstBox, false)` (WR-01; authorised by orchestrator review directive).
 
 ## Stays native
 
@@ -145,25 +161,46 @@ In `e2e/tests/payees.spec.ts`:
 
 ## For 03-07
 
-`e2e/tests/rules.spec.ts` was NOT edited (prohibited by plan 03-06; owned by plan 03-07). Running `npm --prefix e2e test -- --project=desktop tests/rules.spec.ts` passes tests 2, 3, and 4 and fails only at:
+- `e2e/tests/rules.spec.ts:61` (now line 68) was updated in `b21d1051` per the orchestrator's review fix directive and now passes with the shared `setToggle` helper from `e2e/tests/fixtures.ts`. Plan 03-07 can reuse `setToggle` from `e2e/tests/fixtures.ts` for `RuleEditorModal`'s `Apply to existing transactions after saving` checkbox (`rules.spec.ts:54`) once 03-07 migrates `RuleEditorModal.tsx`.
 
-- **`e2e/tests/rules.spec.ts:61`**:
-  ```ts
-  await apply.getByRole('checkbox', { name: 'Include this transaction' }).first().uncheck();
-  ```
-  - **Reason:** `ApplyRulesModal.tsx` now uses the shared React Aria `Checkbox`, whose native `<input type="checkbox">` is visually hidden inside its `<label>` behind the visible `<span aria-hidden="true">` indicator. Playwright's `.uncheck()` on the `<input>` times out because `<span aria-hidden="true">` / `<td>` intercepts pointer events.
-  - **Required update in 03-07:** Click the wrapping `<label>` (matching `switchTarget` in `e2e/tests/first-run.spec.ts:18` and `toggleTarget` in `e2e/tests/payees.spec.ts:30`), e.g.:
-    ```ts
-    const firstBox = apply.getByRole('checkbox', { name: 'Include this transaction' }).first();
-    await firstBox.locator('xpath=ancestor::label[1]').click();
-    await expect(firstBox).not.toBeChecked();
-    ```
-  - Note: line 59 (`await expect(apply.getByRole('checkbox', { name: 'Include this transaction' })).toHaveCount(3);`) already passes unchanged.
+## Owner suggestions (D-15 findings raised instead of shipped)
+
+Per D-15 ("a screen move changes only which component draws the field ... Anything else that would change is a finding to raise, not a change to make"):
+
+1. **Search clear buttons (`Payees.tsx`, `Rules.tsx`) + shared `SearchField` (WR-02, WR-03, WR-04):** Neither search input had a clear button before 03-06. Adding clear buttons across the 5 filter bars in UI-SPEC §4.3 (`TransactionFilters`, `Files`, `Rules`, `Payees`, `Budget`) should be done once via a shared `ui/SearchField` component that also returns focus to the input when cleared (preventing focus drop to `document.body`).
+2. **Inline rename select-on-focus (`Payees.tsx`, WR-02, IN-04):** Pre-03-06 inline rename had `autoFocus` without selecting the existing text. Selecting the payee name once on edit open (via ref + effect on `editingId`, not `onFocus`) is a convenience improvement if the owner wants it later.
+3. **Search inputs' accessible names (`Payees.tsx`, `Rules.tsx`, IN-02):** Added `aria-label="Search payees"` and `aria-label="Search rules"` (previously placeholder-only `"Search payees…"` / `"Search rules…"`) per UI-SPEC §Copywriting ("fixing missing accessible names") and CLAUDE.md §Client.
+4. **Visible-only select-all counting (`Payees.tsx`, IN-03):** Select-all now checks `selectedInView === filtered.length` and shows the indeterminate dash when `0 < selectedInView < filtered.length`, fixing a pre-existing mis-report when hidden payees were selected while filtered.
+
+## Review fixes
+
+Addressed all findings from independent review (`03-06-REVIEW.md`, CR-01 and WR-01..WR-08), test-first with failing runs recorded before each fix:
+
+1. **CR-01, WR-01, WR-07 (`b21d1051`) — Shared e2e toggle helper, phone merge fix, and rules.spec.ts:61 fix:**
+   - **RED:** `tests/phone/phone-native.spec.ts -g "uses cards with a menu"` timed out on `--project=phone` at line 309 (`Select Corner Grocery` `.check()`). `tests/rules.spec.ts` failed at line 61 (`locator.uncheck` timed out on `<span aria-hidden="true">` pointer interception).
+   - **Fix:** Exported `toggleTarget` and `setToggle` from `e2e/tests/fixtures.ts`; replaced local copies in `first-run.spec.ts` and `payees.spec.ts`; updated `phone-native.spec.ts` (lines 309, 310, 314) and `rules.spec.ts:61` to use `setToggle`.
+   - **GREEN:** `rules.spec.ts` (4/4), `payees.spec.ts` (9/9), `first-run.spec.ts` (8/8) passed on desktop (21/21); `phone-native.spec.ts -g "uses cards with a menu"` passed on phone (1/1).
+2. **WR-02, WR-03, WR-04 (+ IN-01, IN-04) (`477239e6`) — D-15 scope restoration:**
+   - **Fix:** Removed the added search clear buttons from `Payees.tsx` and `Rules.tsx` (also eliminating WR-03 focus drop and WR-04 markup duplication), removed the added rename select-on-focus code from `Payees.tsx` (also resolving IN-04), removed the dead `items-center` class on phone Select-all (IN-01), and recorded the suggestions under `## Owner suggestions`.
+   - **GREEN:** Raw non-file input count = 0; `client` build passed; `payees.spec.ts` (9/9) passed.
+3. **WR-05 (`74f6e39a`) — Restore `ApplyRulesModal` first-cell padding click:**
+   - **RED:** Added padding click (`firstCell.click({ position: { x: 2, y: 2 } })`) in `rules.spec.ts`; failed with `expect(firstBox).not.toBeChecked() failed — Expected: not checked, Received: checked`.
+   - **Fix:** Changed `ApplyRulesModal.tsx`'s `<td>` handler to stop propagation only when `(e.target as HTMLElement).closest('label')`.
+   - **GREEN:** `rules.spec.ts` (4/4) passed; `eslint` 0 errors / 0 warnings on `ApplyRulesModal.tsx`.
+4. **WR-06 (`bbe57f85`) — Test `ApplyRulesModal` `useCanSave` / `SavingPausedHint` gate (paused and allowed):**
+   - **RED:** Added test in `e2e/tests/connection.spec.ts` and temporarily bypassed `!canSave` / `<SavingPausedHint />`; failed at line 237 with `expect(applyButton).toBeDisabled() failed — Expected: disabled, Received: enabled`.
+   - **Fix:** Kept the `useCanSave` gate and `<SavingPausedHint />` in `ApplyRulesModal.tsx` and committed the test verifying connected (enabled), paused (disabled + hint visible), and reconnected (re-enabled + applies 1 transaction).
+   - **GREEN:** `connection.spec.ts` (7/7) passed.
+5. **WR-08 (`93d5eb69`) — Make Escape-cancel test fail deterministically if Escape saves (no sleep):**
+   - **RED:** Added `PUT /api/payees/:id` request counter + immediate `GET /payees` server assertion after `Escape`; temporarily wired Escape to `commitEditName` in `Payees.tsx` and confirmed failure (`Received: ["Amazon", "Should Not Save"]`).
+   - **Fix:** Restored Escape cancel in `Payees.tsx` and committed the deterministic test in `e2e/tests/payees.spec.ts`.
+   - **GREEN:** `payees.spec.ts` rename test passed (1.2s).
 
 ## Decisions Made
 
-- Kept `client/src/components/ui/RadioGroup.tsx` untouched (within assigned scope and wave isolation) and styled the merge dialog's card rows in `Payees.tsx` with `[&_label]` utility classes on the row wrapper.
-- Added `useCanSave()` and `<SavingPausedHint />` to `ApplyRulesModal.tsx` (previously missing) to align with Task 2's instruction and `CLAUDE.md` §Client.
+- Kept `client/src/components/ui/RadioGroup.tsx` untouched (within wave isolation) and styled the merge dialog's card rows in `Payees.tsx` with `[&_label]` utility classes on the row wrapper.
+- Added `useCanSave()` and `<SavingPausedHint />` to `ApplyRulesModal.tsx` (previously missing) to satisfy Task 2 and `CLAUDE.md` §Client, with e2e coverage in `connection.spec.ts`.
+- Centralised React Aria toggle clicking in `e2e/tests/fixtures.ts` (`toggleTarget` / `setToggle`) instead of duplicating `ancestor::label[1]` across specs.
 
 ## Deviations from Plan
 
@@ -172,28 +209,34 @@ In `e2e/tests/payees.spec.ts`:
 **1. [Rule 2 - Missing Critical] Added `useCanSave` and `<SavingPausedHint />` to `ApplyRulesModal.tsx`**
 - **Found during:** Task 2 (`ApplyRulesModal.tsx`)
 - **Issue:** Task 2 stated "keep the apply button on useCanSave and SavingPausedHint", and `CLAUDE.md` §Client requires save actions to respect connection state, but `ApplyRulesModal.tsx` did not previously wire `useCanSave` or render `<SavingPausedHint />`.
-- **Fix:** Imported `useCanSave` and `SavingPausedHint`, rendered `<SavingPausedHint />` beside the modal footer buttons, and added `!canSave` to the Apply button's `disabled` condition.
-- **Files modified:** `client/src/components/rules/ApplyRulesModal.tsx`
-- **Verification:** `npm run build --prefix client`, `npm --prefix lint run lint`, `npm test --prefix client` all pass.
-- **Committed in:** `a22da41c` (part of Task 2 commit)
+- **Fix:** Imported `useCanSave` and `SavingPausedHint`, rendered `<SavingPausedHint />` beside the modal footer buttons, added `!canSave` to the Apply button's `disabled` condition, and added e2e coverage in `e2e/tests/connection.spec.ts`.
+- **Files modified:** `client/src/components/rules/ApplyRulesModal.tsx`, `e2e/tests/connection.spec.ts`
+- **Verification:** `connection.spec.ts` (7/7), `npm run build --prefix client`, `npm --prefix lint run lint`, `npm test --prefix client` all pass.
+- **Committed in:** `a22da41c` (implementation), `bbe57f85` (test)
+
+**2. [Orchestrator review directive] Extended e2e fixes to `fixtures.ts`, `first-run.spec.ts`, `phone-native.spec.ts`, `rules.spec.ts`, and `connection.spec.ts`**
+- **Found during:** Independent review (`03-06-REVIEW.md`, CR-01, WR-01, WR-06, WR-07)
+- **Issue:** Leaving `phone-native.spec.ts` and `rules.spec.ts:61` unfixed broke downstream verification gates and left must-have 5 red.
+- **Fix:** Added shared `toggleTarget`/`setToggle` in `e2e/tests/fixtures.ts` and updated all affected specs per orchestrator instructions.
+- **Committed in:** `b21d1051`, `74f6e39a`, `bbe57f85`, `93d5eb69`
 
 ---
 
-**Total deviations:** 1 auto-fixed (1 Rule 2)
-**Impact on plan:** Necessary for offline/paused-saving correctness and CLAUDE.md compliance. No scope creep.
+**Total deviations:** 2 (1 Rule 2 auto-fix, 1 orchestrator review directive)
+**Impact on plan:** All must-haves (1–5) are now green on desktop and phone with zero unverified claims.
 
 ## Issues Encountered
 
 - Running `npm ci` in `client/`, `server/`, `e2e/`, and `lint/` was required inside the fresh git worktree before builds, lint, and Playwright tests could execute (obeying `.npmrc` `ignore-scripts=true` and existing lockfiles).
-- React Aria's visually hidden `<input>` inside `CheckboxButton` and `RadioButton` causes Playwright's `.check()` / `.uncheck()` to fail hit-testing against `<span aria-hidden="true">`. Resolved in `e2e/tests/payees.spec.ts` using the repo's established `ancestor::label[1]` click helper (`first-run.spec.ts:18`), and documented for 03-07 (`rules.spec.ts:61`) and 03-15 (`phone-native.spec.ts:309,310,314`).
+- React Aria's visually hidden `<input>` inside `CheckboxButton`, `RadioButton`, and `SwitchButton` causes Playwright's `.check()` / `.uncheck()` to time out against `<span aria-hidden="true">`. Solved cleanly with one shared helper (`toggleTarget` / `setToggle`) in `e2e/tests/fixtures.ts`.
 
 ## Verification Results
 
 - `grep -c '^Reconcile: match$' .planning/phases/03-screens-on-shared-controls/03-01-SUMMARY.md` → `1` (precondition met)
 - `perl` raw-input check on `client/src/pages/Payees.tsx` → `0` (was 8)
 - `perl` raw-input check on `client/src/pages/Rules.tsx client/src/components/rules/ApplyRulesModal.tsx` → `0` (was 3)
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix e2e test -- --project=desktop tests/payees.spec.ts tests/review-payees.spec.ts` → **15 passed**
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix e2e test -- --project=desktop tests/rules.spec.ts` → **3 passed, 1 failed at line 61** (prohibited from editing `rules.spec.ts`; recorded under `## For 03-07`)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix e2e test -- --project=desktop tests/payees.spec.ts tests/review-payees.spec.ts tests/rules.spec.ts tests/first-run.spec.ts tests/connection.spec.ts` → **34 passed**
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix e2e test -- --project=phone tests/phone/phone-native.spec.ts -g "uses cards with a menu"` → **1 passed**
 - `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm run build --prefix client` → **passed** (`tsc -b && vite build`)
 - `cd e2e && PATH=/opt/homebrew/opt/node@24/bin:$PATH npx tsc --noEmit` → **passed**
 - `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm test --prefix client` → **93 files / 866 tests passed**
@@ -206,16 +249,15 @@ None - no external service configuration required.
 
 ## Next Phase Readiness
 
-- Payees, payee detail, Rules search, and ApplyRulesModal are ready for G2 completion.
-- Plan 03-07 can proceed to migrate `RuleEditorModal.tsx` and `OptionPicker.tsx` and update `e2e/tests/rules.spec.ts:61` alongside its rule-editor selector updates.
-- Plan 03-15 should update `e2e/tests/phone/phone-native.spec.ts:309,310,314` when running the phone e2e suite.
+- Payees, payee detail, Rules search, and ApplyRulesModal are complete and verified across desktop and phone projects.
+- Plan 03-07 can proceed to migrate `RuleEditorModal.tsx` and `OptionPicker.tsx` and reuse `setToggle` from `e2e/tests/fixtures.ts`.
 
 ## Self-Check: PASSED
 
-- Files verified on disk: `client/src/pages/Payees.tsx`, `client/src/pages/Rules.tsx`, `client/src/components/rules/ApplyRulesModal.tsx`, `e2e/tests/payees.spec.ts`, `.planning/phases/03-screens-on-shared-controls/03-06-SUMMARY.md`.
-- Commits verified in worktree branch `worktree-agent-p0306-a1` ancestry: `8ac98af8` (Task 1), `a22da41c` (Task 2).
-- `e2e/tests/rules.spec.ts`, `.planning/STATE.md`, `.planning/ROADMAP.md`, and `client/src/components/ui/*` untouched.
-- No stubs, placeholders, or new threat surface introduced.
+- Files verified on disk: `client/src/pages/Payees.tsx`, `client/src/pages/Rules.tsx`, `client/src/components/rules/ApplyRulesModal.tsx`, `e2e/tests/fixtures.ts`, `e2e/tests/first-run.spec.ts`, `e2e/tests/payees.spec.ts`, `e2e/tests/phone/phone-native.spec.ts`, `e2e/tests/rules.spec.ts`, `e2e/tests/connection.spec.ts`, `.planning/phases/03-screens-on-shared-controls/03-06-REVIEW.md`, `.planning/phases/03-screens-on-shared-controls/03-06-SUMMARY.md`.
+- Commits verified in worktree branch `worktree-agent-p0306-a1` ancestry: `8ac98af8`, `a22da41c`, `147c26f6`, `b21d1051`, `477239e6`, `74f6e39a`, `bbe57f85`, `93d5eb69`.
+- `.planning/STATE.md`, `.planning/ROADMAP.md`, and `client/src/components/ui/*` untouched.
+- No stubs, placeholders, skips, sleeps, or new threat surface introduced.
 
 ---
 *Phase: 03-screens-on-shared-controls*
