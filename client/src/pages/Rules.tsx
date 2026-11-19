@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Copy, GripVertical, Pencil, Play, Plus, Search, Trash2, Wand2 } from 'lucide-react';
+import { Copy, GripVertical, Pencil, Play, Plus, Search, Trash2, Wand2, X } from 'lucide-react';
 import {
   DndContext,
   closestCenter,
@@ -24,6 +24,7 @@ import { useRuleLookups } from '../components/rules/useRuleLookups';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { useModalValue } from '../components/ui/Modal';
 import { Button } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
 import { EmptyState } from '../components/ui/EmptyState';
 import { QueryProblem, loadFailed } from '../components/ui/QueryProblem';
 import { useOpenFromLink } from '../hooks/useOpenFromLink';
@@ -289,14 +290,27 @@ export default function RulesPage() {
               <div className="relative max-md:w-full">
                 <Search
                   size={14}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-tertiary"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-tertiary"
                 />
-                <input
+                <Input
+                  fieldSize="sm"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search rules…"
-                  className="w-44 max-md:w-full pl-8 pr-3 py-1.5 text-sm border border-border rounded-full bg-surface text-text focus:outline-none focus:ring-1 focus:ring-brand-600 focus:border-brand-600"
+                  aria-label="Search rules"
+                  className="w-44 max-md:w-full pl-8 pr-8 max-md:pr-11"
                 />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch('')}
+                    aria-label="Clear search"
+                    className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center justify-center md:h-8 md:w-8 max-md:min-h-11 max-md:min-w-11 text-text-tertiary hover:text-text-secondary cursor-pointer"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
               </div>
             )}
             <Button
