@@ -1,4 +1,4 @@
-import { test, expect, open, isoDay, thisMonth } from './fixtures';
+import { test, expect, open, isoDay, thisMonth, typeAmount } from './fixtures';
 
 for (const phone of [false, true])
   test(`review card setup, funded purchases, repayments and debt funding${phone ? ' on phone' : ''}`, async ({
@@ -181,4 +181,63 @@ test('debt funding waits for the selected month before reading its existing assi
   } finally {
     release();
   }
+});
+
+test('card payment amount fields format on blur and mark unreadable text immediately', async ({
+  page,
+  api,
+}) => {
+  await api.createAccount('Cash', 100_000);
+  const card = await api.createAccount('Daily card', -50_000, 'credit');
+  await open(page, '/budget');
+
+  // Initial card payment funding in setup modal
+  await page.getByRole('button', { name: 'Review Daily card setup' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Review card payment funding' });
+  const initial = dialog.getByRole('textbox', { name: 'Initial card payment funding' });
+  await typeAmount(initial, '200');
+  await expect(initial).toHaveValue('$200');
+
+  await typeAmount(initial, 'abc');
+  await expect(initial).toHaveValue('abc');
+  await expect(initial).toHaveAttribute('aria-invalid', 'true');
+  await expect(dialog.getByRole('alert')).toContainText("That isn't an amount.");
+  await expect(dialog.getByRole('button', { name: 'Preview card setup' })).toBeDisabled();
+
+  await typeAmount(initial, '200');
+  await expect(initial).toHaveValue('$200');
+  await dialog.getByRole('button', { name: 'Preview card setup' }).click();
+  await expect(dialog.getByRole('status')).toContainText('Payment reserve: $200');
+  await dialog.getByRole('button', { name: 'Enable payment funding' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Additional payment funding in Fund debt form
+  const position = page.getByTestId('card-payment').filter({ hasText: 'Daily card' });
+  await position.getByRole('button', { name: 'Fund debt' }).click();
+  const extra = position.getByRole('textbox', { name: 'Additional funding for Daily card' });
+  await typeAmount(extra, '50');
+  await expect(extra).toHaveValue('$50');
+
+  await typeAmount(extra, 'abc');
+  await expect(extra).toHaveValue('abc');
+  await expect(extra).toHaveAttribute('aria-invalid', 'true');
+  await expect(position.getByRole('alert')).toContainText("That isn't an amount.");
+  await expect(position.getByRole('button', { name: 'Preview funding' })).toBeDisabled();
+
+  await typeAmount(extra, '50');
+  await position.getByRole('button', { name: 'Preview funding' }).click();
+  await expect(position.getByRole('status')).toContainText(
+    'Payment availability after assignment: $250',
+  );
+  await position.getByRole('button', { name: 'Assign payment funds' }).click();
+  await expect(position).toContainText('Available for payment: $250');
+  const groups = await api.call('GET', `/budget/${thisMonth()}`);
+  const paymentCat = (await api.call('GET', `/budget/${thisMonth()}/summary`)).cards.find(
+    (c: { accountId: string }) => c.accountId === card.id,
+  );
+  expect(
+    groups
+      .flatMap((g: { categories: { id: string; budgeted: number }[] }) => g.categories)
+      .find((c: { id: string }) => c.id === paymentCat.categoryId).budgeted,
+  ).toBe(25_000);
 });

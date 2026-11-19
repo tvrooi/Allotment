@@ -1,18 +1,16 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { format, parseISO } from 'date-fns';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import { Checkbox } from '../ui/Checkbox';
+import { CurrencyInput } from '../ui/CurrencyInput';
+import { Label } from '../ui/Label';
+import { AmountFields, useAmountValidity } from '../ui/amountValidity';
 import { BulkPreview } from './BulkPreview';
 import { useCategoryHistory, useSetCategoryNote } from '../../hooks/useBudget';
 import { useCanSave } from '../../hooks/useConnection';
 import { SavingPausedHint } from '../connection/SavingPausedHint';
-import {
-  centsToInput,
-  formatCurrency,
-  amountPlaceholder,
-  UNREADABLE_AMOUNT,
-} from '../../utils/currency';
-import { assignmentToInput, readAmountExpression } from '../../utils/amountExpression';
+import { formatCurrency } from '../../utils/currency';
 import { NoteField } from './NoteField';
 import type { BudgetCategory } from '../../types';
 
@@ -70,32 +68,29 @@ function SheetBody({
   onSave,
   onApplyBulk,
 }: Omit<Props, 'category'> & { category: BudgetCategory }) {
-  const [raw, setRaw] = useState(assignmentToInput(category.budgeted));
+  const [cents, setCents] = useState(category.budgeted);
+  // Live parsed amount (or null while unreadable), so Enter submits without waiting for blur
+  const [draft, setDraft] = useState<number | null>(category.budgeted);
+  const [version, setVersion] = useState(0);
   const [allYear, setAllYear] = useState(false);
   const [review, setReview] = useState<number | null>(null);
-  // Shown after Save with text that isn't an amount, until the text changes
-  const [invalid, setInvalid] = useState(false);
   // The sheet closes once the server has saved; a refused amount stays here with its reason
   const [saving, setSaving] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
+  const { allValid, report } = useAmountValidity();
+  const amountId = useId();
   const { data: history } = useCategoryHistory(category.id, month);
   const canSave = useCanSave();
   const setNote = useSetCategoryNote();
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!canSave || saving) return;
-    // A sum (100+50) is worked out; a minus sign means what it does on a desktop (BUD-05)
-    const cents = readAmountExpression(raw);
-    if (cents === null) {
-      setInvalid(true);
-      return;
-    }
+    if (!canSave || saving || !allValid || draft === null) return;
     // Twelve months are only overwritten after their preview is reviewed below.
-    if (allYear) return setReview(cents);
+    if (allYear) return setReview(draft);
     setSaving(true);
     setRefused(null);
-    const reason = await onSave(category.id, cents);
+    const reason = await onSave(category.id, draft);
     setSaving(false);
     if (reason === null) onClose();
     else setRefused(reason);
@@ -107,104 +102,107 @@ function SheetBody({
   ].filter((s): s is { label: string; cents: number } => !!s.cents);
 
   return (
-    <form onSubmit={save} className="grid gap-4">
-      <p className="text-sm text-text-secondary">{format(parseISO(`${month}-01`), 'MMMM yyyy')}</p>
-      <label className="grid gap-1">
-        <span className="text-sm font-medium text-text-secondary">
-          {isIncome ? 'Expected' : 'Assigned'}
-        </span>
-        <input
-          autoFocus
-          type="text"
-          inputMode="decimal"
-          aria-label={`Assigned to ${category.name}`}
-          value={raw}
-          onChange={(e) => {
-            setRaw(e.target.value);
-            setInvalid(false);
-            setRefused(null);
-          }}
-          readOnly={saving}
-          placeholder={amountPlaceholder()}
-          aria-invalid={invalid || undefined}
-          aria-describedby={invalid ? 'planned-amount-hint' : undefined}
-          className={`w-full rounded-md border bg-surface px-3 py-2.5 text-right tabular-nums text-text focus:outline-none focus:ring-1 ${
-            invalid
-              ? 'border-negative focus:border-negative focus:ring-negative'
-              : 'border-border focus:border-brand-600 focus:ring-brand-600'
-          }`}
-        />
-        {invalid && (
-          <span id="planned-amount-hint" role="alert" className="text-xs text-negative">
-            {UNREADABLE_AMOUNT}
-          </span>
-        )}
-      </label>
-
-      {suggestions.length > 0 && (
-        <div className="grid grid-cols-2 gap-2">
-          {suggestions.map((s) => (
-            <button
-              key={s.label}
-              type="button"
-              onClick={() => setRaw(centsToInput(s.cents))}
-              className="min-h-11 rounded-lg bg-surface-alt px-3 py-2 text-left"
-            >
-              <span className="block text-sm font-semibold tabular-nums text-text">
-                {formatCurrency(s.cents)}
-              </span>
-              <span className="block text-xs text-text-tertiary">{s.label}</span>
-            </button>
-          ))}
+    <AmountFields report={report}>
+      <form onSubmit={save} className="grid gap-4">
+        <p className="text-sm text-text-secondary">
+          {format(parseISO(`${month}-01`), 'MMMM yyyy')}
+        </p>
+        <div className="grid gap-1">
+          <Label htmlFor={amountId}>{isIncome ? 'Expected' : 'Assigned'}</Label>
+          <CurrencyInput
+            key={version}
+            id={amountId}
+            value={cents}
+            onChange={(next) => {
+              setCents(next);
+              setDraft(next);
+            }}
+            onTextChange={(next) => {
+              setDraft(next);
+              setRefused(null);
+            }}
+            expression
+            allowNegative
+            autoFocus
+            readOnly={saving}
+            aria-busy={saving || undefined}
+            aria-label={`Assigned to ${category.name}`}
+            className="text-right tabular-nums max-md:text-base"
+          />
         </div>
-      )}
 
-      <label className="flex min-h-11 items-center gap-3 text-sm text-text">
-        <input
-          type="checkbox"
+        {suggestions.length > 0 && (
+          <div className="grid grid-cols-2 gap-2">
+            {suggestions.map((s) => (
+              <button
+                key={s.label}
+                type="button"
+                onClick={() => {
+                  setCents(s.cents);
+                  setDraft(s.cents);
+                  setVersion((v) => v + 1);
+                  setRefused(null);
+                }}
+                className="min-h-11 rounded-lg bg-surface-alt px-3 py-2 text-left"
+              >
+                <span className="block text-sm font-semibold tabular-nums text-text">
+                  {formatCurrency(s.cents)}
+                </span>
+                <span className="block text-xs text-text-tertiary">{s.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <Checkbox
           checked={allYear}
-          onChange={(e) => {
-            setAllYear(e.target.checked);
+          onCheckedChange={(checked) => {
+            setAllYear(checked);
             setReview(null);
           }}
-          className="h-5 w-5 accent-brand-600"
+          className="items-center gap-3"
+        >
+          Use this amount for the next 12 months
+        </Checkbox>
+
+        {review !== null && (
+          <BulkPreview
+            categoryId={category.id}
+            cents={review}
+            month={month}
+            onCancel={() => setReview(null)}
+            onConfirm={(expected) => {
+              onApplyBulk(category.id, review, expected);
+              onClose();
+            }}
+          />
+        )}
+
+        <NoteField
+          label={`Note for ${category.name}`}
+          note={category.note ?? ''}
+          onSave={(note) => setNote.mutateAsync({ categoryId: category.id, note })}
         />
-        Use this amount for the next 12 months
-      </label>
 
-      {review !== null && (
-        <BulkPreview
-          categoryId={category.id}
-          cents={review}
-          month={month}
-          onCancel={() => setReview(null)}
-          onConfirm={(expected) => {
-            onApplyBulk(category.id, review, expected);
-            onClose();
-          }}
-        />
-      )}
-
-      <NoteField
-        label={`Note for ${category.name}`}
-        note={category.note ?? ''}
-        onSave={(note) => setNote.mutateAsync({ categoryId: category.id, note })}
-      />
-
-      {refused && (
-        <p role="status" className="text-sm text-negative">
-          Not saved. {refused}
-        </p>
-      )}
-      <SavingPausedHint />
-      <div className="flex gap-2">
-        <Button type="button" variant="secondary" className="min-h-11 flex-1" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit" className="min-h-11 flex-1" disabled={!canSave || saving}>
-          {saving ? 'Saving…' : 'Save'}
-        </Button>
-      </div>
-    </form>
+        {refused && (
+          <p role="status" className="text-sm text-negative">
+            Not saved. {refused}
+          </p>
+        )}
+        <SavingPausedHint />
+        <div className="flex gap-2">
+          <Button type="button" variant="secondary" className="min-h-11 flex-1" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            className="min-h-11 flex-1"
+            disabled={!canSave || saving || !allValid || draft === null}
+          >
+            {saving ? 'Saving…' : 'Save'}
+          </Button>
+        </div>
+      </form>
+    </AmountFields>
   );
 }

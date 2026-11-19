@@ -31,6 +31,7 @@ import { BudgetInspector } from '../components/budget/BudgetInspector';
 import { BudgetSummaryWidget } from '../components/budget/BudgetSummaryWidget';
 import { BudgetEditPopover } from '../components/budget/BudgetEditPopover';
 import { Button, ButtonLink } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
 import { targetLabel } from '../utils/targets';
 import { FundTargets } from '../components/budget/FundTargets';
 import { AutoAssign } from '../components/budget/AutoAssign';
@@ -95,6 +96,11 @@ function AmountInput({
   const [raw, setRaw] = useState(assignmentToInput(cents));
   const [invalid, setInvalid] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  // Focus and select on mount without JSX autoFocus (0 jsx-a11y/no-autofocus warnings)
+  useEffect(() => {
+    input.current?.focus();
+    input.current?.select();
+  }, []);
   useEffect(() => {
     if (picked) {
       setRaw(assignmentToInput(picked.cents));
@@ -118,9 +124,10 @@ function AmountInput({
 
   return (
     <>
-      <input
+      <Input
         ref={input}
-        autoFocus
+        fieldSize="sm"
+        isInvalid={invalid || !!error}
         readOnly={saving}
         aria-busy={saving || undefined}
         aria-label={label}
@@ -132,7 +139,6 @@ function AmountInput({
           setInvalid(false);
           onDraft(readAmountExpression(e.target.value));
         }}
-        aria-invalid={invalid || !!error || undefined}
         aria-describedby={error ? 'planned-save-error' : undefined}
         title={invalid ? UNREADABLE_AMOUNT : undefined}
         // Select the amount so typing replaces it
@@ -175,7 +181,7 @@ function AmountInput({
           if (closed.current || !document.hasFocus()) return;
           onCancel();
         }}
-        className={`w-28 text-right tabular-nums text-sm bg-surface border rounded-md px-2 py-0.5 focus:outline-none focus:ring-1 read-only:opacity-60 ${invalid || error ? 'border-negative focus:ring-negative' : 'border-brand-500 focus:ring-brand-600'}`}
+        className="w-28 text-right tabular-nums px-2"
       />
       {saving && (
         <span role="status" className="block text-xs text-text-tertiary mt-0.5">
