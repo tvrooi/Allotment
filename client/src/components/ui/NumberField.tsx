@@ -49,6 +49,19 @@ function parseDraft(
   return parsed === null ? { valid: false, value: null } : { valid: true, value: parsed };
 }
 
+function isValueInBounds(
+  value: number | null,
+  min: number,
+  max: number,
+  allowDecimal: boolean,
+  optional: boolean,
+): boolean {
+  if (value === null) return optional;
+  if (!Number.isFinite(value)) return false;
+  if (!allowDecimal && !Number.isInteger(value)) return false;
+  return value >= min && value <= max;
+}
+
 /**
  * Shared bounded number field (D-14), built from Field and Input. Keeps typed text as typed,
  * commits only values inside [min, max] (or null when optional and blank), shows its range
@@ -104,12 +117,15 @@ export function NumberField({
   }
 
   const parsed = parseDraft(draft.text, min, max, allowDecimal, optional);
-  const valid = parsed.valid;
-  const needsCommit = valid && !draft.committed;
+  const controlledValid = isValueInBounds(value, min, max, allowDecimal, optional);
+  // Both the typed draft and the controlled value the caller will submit must be inside bounds
+  // (e.g. a caller that rounded '3.146' to 3.15 becomes invalid if max tightens to 3.147).
+  const valid = parsed.valid && (!draft.committed || controlledValid);
+  const needsCommit = parsed.valid && !draft.committed;
   const pendingValue = parsed.valid ? parsed.value : null;
 
   // Keep Save disabled until a retained draft that became valid after a bound change has been
-  // published to the caller, so submitting can never send a stale controlled value.
+  // published to the caller, and while the controlled value is outside the active bounds.
   useReportAmountValidity(valid && draft.committed);
 
   const onChangeRef = useRef(onChange);

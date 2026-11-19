@@ -307,6 +307,41 @@ describe('NumberField', () => {
     mounted.unmount();
   });
 
+  it('disables Save when tightening a bound puts a rounded controlled value out of range (R2-CR-03)', () => {
+    let bps = 314;
+    const mounted = mountNumberField({
+      label: 'Goal growth % a year',
+      value: bps / 100,
+      onChange: (next) => {
+        if (next !== null) {
+          bps = Math.round(next * 100);
+          mounted.rerender({ value: bps / 100 });
+        }
+      },
+      min: -100,
+      max: 50,
+      allowDecimal: true,
+    });
+
+    // User types 3.146 -> caller rounds to 315 bps (3.15), draft stays '3.146'
+    mounted.type('3.146');
+    expect(bps / 100).toBe(3.15);
+    expect(mounted.input.props.value).toBe('3.146');
+    expect(mounted.allValid).toBe(true);
+
+    // Tightening max to 3.147 leaves draft 3.146 in range, but the controlled value 3.15 exceeds max
+    mounted.rerender({ max: 3.147 });
+    expect(bps / 100).toBe(3.15);
+    expect(mounted.allValid).toBe(false);
+    expect(mounted.field.isInvalid).toBe(true);
+
+    // Relaxing max to 3.15 brings the controlled value back into range
+    mounted.rerender({ max: 3.15 });
+    expect(mounted.allValid).toBe(true);
+    expect(mounted.field.isInvalid).toBe(false);
+    mounted.unmount();
+  });
+
   it('announces range errors with role="alert" while keeping aria-describedby linkage (WR-01)', () => {
     const validHtml = render({ value: 12, min: 1, max: 60 });
     expect(validHtml).not.toContain('role="alert"');
