@@ -178,7 +178,7 @@ test('every label in the account, goal, recurring and category forms points at i
   await page.getByRole('main').getByRole('button', { name: 'Add recurring' }).first().click();
   const recurring = page.getByRole('dialog', { name: 'Add recurring' });
   expect(await strayLabels(recurring)).toEqual([]);
-  await recurring.getByText('Start date', { exact: true }).click();
+  await recurring.getByText('Start date*', { exact: true }).click();
   await expect(
     recurring.getByRole('group', { name: 'Start date' }).getByRole('spinbutton').first(),
   ).toBeFocused();

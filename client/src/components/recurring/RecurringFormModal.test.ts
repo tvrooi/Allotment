@@ -66,4 +66,17 @@ describe('RecurringFormModal', () => {
     expect(html).toContain('Date flexibility');
     expect(html).toMatch(/<div[^>]* hidden=""[^>]*>[\s\S]*Date flexibility/);
   });
+
+  it('marks Start date as required on the shared DatePicker (WR-03)', () => {
+    const html = renderToStaticMarkup(
+      createElement(RecurringFormModal, {
+        isOpen: true,
+        onClose: () => {},
+        onSave: () => {},
+      }),
+    );
+
+    expect(html).toMatch(/>Start date<span aria-hidden="true"[^>]*>\*<\/span><\/span>/);
+    expect(html).toContain('aria-required="true"');
+  });
 });

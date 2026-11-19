@@ -64,7 +64,24 @@ test.describe('recurring', () => {
     );
     await chooseOption(dialog.getByRole('button', { name: 'Frequency' }), 'Monthly');
     await pickCombobox(page, dialog.getByRole('combobox', { name: 'Account' }), 'Checking');
+
+    // Clearing Start date shows the required line and disables Save (WR-03)
+    const startGroup = dialog.getByRole('group', { name: 'Start date', exact: true });
+    for (const type of ['day', 'month', 'year'] as const) {
+      const seg = startGroup.locator(`[data-type="${type}"]`);
+      await seg.click();
+      await expect(seg).toBeFocused();
+      for (let i = 0; i < 6 && (await seg.getAttribute('data-placeholder')) === null; i++) {
+        await seg.press('Backspace');
+      }
+      await expect(seg).toHaveAttribute('data-placeholder', 'true');
+    }
+    await dialog.getByRole('heading', { name: 'Add recurring' }).click();
+    await expect(dialog.getByText('Select Start date to continue', { exact: true })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Add recurring' })).toBeDisabled();
+
     await fillDate(dialog, 'Start date', isoDay(1));
+    await expect(dialog.getByText('Select Start date to continue')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Add recurring' }).click();
     await expect(dialog).toBeHidden();
 

@@ -335,6 +335,8 @@ export default function RecurringFormModal({ isOpen, onClose, onSave, editItem, 
               value={startDate}
               onChange={setStartDate}
               maxValue={endDate || undefined}
+              isRequired
+              isInvalid={!startDate}
             />
             <DatePicker
               label="End date"
