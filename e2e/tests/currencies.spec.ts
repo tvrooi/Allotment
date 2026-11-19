@@ -132,7 +132,12 @@ test('a purchase without a rate is flagged until one is added', async ({ page, a
   await expect(page.getByText('No rate').first()).toBeVisible();
 
   await open(page, '/settings?tab=currencies');
-  await chooseOption(page.getByRole('button', { name: /\bCurrency$/ }), 'GBP · British Pound');
+  // Scope to the Add rate form rather than relying on letter case against "Budget currency" (IN-04)
+  const rateForm = page.locator('form', { has: page.getByRole('button', { name: 'Add rate' }) });
+  const rateCurrency = rateForm.getByRole('button', { name: /Currency/i });
+  await expect(rateCurrency).toHaveAttribute('aria-haspopup', 'listbox');
+  await expect(rateCurrency).toHaveAttribute('aria-label', 'Currency');
+  await chooseOption(rateCurrency, 'GBP · British Pound');
   await page.getByRole('textbox', { name: /1 GBP in EUR/ }).fill('1,25');
   await page.getByRole('button', { name: 'Add rate' }).click();
   await expect(page.getByText('1 GBP = 1.25 EUR', { exact: true })).toBeVisible();

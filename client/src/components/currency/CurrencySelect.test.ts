@@ -109,3 +109,29 @@ describe('CurrencySelect width class (WR-02)', () => {
     expect(rootClasses(defaultWidth)).toContain('w-full');
   });
 });
+
+describe('CurrencySelect accessible name and label association (IN-04)', () => {
+  it('keeps aria-label "Currency" (or caller override) and places id on the control on desktop and phone', () => {
+    const desktop = renderToStaticMarkup(
+      createElement(CurrencySelect, { id: 'rate-currency', value: 'EUR', onChange: noop }),
+    );
+    expect(attr(trigger(desktop), 'aria-label')).toBe('Currency');
+    expect(attr(trigger(desktop), 'id')).toBe('rate-currency');
+
+    const budgetDesktop = renderToStaticMarkup(
+      createElement(CurrencySelect, {
+        value: 'EUR',
+        onChange: noop,
+        'aria-label': 'Budget currency',
+      }),
+    );
+    expect(attr(trigger(budgetDesktop), 'aria-label')).toBe('Budget currency');
+
+    screen.phone = true;
+    const phone = renderToStaticMarkup(
+      createElement(CurrencySelect, { id: 'rate-currency', value: 'EUR', onChange: noop }),
+    );
+    expect(attr(select(phone), 'aria-label')).toBe('Currency');
+    expect(attr(select(phone), 'id')).toBe('rate-currency');
+  });
+});
