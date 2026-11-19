@@ -1,186 +1,19 @@
-import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
+import { createElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
-type EffectEntry = {
-  deps: readonly unknown[] | undefined;
-  cleanup?: (() => void) | void;
-};
-
-// Lightweight React hook runner used only while mountNumberField is active; all renderToStaticMarkup
-// tests run against unmodified React hooks.
-const hooks = vi.hoisted(() => {
-  const state = {
-    active: false,
-    rendering: false,
-    renderChanged: false,
-    postEffectDirty: false,
-    cursor: 0,
-    slots: [] as unknown[],
-    effects: new Map<number, EffectEntry>(),
-    pendingEffects: [] as Array<{ index: number; fn: () => void | (() => void); deps?: readonly unknown[] }>,
-    report: null as ((field: string, valid: boolean) => void) | null,
-  };
-  return state;
-});
+import { findElement, mountComponent, resetHookHarness } from './hookTestHarness';
 
 vi.mock('react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react')>();
-  return {
-    ...actual,
-    useState<T>(initial: T | (() => T)) {
-      if (!hooks.active) return actual.useState(initial);
-      const index = hooks.cursor++;
-      if (!(index in hooks.slots)) {
-        hooks.slots[index] = typeof initial === 'function' ? (initial as () => T)() : initial;
-      }
-      const setState = (next: T | ((prev: T) => T)) => {
-        const prev = hooks.slots[index] as T;
-        const resolved = typeof next === 'function' ? (next as (p: T) => T)(prev) : next;
-        if (!Object.is(prev, resolved)) {
-          hooks.slots[index] = resolved;
-          if (hooks.rendering) hooks.renderChanged = true;
-          else hooks.postEffectDirty = true;
-        }
-      };
-      return [hooks.slots[index] as T, setState] as const;
-    },
-    useRef<T>(initial: T) {
-      if (!hooks.active) return actual.useRef(initial);
-      const index = hooks.cursor++;
-      if (!(index in hooks.slots)) hooks.slots[index] = { current: initial };
-      return hooks.slots[index] as { current: T };
-    },
-    useEffect(fn: () => void | (() => void), deps?: readonly unknown[]) {
-      if (!hooks.active) return actual.useEffect(fn, deps);
-      const index = hooks.cursor++;
-      hooks.pendingEffects.push({ index, fn, deps });
-    },
-    useId() {
-      if (!hooks.active) return actual.useId();
-      const index = hooks.cursor++;
-      if (!(index in hooks.slots)) hooks.slots[index] = `:h${index}:`;
-      return hooks.slots[index] as string;
-    },
-    useContext<T>(ctx: Parameters<typeof actual.useContext<T>>[0]) {
-      if (!hooks.active) return actual.useContext(ctx);
-      return hooks.report as T;
-    },
-  };
+  const { patchReactHooks } = await import('./hookTestHarness');
+  return patchReactHooks(actual);
 });
 
 import { NumberField } from './NumberField';
 
 afterEach(() => {
-  hooks.active = false;
-  hooks.slots = [];
-  hooks.effects.clear();
-  hooks.pendingEffects = [];
-  hooks.report = null;
+  resetHookHarness();
 });
-
-function depsChanged(prev: readonly unknown[] | undefined, next: readonly unknown[] | undefined) {
-  if (!prev || !next || prev.length !== next.length) return true;
-  return next.some((v, i) => !Object.is(v, prev[i]));
-}
-
-function findInputElement(node: ReactNode): ReactElement<{
-  value: string;
-  onChange: (e: { target: { value: string } }) => void;
-}> {
-  if (Array.isArray(node)) {
-    for (const child of node) {
-      try {
-        return findInputElement(child);
-      } catch {
-        // continue
-      }
-    }
-  }
-  if (isValidElement(node)) {
-    const props = node.props as { value?: unknown; onChange?: unknown; children?: ReactNode };
-    if (typeof props.value === 'string' && typeof props.onChange === 'function') {
-      return node as ReactElement<{
-        value: string;
-        onChange: (e: { target: { value: string } }) => void;
-      }>;
-    }
-    if (props.children !== undefined) return findInputElement(props.children);
-  }
-  throw new Error('Input element not found');
-}
-
-function mountNumberField(initialProps: Props) {
-  hooks.slots = [];
-  hooks.effects.clear();
-  hooks.pendingEffects = [];
-  const invalidFields = new Set<string>();
-  hooks.report = (field, valid) => {
-    if (valid) invalidFields.delete(field);
-    else invalidFields.add(field);
-  };
-
-  let props = initialProps;
-  let tree: ReactElement<{ isInvalid?: boolean; errorMessage?: ReactNode; children?: ReactNode }>;
-
-  const renderOnce = () => {
-    hooks.active = true;
-    try {
-      for (let pass = 0; pass < 10; pass++) {
-        hooks.cursor = 0;
-        hooks.renderChanged = false;
-        hooks.pendingEffects = [];
-        hooks.rendering = true;
-        tree = NumberField(props) as typeof tree;
-        hooks.rendering = false;
-        if (!hooks.renderChanged) break;
-      }
-      const queued = hooks.pendingEffects;
-      hooks.pendingEffects = [];
-      hooks.postEffectDirty = false;
-      for (const eff of queued) {
-        const prev = hooks.effects.get(eff.index);
-        if (!prev || depsChanged(prev.deps, eff.deps)) {
-          prev?.cleanup?.();
-          hooks.effects.set(eff.index, { deps: eff.deps, cleanup: eff.fn() });
-        }
-      }
-    } finally {
-      hooks.active = false;
-    }
-  };
-
-  const renderTree = () => {
-    renderOnce();
-    for (let i = 0; i < 5 && hooks.postEffectDirty; i++) renderOnce();
-  };
-
-  renderTree();
-
-  return {
-    get field() {
-      return tree.props;
-    },
-    get input() {
-      return findInputElement(tree);
-    },
-    get allValid() {
-      return invalidFields.size === 0;
-    },
-    type(nextText: string) {
-      this.input.props.onChange({ target: { value: nextText } });
-      renderTree();
-    },
-    rerender(nextProps: Partial<Props>) {
-      props = { ...props, ...nextProps };
-      renderTree();
-    },
-    unmount() {
-      for (const entry of hooks.effects.values()) entry.cleanup?.();
-      hooks.effects.clear();
-    },
-  };
-}
 
 type Props = Parameters<typeof NumberField>[0];
 
@@ -198,6 +31,48 @@ const render = (overrides: Partial<Props> = {}) =>
 
 const inputTag = (html: string) => html.match(/<input([^>]*)>/)?.[1] ?? '';
 const attr = (tag: string, name: string) => tag.match(new RegExp(` ${name}="([^"]*)"`, 'i'))?.[1];
+
+type InputElProps = {
+  value: string;
+  onChange: (e: { target: { value: string } }) => void;
+  onBlur?: () => void;
+};
+
+type FieldElProps = {
+  isInvalid?: boolean;
+  errorMessage?: ReactNode;
+  children?: ReactNode;
+};
+
+function mountNumberField(initialProps: Props) {
+  const mounted = mountComponent<Props>((props) => NumberField(props), initialProps);
+  return {
+    get field() {
+      return (mounted.tree as ReactElement<FieldElProps>).props;
+    },
+    get input() {
+      return findElement<InputElProps>(
+        mounted.tree,
+        (el) => typeof el.props.value === 'string' && typeof el.props.onChange === 'function',
+      );
+    },
+    get allValid() {
+      return mounted.allValid;
+    },
+    type(nextText: string) {
+      mounted.act(() => this.input.props.onChange({ target: { value: nextText } }));
+    },
+    blur() {
+      mounted.act(() => this.input.props.onBlur?.());
+    },
+    rerender(nextProps: Partial<Props>) {
+      mounted.rerender(nextProps);
+    },
+    unmount() {
+      mounted.unmount();
+    },
+  };
+}
 
 describe('NumberField', () => {
   it('renders a numeric text input with label, value and no aria-invalid in bounds', () => {

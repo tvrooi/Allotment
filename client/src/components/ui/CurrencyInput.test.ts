@@ -1,113 +1,18 @@
-import {
-  createElement,
-  createRef,
-  isValidElement,
-  type ForwardedRef,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { createElement, createRef, type ForwardedRef, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UNREADABLE_AMOUNT, type AmountStyle } from '../../utils/currency';
-
-type EffectEntry = {
-  deps: readonly unknown[] | undefined;
-  cleanup?: (() => void) | void;
-};
-
-type CallbackEntry = {
-  deps: readonly unknown[] | undefined;
-  fn: unknown;
-};
-
-const hooks = vi.hoisted(() => ({
-  active: false,
-  rendering: false,
-  renderChanged: false,
-  postEffectDirty: false,
-  cursor: 0,
-  slots: [] as unknown[],
-  callbacks: new Map<number, CallbackEntry>(),
-  effects: new Map<number, EffectEntry>(),
-  pendingEffects: [] as Array<{
-    index: number;
-    fn: () => void | (() => void);
-    deps?: readonly unknown[];
-  }>,
-  report: null as ((field: string, valid: boolean) => void) | null,
-}));
+import {
+  findElement,
+  mountComponent,
+  resetHookHarness,
+  type RefCallback,
+} from './hookTestHarness';
 
 vi.mock('react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react')>();
-  const depsChanged = (
-    prev: readonly unknown[] | undefined,
-    next: readonly unknown[] | undefined,
-  ) => {
-    if (!prev || !next || prev.length !== next.length) return true;
-    return next.some((v, i) => !Object.is(v, prev[i]));
-  };
-  return {
-    ...actual,
-    useState<T>(initial: T | (() => T)) {
-      if (!hooks.active) return actual.useState(initial);
-      const index = hooks.cursor++;
-      if (!(index in hooks.slots)) {
-        hooks.slots[index] = typeof initial === 'function' ? (initial as () => T)() : initial;
-      }
-      const setState = (next: T | ((prev: T) => T)) => {
-        const prev = hooks.slots[index] as T;
-        const resolved = typeof next === 'function' ? (next as (p: T) => T)(prev) : next;
-        if (!Object.is(prev, resolved)) {
-          hooks.slots[index] = resolved;
-          if (hooks.rendering) hooks.renderChanged = true;
-          else hooks.postEffectDirty = true;
-        }
-      };
-      return [hooks.slots[index] as T, setState] as const;
-    },
-    useRef<T>(initial: T) {
-      if (!hooks.active) return actual.useRef(initial);
-      const index = hooks.cursor++;
-      if (!(index in hooks.slots)) hooks.slots[index] = { current: initial };
-      return hooks.slots[index] as { current: T };
-    },
-    useCallback<T extends (...args: never[]) => unknown>(fn: T, deps: readonly unknown[]) {
-      if (!hooks.active) return actual.useCallback(fn, deps);
-      const index = hooks.cursor++;
-      const prev = hooks.callbacks.get(index);
-      if (!prev || depsChanged(prev.deps, deps)) {
-        hooks.callbacks.set(index, { deps, fn });
-        return fn;
-      }
-      return prev.fn as T;
-    },
-    useEffect(fn: () => void | (() => void), deps?: readonly unknown[]) {
-      if (!hooks.active) return actual.useEffect(fn, deps);
-      const index = hooks.cursor++;
-      hooks.pendingEffects.push({ index, fn, deps });
-    },
-    useId() {
-      if (!hooks.active) return actual.useId();
-      const index = hooks.cursor++;
-      if (!(index in hooks.slots)) hooks.slots[index] = `:c${index}:`;
-      return hooks.slots[index] as string;
-    },
-    useContext<T>(ctx: Parameters<typeof actual.useContext<T>>[0]) {
-      if (!hooks.active) return actual.useContext(ctx);
-      return hooks.report as T;
-    },
-    useSyncExternalStore<T>(
-      subscribe: (onStoreChange: () => void) => () => void,
-      getSnapshot: () => T,
-      getServerSnapshot?: () => T,
-    ) {
-      if (!hooks.active) return actual.useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-      return getSnapshot();
-    },
-    useDebugValue(value: unknown, format?: (v: unknown) => unknown) {
-      if (!hooks.active) return actual.useDebugValue(value, format);
-    },
-  };
+  const { patchReactHooks } = await import('./hookTestHarness');
+  return patchReactHooks(actual);
 });
 
 const AU_STYLE = vi.hoisted(
@@ -131,16 +36,13 @@ import { CurrencyInput, readMoneyText } from './CurrencyInput';
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  hooks.active = false;
-  hooks.slots = [];
-  hooks.callbacks.clear();
-  hooks.effects.clear();
-  hooks.pendingEffects = [];
-  hooks.report = null;
+  resetHookHarness();
 });
 
+type Props = Parameters<typeof CurrencyInput>[0];
+
 type InputElProps = {
-  ref?: (node: HTMLInputElement | null) => void | (() => void);
+  ref?: RefCallback;
   value: string;
   readOnly?: boolean;
   'aria-invalid'?: boolean;
@@ -149,43 +51,14 @@ type InputElProps = {
   onChange: (e: { target: HTMLInputElement }) => void;
 };
 
-function findInput(node: ReactNode): ReactElement<InputElProps> {
-  if (Array.isArray(node)) {
-    for (const child of node) {
-      try {
-        return findInput(child);
-      } catch {
-        // continue
-      }
-    }
-  }
-  if (isValidElement(node)) {
-    if (node.type === 'input') return node as ReactElement<InputElProps>;
-    const children = (node.props as { children?: ReactNode }).children;
-    if (children !== undefined) return findInput(children);
-  }
-  throw new Error('input element not found');
-}
-
-function depsDiffer(prev: readonly unknown[] | undefined, next: readonly unknown[] | undefined) {
-  if (!prev || !next || prev.length !== next.length) return true;
-  return next.some((v, i) => !Object.is(v, prev[i]));
-}
+const findInput = (tree: ReactNode) =>
+  findElement<InputElProps>(tree, (el) => el.type === 'input');
 
 function mountCurrencyInput(
   initialProps: Props,
   forwardedRef: ForwardedRef<HTMLInputElement> = null,
 ) {
   vi.stubGlobal('requestAnimationFrame', () => 0);
-  hooks.slots = [];
-  hooks.callbacks.clear();
-  hooks.effects.clear();
-  hooks.pendingEffects = [];
-  const invalidFields = new Set<string>();
-  hooks.report = (field, valid) => {
-    if (valid) invalidFields.delete(field);
-    else invalidFields.add(field);
-  };
 
   let customValidity = '';
   const fakeDomInput = {
@@ -197,114 +70,52 @@ function mountCurrencyInput(
     }),
   } as unknown as HTMLInputElement;
 
-  let props = initialProps;
-  let ref = forwardedRef;
-  let tree: ReactNode;
-  let attachedRefFn: InputElProps['ref'];
-  let refCleanup: (() => void) | undefined;
-
   const renderFn = (
     CurrencyInput as unknown as {
       render: (p: Props, r: ForwardedRef<HTMLInputElement>) => ReactNode;
     }
   ).render;
 
-  const detachRef = () => {
-    if (refCleanup) {
-      const fn = refCleanup;
-      refCleanup = undefined;
-      fn();
-    } else if (attachedRefFn) {
-      attachedRefFn(null);
-    }
-    attachedRefFn = undefined;
-  };
-
-  const syncRef = (nextRefFn: InputElProps['ref']) => {
-    if (nextRefFn === attachedRefFn) return;
-    detachRef();
-    attachedRefFn = nextRefFn;
-    if (attachedRefFn) {
-      const ret = attachedRefFn(fakeDomInput);
-      if (typeof ret === 'function') refCleanup = ret;
-    }
-  };
-
-  const renderOnce = () => {
-    hooks.active = true;
-    try {
-      for (let pass = 0; pass < 10; pass++) {
-        hooks.cursor = 0;
-        hooks.renderChanged = false;
-        hooks.pendingEffects = [];
-        hooks.rendering = true;
-        tree = renderFn(props, ref);
-        hooks.rendering = false;
-        if (!hooks.renderChanged) break;
-      }
-      const el = findInput(tree);
-      fakeDomInput.value = el.props.value;
-      syncRef(el.props.ref);
-      const queued = hooks.pendingEffects;
-      hooks.pendingEffects = [];
-      hooks.postEffectDirty = false;
-      for (const eff of queued) {
-        const prev = hooks.effects.get(eff.index);
-        if (!prev || depsDiffer(prev.deps, eff.deps)) {
-          prev?.cleanup?.();
-          hooks.effects.set(eff.index, { deps: eff.deps, cleanup: eff.fn() });
-        }
-      }
-    } finally {
-      hooks.active = false;
-    }
-  };
-
-  const renderTree = () => {
-    renderOnce();
-    for (let i = 0; i < 5 && hooks.postEffectDirty; i++) renderOnce();
-  };
-
-  renderTree();
+  const mounted = mountComponent<Props>(renderFn, initialProps, {
+    ref: forwardedRef,
+    domNode: fakeDomInput,
+    getRefFromTree: (tree) => findInput(tree).props.ref,
+    syncDomValue: (tree, dom) => {
+      dom.value = findInput(tree).props.value;
+    },
+  });
 
   return {
     dom: fakeDomInput,
     get input() {
-      return findInput(tree);
+      return findInput(mounted.tree);
     },
     get allValid() {
-      return invalidFields.size === 0;
+      return mounted.allValid;
     },
     get customValidity() {
       return customValidity;
     },
     focus() {
-      this.input.props.onFocus({ currentTarget: fakeDomInput });
-      renderTree();
+      mounted.act(() => this.input.props.onFocus({ currentTarget: fakeDomInput }));
     },
     type(text: string) {
-      fakeDomInput.value = text;
-      this.input.props.onChange({ target: fakeDomInput });
-      renderTree();
+      mounted.act(() => {
+        fakeDomInput.value = text;
+        this.input.props.onChange({ target: fakeDomInput });
+      });
     },
     blur() {
-      this.input.props.onBlur({ currentTarget: fakeDomInput });
-      renderTree();
+      mounted.act(() => this.input.props.onBlur({ currentTarget: fakeDomInput }));
     },
-    rerender(nextProps: Partial<Props>, nextRef: ForwardedRef<HTMLInputElement> = ref) {
-      props = { ...props, ...nextProps };
-      ref = nextRef;
-      renderTree();
+    rerender(nextProps: Partial<Props>, nextRef?: ForwardedRef<HTMLInputElement>) {
+      mounted.rerender(nextProps, nextRef);
     },
     unmount() {
-      detachRef();
-      for (const entry of hooks.effects.values()) entry.cleanup?.();
-      hooks.effects.clear();
+      mounted.unmount();
     },
   };
 }
-
-type Props = Parameters<typeof CurrencyInput>[0];
 
 const render = (props: Partial<Props> = {}) =>
   renderToStaticMarkup(
