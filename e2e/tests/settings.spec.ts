@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import fs from 'fs';
-import { test, expect, open, isoDay, setToggle } from './fixtures';
+import { test, expect, open, isoDay, categoryOption, setToggle } from './fixtures';
 
 // Settings: preferences and the other sections. Categories and groups are managed on the Budget
 // area's Categories page (/budget/categories, #244); its tests live here with the rest.
@@ -258,7 +258,10 @@ test.describe('categories', () => {
     const dialog = page.getByRole('dialog', { name: 'Merge into another category' });
     await expect(dialog).toContainText('Parking has 1 transaction');
     await expect(dialog.getByRole('button', { name: 'Merge & remove' })).toBeDisabled();
-    await dialog.getByRole('combobox', { name: 'Merge into' }).selectOption(transit.id);
+    await dialog.getByRole('button', { name: 'Merge into: Select a category…' }).click();
+    await expect(categoryOption(page, 'Parking', { exact: true })).toHaveCount(0);
+    await expect(categoryOption(page, 'Paychecks', { exact: true })).toHaveCount(0);
+    await categoryOption(page, 'Transit').click();
     await dialog.getByRole('button', { name: 'Merge & remove' }).click();
 
     await expect(page.getByRole('button', { name: 'Edit Parking' })).toBeHidden();
