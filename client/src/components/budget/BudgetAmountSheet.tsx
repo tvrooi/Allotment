@@ -123,7 +123,7 @@ function SheetBody({
             }}
             expression
             allowNegative
-            autoFocus
+            autoFocus={version === 0}
             readOnly={saving}
             aria-busy={saving || undefined}
             aria-label={`Assigned to ${category.name}`}
@@ -160,7 +160,7 @@ function SheetBody({
             setAllYear(checked);
             setReview(null);
           }}
-          className="items-center gap-3"
+          className="gap-3"
         >
           Use this amount for the next 12 months
         </Checkbox>

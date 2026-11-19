@@ -836,3 +836,32 @@ test('phone budget sheet formats sums on blur and marks unreadable text immediat
   await expect(sheet).toBeHidden();
   await expect(card.getByRole('button', { name: 'Assigned to Groceries: $60' })).toBeVisible();
 });
+
+test('tapping a suggestion on the phone budget sheet fills the formatted amount without focusing the input', async ({
+  page,
+  api,
+}) => {
+  const checking = await api.createAccount('Checking', 100_000);
+  const groceries = await api.category('Groceries');
+  const d = new Date(`${thisMonth()}-15T12:00:00`);
+  d.setMonth(d.getMonth() - 1);
+  const lastMonthDay = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-15`;
+  await api.createTransaction({
+    accountId: checking.id,
+    date: lastMonthDay,
+    amount: -7_500,
+    payeeName: 'Market',
+    categoryId: groceries.id,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, '/budget');
+  const card = page.getByTestId('budget-card').filter({ hasText: 'Groceries' });
+  await card.getByRole('button', { name: /^Assigned to Groceries/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Plan Groceries' });
+  const amount = sheet.getByRole('textbox', { name: 'Assigned to Groceries' });
+  await expect(amount).toBeFocused();
+
+  await sheet.getByRole('button', { name: /Spent last month/ }).click();
+  await expect(amount).toHaveValue('$75');
+  await expect(amount).not.toBeFocused();
+});
