@@ -15,13 +15,13 @@ provides:
 affects: [03-03, 03-05, 03-07, 03-08, 03-09, 03-10, 03-12, 03-13, 03-14, 03-24]
 
 plan_head_before: 808984250e319d11d39d25bca6aeb6592c7a35f9
-plan_head_after: d1a823768f6f687332ce14c727cf6431892f023e
-commits: 22
+plan_head_after: 2874c88d0a28ea785309af60e0ee574f37ea9a19
+commits: 26
 
 actuals:
-  tokens: 17015
+  tokens: 17842
   tasks: 3
-  commits: 22
+  commits: 26
 
 tech-stack:
   added: []
@@ -159,22 +159,23 @@ Each task was committed atomically on `worktree-agent-p0302-a1`:
 
 1. **`client/src/components/ui/hookTestHarness.ts` (outside `files_modified`, within `client/src/components/ui/`):** Added during iteration-2 review (`R2-WR-01`, `75a997e3`) as a single test-only hook/effect/ref harness shared by `NumberField.test.ts` and `CurrencyInput.test.ts`, replacing duplicated inline runners, and hardened in iteration 3 (`R3-WR-03`, `8bee1c55`) to throw on render or effect pass limits. Never imported by app code; mounted Playwright interaction tests are carried to plan `03-03`.
 2. **`NumberField` public prop `resetKey?: string | number`:** Added during iteration-2/3 review (`R2-CR-02`, `f77f2fc5`; retained in `R3-CR-01`, `53115884`) as an opt-in prop so callers can explicitly reset a visible draft from `value` even when the controlled number itself did not change (for example normalising `'6.501'` back to `'6.5'` on a form reset). Defaults to `undefined`, so callers that omit it are unaffected.
+3. **`NumberField` public prop `precision?: number`:** Added during iteration-4 review (`R4-CR-01`, `c85184b9`) to replace the open-ended decimal rounding heuristic. Callers that store rounded values (such as `2` decimal places for basis points) pass `precision={2}` so in-flight acknowledgements match via `Number(emitted.toFixed(precision)) === incoming`; callers that omit it use exact equality.
 
 *(Environment note: `npm --prefix client ci --prefer-offline` and `npm --prefix lint ci --prefer-offline` were run in the fresh worktree from the existing lockfiles with `ignore-scripts=true` intact so Vitest, TypeScript and ESLint binaries were available; no package or lockfile changed.)*
 
 ## Verification Results
 
 - `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/numberText.test.ts src/components/ui/fieldMessages.test.ts` — PASS (2 files, 27/27 tests)
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/NumberField.test.ts` — PASS (1 file, 17/17 tests)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/NumberField.test.ts` — PASS (1 file, 19/19 tests)
 - `grep -c 'type="number"' client/src/components/ui/NumberField.tsx` — `0`
 - `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/CurrencyInput.test.ts` — PASS (1 file, 11/11 tests)
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test` — PASS (95 files, 902/902 tests)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test` — PASS (95 files, 904/904 tests)
 - `(cd client && PATH=/opt/homebrew/opt/node@24/bin:$PATH npx tsc --noEmit)` — PASS (0 errors)
 - `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix lint test` — PASS (86/86 tests)
 - `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix lint run lint` — PASS (0 errors, 126 warnings; cap 128; 0 warnings on all 9 touched files under `client/src/components/ui/`)
 - `git diff --check 808984250e319d11d39d25bca6aeb6592c7a35f9..HEAD -- client/` — PASS
 - `git diff --name-only b16a7144^..b16a7144` — lists only `client/src/components/ui/CurrencyInput.test.ts` and `client/src/components/ui/CurrencyInput.tsx`
-- `git diff --name-only 808984250e319d11d39d25bca6aeb6592c7a35f9..d1a82376 -- client/` — lists only the 9 files under `client/src/components/ui/`
+- `git diff --name-only 808984250e319d11d39d25bca6aeb6592c7a35f9..2874c88d -- client/` — lists only the 9 files under `client/src/components/ui/`
 
 ## Threat Flags
 
@@ -192,7 +193,11 @@ None - no external service configuration required.
 ## Next Phase Readiness
 
 - `NumberField`, `numberText`, numeric `fieldMessages`, and the extended `CurrencyInput` are ready for `03-03` (gallery specimens and mounted Playwright interaction tests) and the G2/G3 screen migration plans (`03-05` through `03-24`).
-- Callers of `NumberField` that need an explicit draft reset even when the controlled `value` has not changed (e.g. "Use default" or reopening a form after a same-value rounded edit) can bump the optional `resetKey` prop.
+- Callers of `NumberField` that store rounded values (such as basis points) should pass `precision` (e.g. `precision={2}`) so rounding acknowledgements keep the typed draft; callers that need an explicit draft reset even when the controlled `value` has not changed can bump `resetKey`.
+- **Mounted Playwright cases to include in `03-03`** (alongside the existing list in `03-03-PLAN.md`):
+  1. `R4-CR-01` both probes: untouched decimal field `3.14 -> 3.1` (and `3.05 -> 3`) resyncs to the new prop; typed `3.14` -> acknowledged -> blurred -> reset to `3.1` resyncs to `'3.1'`.
+  2. Disabled validity (`R4-WR-01` & `R4-WR-02`): disabled field with out-of-range controlled value (`100` over `max 60`, or `3.15` when `max` tightens to `3.147`) reports invalid and displays its range error; disabled field with out-of-range draft `'61'` over in-range controlled value `12` shows `'12'`, reports valid, hides the error, and restores the error on re-enable when `max` is still `60`.
+  3. In-order asynchronous acknowledgements (`R3-WR-01`): typing `'3.1'`, `'3.14'`, `'3.146'` then delivering `3.1`, `3.14`, `3.15` in order keeps `'3.146'`, and a subsequent external value replaces it.
 - The mounted Chromium check in `03-02-REVIEW.md` confirmed that a custom `id` on `NumberField` resolves its label association properly after mounting.
 
 ## Review fixes
@@ -258,12 +263,26 @@ Addressed the targeted findings from `03-02-REVIEW-3.md` (each code fix backed b
 - **R3-IN-04** (this summary commit):
   - Documented `hookTestHarness.ts` and `NumberField`'s `resetKey` prop under `## Deviations from Plan` and `## Next Phase Readiness`.
 
+## Review fixes (iteration 4)
+
+Addressed all 3 findings from `03-02-REVIEW-4.md` (each with a recorded failing-first test):
+
+- **R4-CR-01** (`c85184b9`, `fix(03-02): R4-CR-01 replace roundsTo heuristic with explicit precision prop`):
+  - **RED:** Mounting `{ value: 3.14, allowDecimal: true }` and rerendering `{ value: 3.1 }` without an edit failed with `expected '3.14' to be '3.1'`.
+  - **Fix:** Deleted the current-text keep-draft branch in `client/src/components/ui/NumberField.tsx` so any prop change matching no in-flight entry always replaces the draft; replaced the open-ended `roundsTo` heuristic with an explicit optional `precision?: number` prop matching `Number(emitted.toFixed(precision)) === incoming` (exact equality without `precision`). Passed `precision: 2` on the basis-point rounding test callers in `NumberField.test.ts` (no screen callers exist yet), keeping all existing assertions unchanged.
+- **R4-WR-01** (`04afc551`, `fix(03-02): R4-WR-01 check controlledValid for disabled NumberField validity`):
+  - **RED:** Mounting `{ value: 100, min: 1, max: 60, isDisabled: true }` failed with `expected true to be false` on `allValid`.
+  - **Fix:** Set `reportedValid = isDisabled ? controlledValid : valid && draft.committed` and `showInvalid = isDisabled ? !controlledValid : !valid` in `NumberField.tsx`, adding tests for both disabled out-of-range probes (`value: 100` > `max: 60`, and `value: 3.15` when `max` tightens to `3.147`).
+- **R4-WR-02** (`2874c88d`, `fix(03-02): R4-WR-02 test disabled error suppression for in-range controlled value`):
+  - **RED (mutation check):** Reverting `showInvalid` to `!valid` failed the new assertion between `rerender({ isDisabled: true })` and `rerender({ max: 100 })` (`expected true to be false` on `mounted.field.isInvalid`).
+  - **Fix:** Asserted that disabling a field holding an out-of-range draft `'61'` over an in-range controlled value `12` hides `isInvalid` and `errorMessage` while showing `'12'` and reporting `allValid: true`, and that re-enabling while `max` is still `60` restores the error.
+
 ## Self-Check: PASSED
 
 - All 9 created/modified client files exist under `client/src/components/ui/`.
-- All 3 task commits (`1447577a`, `fc38d142`, `b16a7144`), 7 iteration-1 commits (`f18a0810`, `75628091`, `c7128a83`, `d96c25f3`, `4580121c`, `bf47d1bb`, `bff044f9`), 5 iteration-2 commits (`75a997e3`, `f77f2fc5`, `845f81d5`, `c0c14c0a`, `c1697be7`), and 4 iteration-3 code commits (`53115884`, `c122b0ee`, `8bee1c55`, `d1a82376`) are ancestors of `HEAD` on `worktree-agent-p0302-a1`.
-- Zero changes to `STATE.md`, `ROADMAP.md`, or any file outside `client/src/components/ui/` and `.planning/phases/03-screens-on-shared-controls/03-02-*.md`.
-- All plan verification commands, full client unit suite (902 tests), `tsc --noEmit`, and `lint` (0 errors, 0 new warnings) passed.
+- All 3 task commits (`1447577a`, `fc38d142`, `b16a7144`), 7 iteration-1 commits (`f18a0810`, `75628091`, `c7128a83`, `d96c25f3`, `4580121c`, `bf47d1bb`, `bff044f9`), 5 iteration-2 commits (`75a997e3`, `f77f2fc5`, `845f81d5`, `c0c14c0a`, `c1697be7`), 4 iteration-3 code commits (`53115884`, `c122b0ee`, `8bee1c55`, `d1a82376`), and 3 iteration-4 code commits (`c85184b9`, `04afc551`, `2874c88d`) are ancestors of `HEAD` on `worktree-agent-p0302-a1`.
+- Zero changes to `STATE.md`, `ROADMAP.md`, `03-03-PLAN.md`, or any file outside `client/src/components/ui/` and `.planning/phases/03-screens-on-shared-controls/03-02-*.md`.
+- All plan verification commands, full client unit suite (904 tests), `tsc --noEmit`, and `lint` (0 errors, 0 new warnings) passed.
 
 ---
 *Phase: 03-screens-on-shared-controls*
