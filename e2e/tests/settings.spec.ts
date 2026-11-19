@@ -155,7 +155,7 @@ test.describe('categories', () => {
     await page.getByRole('button', { name: 'Edit Parking' }).focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Edit category' });
-    await dialog.getByRole('textbox', { name: 'Icon & Name' }).fill('Parking & Tolls');
+    await dialog.getByRole('textbox', { name: 'Category name' }).fill('Parking & Tolls');
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('button', { name: 'Edit Parking & Tolls' })).toBeVisible();
     await expect.poll(() => api.category('Parking & Tolls')).toBeTruthy();

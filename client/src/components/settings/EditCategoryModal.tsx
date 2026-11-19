@@ -1,12 +1,12 @@
-import { useState, useRef } from 'react';
+import { useId, useState, useRef } from 'react';
 import { useFormReset } from '../../hooks/useFormReset';
 import { useCanSave } from '../../hooks/useConnection';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Checkbox } from '../ui/Checkbox';
 import { Combobox } from '../ui/Combobox';
-import { Field } from '../ui/Field';
 import { Input } from '../ui/Input';
+import { Label } from '../ui/Label';
 import { Radio, RadioGroup } from '../ui/RadioGroup';
 import { IconPickerPopover } from '../ui/IconPickerPopover';
 import { CategoryIcon } from '../ui/CategoryIcon';
@@ -43,6 +43,7 @@ interface Props {
 }
 
 export function EditCategoryModal({ category, groups, isIncome, onClose, onDelete }: Props) {
+  const nameId = useId();
   const canSave = useCanSave();
   const showCategoryIcons = usePreferencesStore((s) => s.showCategoryIcons);
   const updateCategory = useUpdateCategory();
@@ -118,7 +119,8 @@ export function EditCategoryModal({ category, groups, isIncome, onClose, onDelet
   return (
     <Modal isOpen={!!category} onClose={onClose} title="Edit category" size="sm">
       <form onSubmit={handleSubmit} className="space-y-5">
-        <Field label="Icon & Name">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={nameId}>Icon & Name</Label>
           <div className="flex items-center gap-3">
             {showCategoryIcons && (
               <div className="relative shrink-0">
@@ -141,12 +143,14 @@ export function EditCategoryModal({ category, groups, isIncome, onClose, onDelet
               </div>
             )}
             <Input
+              id={nameId}
+              aria-label="Category name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Category name"
             />
           </div>
-        </Field>
+        </div>
 
         <Combobox
           label="Group"
