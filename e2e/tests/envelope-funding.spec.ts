@@ -243,3 +243,32 @@ test('a negative move amount is refused', async ({ page, api }) => {
   ).toBeVisible();
   await expect(page.getByRole('region', { name: 'Money move preview' })).toHaveCount(0);
 });
+
+// Passing through the amount without editing it keeps the preview; an edit retires it
+test('tabbing through an unchanged move amount keeps the preview', async ({ page, api }) => {
+  const account = await api.createAccount('Cash', 0);
+  const food = await api.category('Groceries');
+  await api.category('Rent / Mortgage');
+  await api.createTransaction({
+    accountId: account.id,
+    date: isoDay(),
+    amount: 100000,
+    categoryId: (await api.category('Paychecks')).id,
+  });
+  await api.call('PUT', `/budget/${thisMonth()}/${food.id}`, { budgeted: 40000 });
+  await open(page, '/budget');
+  await page.getByRole('button', { name: /^(Cover overspending|Move between envelopes)$/ }).click();
+  await pickMove(page, 'from', 'Groceries');
+  await pickMove(page, 'to', 'Rent / Mortgage');
+  const amount = page.getByLabel('Move amount');
+  await typeAmount(amount, '50');
+  await page.getByRole('button', { name: 'Preview move' }).click();
+  const apply = page.getByRole('button', { name: 'Apply move' });
+  await expect(apply).toBeVisible();
+  await amount.focus();
+  await expect(amount).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(apply).toBeVisible();
+  await typeAmount(amount, '60');
+  await expect(apply).toHaveCount(0);
+});

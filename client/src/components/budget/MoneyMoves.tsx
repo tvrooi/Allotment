@@ -248,10 +248,9 @@ export function MoneyMoves({ month, categories }: { month: string; categories: B
                 // Signed, so a typed negative meets the positive-amount check instead of becoming positive
                 allowNegative
                 value={amount}
-                onChange={(cents) => {
-                  setAmount(cents);
-                  setPreview(null);
-                }}
+                // Leaving the field commits the amount even when it is unchanged, so only an edit
+                // (each keystroke) retires the preview
+                onChange={setAmount}
                 onTextChange={() => setPreview(null)}
               />
             </div>
