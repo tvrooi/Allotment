@@ -18,13 +18,18 @@ import {
   useUpdateReceipt,
 } from '../../hooks/useTax';
 import { useAccounts } from '../../hooks/useAccounts';
+import { useCanSave } from '../../hooks/useConnection';
 import { useCategories } from '../../hooks/useCategories';
 import { formatCurrency } from '../../utils/currency';
 import { formatDay } from '../../utils/dates';
-import { CategorySelect } from '../transactions/CategorySelect';
+import { newClientId } from '../../utils/offline';
+import { SavingPausedHint } from '../connection/SavingPausedHint';
+import { CategorySelectButton } from '../transactions/CategorySelectButton';
 import { Button } from '../ui/Button';
+import { Combobox } from '../ui/Combobox';
 import { CurrencyInput } from '../ui/CurrencyInput';
-import { Input, Select } from '../ui/Input';
+import { DatePicker } from '../ui/DatePicker';
+import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
 
 /** What matching did to the transaction, in words */
@@ -115,6 +120,7 @@ function Editor({
 }) {
   const update = useUpdateReceipt();
   const remove = useDeleteReceipt();
+  const canSave = useCanSave();
   const { data: groups = [] } = useCategories();
   const [merchant, setMerchant] = useState(receipt.merchant ?? '');
   const [date, setDate] = useState(receipt.receiptDate ?? '');
@@ -123,8 +129,10 @@ function Editor({
   const [tax, setTax] = useState(receipt.tax ?? 0);
   const [tip, setTip] = useState(receipt.tip ?? 0);
   const [notes, setNotes] = useState(receipt.notes ?? '');
-  const [items, setItems] = useState<LineItem[]>(
-    receipt.lineItems.map(({ description, amount, categoryId }) => ({
+  // Each row keeps its own key, so removing one never hands its draft or open picker to the next
+  const [items, setItems] = useState<(LineItem & { key: string })[]>(
+    receipt.lineItems.map(({ id, description, amount, categoryId }) => ({
+      key: id,
       description,
       amount,
       categoryId,
@@ -141,7 +149,9 @@ function Editor({
     tax: tax || null,
     tip: tip || null,
     notes: notes.trim() || null,
-    lineItems: items.filter((i) => i.description.trim()),
+    lineItems: items
+      .filter((i) => i.description.trim())
+      .map(({ description, amount, categoryId }) => ({ description, amount, categoryId })),
   };
 
   async function save(extra: Parameters<typeof update.mutateAsync>[0]['change'] = {}) {
@@ -197,15 +207,7 @@ function Editor({
                 onChange={(e) => setMerchant(e.target.value)}
               />
             </label>
-            <label className="text-xs font-medium text-text-secondary space-y-1">
-              <span className="block">Date</span>
-              <Input
-                aria-label="Date"
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-              />
-            </label>
+            <DatePicker label="Date" value={date} onChange={setDate} optional />
             <label className="text-xs font-medium text-text-secondary space-y-1">
               <span className="block">Amount (total paid)</span>
               <CurrencyInput aria-label="Amount" value={total} onChange={setTotal} />
@@ -235,7 +237,7 @@ function Editor({
             </div>
             {items.map((item, i) => (
               <div
-                key={i}
+                key={item.key}
                 className="grid grid-cols-[minmax(0,2fr)_7rem_minmax(0,2fr)_auto] gap-2 items-center"
               >
                 <Input
@@ -255,16 +257,16 @@ function Editor({
                     setItems(items.map((x, j) => (j === i ? { ...x, amount } : x)))
                   }
                 />
-                <div className="rounded-lg border border-border px-2 py-2">
-                  <CategorySelect
-                    label={`Item ${i + 1} category`}
-                    value={item.categoryId}
-                    groups={groups}
-                    onChange={(categoryId) =>
-                      setItems(items.map((x, j) => (j === i ? { ...x, categoryId } : x)))
-                    }
-                  />
-                </div>
+                <CategorySelectButton
+                  label={`Item ${i + 1} category`}
+                  value={item.categoryId}
+                  groups={groups}
+                  allowCreate={false}
+                  includeHidden
+                  onChange={(categoryId) =>
+                    setItems(items.map((x, j) => (j === i ? { ...x, categoryId } : x)))
+                  }
+                />
                 <button
                   type="button"
                   aria-label={`Remove item ${i + 1}`}
@@ -278,7 +280,12 @@ function Editor({
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => setItems([...items, { description: '', amount: 0, categoryId: null }])}
+              onClick={() =>
+                setItems([
+                  ...items,
+                  { key: newClientId(), description: '', amount: 0, categoryId: null },
+                ])
+              }
             >
               <Plus size={13} /> Add item
             </Button>
@@ -298,8 +305,9 @@ function Editor({
             />
           </label>
 
+          <SavingPausedHint />
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => save()} disabled={update.isPending}>
+            <Button onClick={() => save()} disabled={!canSave || update.isPending}>
               Save
             </Button>
             <Button
@@ -551,18 +559,14 @@ function AddFromReceipt({
         or you'll have it twice.
       </p>
       <div className="flex flex-wrap gap-2 items-center">
-        <Select
+        <Combobox
           aria-label="Account"
+          placeholder="Choose an account…"
+          className="w-auto min-w-48 flex-1"
+          items={open.map((a) => ({ value: a.id, label: a.name }))}
           value={accountId}
-          onChange={(e) => setAccountId(e.target.value)}
-        >
-          <option value="">Choose an account…</option>
-          {open.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </Select>
+          onChange={setAccountId}
+        />
         <Button
           size="sm"
           disabled={!accountId || create.isPending}
