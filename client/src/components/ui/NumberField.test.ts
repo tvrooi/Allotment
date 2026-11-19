@@ -501,6 +501,42 @@ describe('NumberField', () => {
     mounted.unmount();
   });
 
+  it('reports a disabled field invalid when its controlled value is out of range (R4-WR-01)', () => {
+    // Probe 1: disabled with an initially out-of-range controlled value
+    const outOfRange = mountNumberField({
+      label: 'Repeats every (months)',
+      value: 100,
+      onChange: vi.fn(),
+      min: 1,
+      max: 60,
+      isDisabled: true,
+    });
+    expect(outOfRange.input.props.value).toBe('100');
+    expect(outOfRange.allValid).toBe(false);
+    expect(outOfRange.field.isInvalid).toBe(true);
+    const errHtml = renderToStaticMarkup(createElement('div', null, outOfRange.field.errorMessage));
+    expect(errHtml).toContain('Enter a whole number from 1 to 60.');
+    outOfRange.unmount();
+
+    // Probe 2: disabled with 3.15, then max tightens from 50 to 3.147
+    const tightened = mountNumberField({
+      label: 'Goal growth % a year',
+      value: 3.15,
+      onChange: vi.fn(),
+      min: -100,
+      max: 50,
+      allowDecimal: true,
+      isDisabled: true,
+    });
+    expect(tightened.allValid).toBe(true);
+    expect(tightened.field.isInvalid).toBe(false);
+
+    tightened.rerender({ max: 3.147 });
+    expect(tightened.allValid).toBe(false);
+    expect(tightened.field.isInvalid).toBe(true);
+    tightened.unmount();
+  });
+
   it('announces range errors with role="alert" while keeping aria-describedby linkage (WR-01)', () => {
     const validHtml = render({ value: 12, min: 1, max: 60 });
     expect(validHtml).not.toContain('role="alert"');

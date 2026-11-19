@@ -152,8 +152,9 @@ export function NumberField({
 
   // Keep Save disabled until a retained draft that became valid after a bound change has been
   // published to the caller, and while the controlled value is outside the active bounds.
-  // A disabled field cannot be edited so it reports valid and shows its controlled value.
-  useReportAmountValidity(isDisabled || (valid && draft.committed));
+  // While disabled, judge only what is shown and submitted: the controlled value.
+  const reportedValid = isDisabled ? controlledValid : valid && draft.committed;
+  useReportAmountValidity(reportedValid);
 
   const onChangeRef = useRef(onChange);
   useEffect(() => {
@@ -217,7 +218,7 @@ export function NumberField({
 
   const resolvedError = errorMessage ?? defaultError;
 
-  const showInvalid = !isDisabled && !valid;
+  const showInvalid = isDisabled ? !controlledValid : !valid;
 
   return (
     <Field
