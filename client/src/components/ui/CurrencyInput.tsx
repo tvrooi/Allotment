@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { readAmountExpression } from '../../utils/amountExpression';
 import {
   UNREADABLE_AMOUNT,
   amountPlaceholder,
@@ -6,8 +7,19 @@ import {
   formatAmount,
   readTypedAmount,
   useAmountStyle,
+  type AmountStyle,
 } from '../../utils/currency';
 import { useReportAmountValidity } from './amountValidity';
+import { fieldHeights } from './fieldClasses';
+
+/** Reads typed money text as minor units, allowing arithmetic sums when expression is on */
+export function readMoneyText(
+  text: string,
+  style: AmountStyle,
+  expression = false,
+): number | null {
+  return expression ? readAmountExpression(text, style) : readTypedAmount(text, style);
+}
 
 interface Props {
   value: number;
@@ -20,18 +32,47 @@ interface Props {
   id?: string;
   /** The currency the amount is in (an account's); null or left out = the budget's */
   currency?: string | null;
+  /** md (40 px) default, sm (32 px) for table cells; always 44 px on phones */
+  fieldSize?: keyof typeof fieldHeights;
+  /** Allow sums such as '100+50' through readAmountExpression (off by default) */
+  expression?: boolean;
+  /** Called on every keystroke with what the text reads as, or null while unreadable */
+  onTextChange?: (cents: number | null) => void;
+  /** Default true; false leaves committing to the caller's own keys */
+  commitOnBlur?: boolean;
+  onBlur?: React.FocusEventHandler<HTMLInputElement>;
+  onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
+  autoFocus?: boolean;
+  readOnly?: boolean;
+  'aria-busy'?: React.AriaAttributes['aria-busy'];
+  'aria-describedby'?: string;
+  title?: string;
 }
 
-export function CurrencyInput({
-  value,
-  onChange,
-  placeholder,
-  className = '',
-  allowNegative = false,
-  'aria-label': ariaLabel,
-  currency,
-  id,
-}: Props) {
+export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function CurrencyInput(
+  {
+    value,
+    onChange,
+    placeholder,
+    className = '',
+    allowNegative = false,
+    'aria-label': ariaLabel,
+    currency,
+    id,
+    fieldSize = 'md',
+    expression = false,
+    onTextChange,
+    commitOnBlur = true,
+    onBlur,
+    onKeyDown,
+    autoFocus,
+    readOnly,
+    'aria-busy': ariaBusy,
+    'aria-describedby': ariaDescribedBy,
+    title,
+  },
+  ref,
+) {
   const [focused, setFocused] = useState(false);
   const [raw, setRaw] = useState('');
   // Text that isn't an amount stays in the field, marked, instead of quietly becoming 0
@@ -43,6 +84,15 @@ export function CurrencyInput({
   const style = useAmountStyle(currency);
   const hintId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const setRefs = useCallback(
+    (node: HTMLInputElement | null) => {
+      inputRef.current = node;
+      if (typeof ref === 'function') ref(node);
+      else if (ref) ref.current = node;
+    },
+    [ref],
+  );
 
   // The dialog set an amount itself (reopened, reset, a suggestion picked): it replaces text
   // that couldn't be read, unless that text is being typed right now
@@ -58,13 +108,21 @@ export function CurrencyInput({
     if (readable) inputRef.current?.setCustomValidity('');
   }, [readable]);
 
+  // Move focus imperatively on mount when opt-in autoFocus is set, avoiding a jsx-a11y/no-autofocus
+  // warning on the shared input while still focusing before an enclosing Modal's own effect runs.
+  useEffect(() => {
+    if (autoFocus) inputRef.current?.focus();
+  }, [autoFocus]);
+
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const text = e.target.value;
     setRaw(text);
-    const ok = readTypedAmount(text, style) !== null;
+    const cents = readMoneyText(text, style, expression);
+    const ok = cents !== null;
     setReadable(ok);
     // The browser then refuses to submit a form holding this field, and says why
     e.target.setCustomValidity(ok ? '' : UNREADABLE_AMOUNT);
+    onTextChange?.(cents === null ? null : allowNegative ? cents : Math.abs(cents));
   }
 
   function handleFocus(e: React.FocusEvent<HTMLInputElement>) {
@@ -81,19 +139,25 @@ export function CurrencyInput({
     }
   }
 
-  function handleBlur() {
+  function handleBlur(e: React.FocusEvent<HTMLInputElement>) {
     setFocused(false);
-    const cents = readTypedAmount(raw, style);
-    setInvalid(cents === null);
-    if (cents === null) return; // the amount it had stays until the text is fixed
-    onChange(allowNegative ? cents : Math.abs(cents));
+    if (commitOnBlur) {
+      const cents = readMoneyText(raw, style, expression);
+      setInvalid(cents === null);
+      if (cents !== null) {
+        onChange(allowNegative ? cents : Math.abs(cents));
+      }
+    }
+    onBlur?.(e);
   }
 
+  const describedBy =
+    [invalid ? hintId : '', ariaDescribedBy].filter(Boolean).join(' ') || undefined;
   const shown = focused || invalid ? raw : value === 0 ? '' : formatAmount(value, style);
   return (
     <>
       <input
-        ref={inputRef}
+        ref={setRefs}
         id={id}
         // Text, not number: a number field won't take a decimal comma (12,50)
         type="text"
@@ -102,11 +166,15 @@ export function CurrencyInput({
         onFocus={handleFocus}
         onBlur={handleBlur}
         onChange={handleChange}
+        onKeyDown={onKeyDown}
+        readOnly={readOnly}
         placeholder={placeholder ?? amountPlaceholder(style)}
         aria-label={ariaLabel}
+        aria-busy={ariaBusy}
         aria-invalid={invalid || undefined}
-        aria-describedby={invalid ? hintId : undefined}
-        className={`block w-full rounded-md border px-3 py-2 text-sm text-text placeholder:text-text-tertiary focus:outline-none focus:ring-1 ${
+        aria-describedby={describedBy}
+        title={title}
+        className={`block w-full rounded-md border px-3 ${fieldHeights[fieldSize]} text-sm text-text placeholder:text-text-tertiary focus:outline-none focus:ring-1 ${
           invalid
             ? 'border-negative focus:border-negative focus:ring-negative'
             : 'border-border focus:border-brand-600 focus:ring-brand-600'
@@ -119,4 +187,4 @@ export function CurrencyInput({
       )}
     </>
   );
-}
+});

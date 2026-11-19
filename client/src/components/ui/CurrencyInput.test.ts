@@ -1,20 +1,33 @@
-import { createElement } from 'react';
+import { createElement, createRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { CurrencyInput } from './CurrencyInput';
+import type { AmountStyle } from '../../utils/currency';
+import { CurrencyInput, readMoneyText } from './CurrencyInput';
 
-const render = () =>
+type Props = Parameters<typeof CurrencyInput>[0];
+
+const render = (props: Partial<Props> = {}) =>
   renderToStaticMarkup(
-    createElement(CurrencyInput, { value: 0, onChange: () => {}, 'aria-label': 'Amount' }),
+    createElement(CurrencyInput, {
+      value: 0,
+      onChange: () => {},
+      'aria-label': 'Amount',
+      ...props,
+    }),
   );
 const input = (html: string) => html.match(/<input([^>]*)>/)?.[1] ?? '';
+const classes = (html: string) => (input(html).match(/class="([^"]*)"/)?.[1] ?? '').split(' ');
+
+const AU_STYLE: AmountStyle = {
+  format: 'dot',
+  position: 'before',
+  symbol: '$',
+  minor: 2,
+};
 
 describe('CurrencyInput', () => {
   it('draws its placeholder in the tertiary text colour, which meets 4.5:1 (WAVG-02)', () => {
-    const cls =
-      input(render())
-        .match(/class="([^"]*)"/)?.[1]
-        .split(' ') ?? [];
+    const cls = classes(render());
     expect(cls).toContain('placeholder:text-text-tertiary');
     expect(cls.join(' ')).not.toMatch(/placeholder(-|:text-)text-disabled/);
   });
@@ -23,5 +36,69 @@ describe('CurrencyInput', () => {
     const tag = input(render());
     expect(tag).toMatch(/ type="text"/);
     expect(tag).toMatch(/ inputMode="decimal"/i);
+  });
+
+  it('uses shared fieldHeights so phones get a 44 px target at md and sm sizes', () => {
+    const mdCls = classes(render());
+    expect(mdCls).toEqual(expect.arrayContaining(['h-10', 'max-md:min-h-11']));
+    expect(mdCls).not.toContain('py-2');
+
+    const smCls = classes(render({ fieldSize: 'sm' }));
+    expect(smCls).toEqual(expect.arrayContaining(['h-8', 'max-md:min-h-11']));
+    expect(smCls).not.toContain('h-10');
+  });
+
+  it('forwards a ref to its input as a forwardRef component', () => {
+    expect((CurrencyInput as unknown as { $$typeof?: symbol }).$$typeof).toBe(
+      Symbol.for('react.forward_ref'),
+    );
+    const ref = createRef<HTMLInputElement>();
+    expect(() =>
+      renderToStaticMarkup(
+        createElement(CurrencyInput, {
+          ref,
+          value: 0,
+          onChange: () => {},
+          'aria-label': 'Amount',
+        }),
+      ),
+    ).not.toThrow();
+  });
+
+  it('passes through readOnly, aria-busy, aria-describedby, title and opt-in handlers', () => {
+    const tag = input(
+      render({
+        readOnly: true,
+        autoFocus: true,
+        'aria-busy': true,
+        'aria-describedby': 'planned-save-error',
+        title: 'Enter an amount',
+        expression: true,
+        commitOnBlur: false,
+        onTextChange: () => {},
+        onKeyDown: () => {},
+      }),
+    );
+    expect(tag).toMatch(/ readonly=""/i);
+    expect(tag).toMatch(/ aria-busy="true"/);
+    expect(tag).toMatch(/ aria-describedby="planned-save-error"/);
+    expect(tag).toMatch(/ title="Enter an amount"/);
+  });
+});
+
+describe('readMoneyText', () => {
+  it('reads sums with expression on and keeps plain amounts working', () => {
+    expect(readMoneyText('100+50', AU_STYLE, true)).toBe(15000);
+    expect(readMoneyText('12.50', AU_STYLE, true)).toBe(1250);
+    expect(readMoneyText('150*2', AU_STYLE, true)).toBe(30000);
+    expect(readMoneyText('abc', AU_STYLE, true)).toBeNull();
+    expect(readMoneyText('10/0', AU_STYLE, true)).toBeNull();
+  });
+
+  it('refuses sums when expression is off or omitted, matching today', () => {
+    expect(readMoneyText('100+50', AU_STYLE, false)).toBeNull();
+    expect(readMoneyText('100+50', AU_STYLE)).toBeNull();
+    expect(readMoneyText('12.50', AU_STYLE, false)).toBe(1250);
+    expect(readMoneyText('', AU_STYLE, false)).toBe(0);
   });
 });
