@@ -187,7 +187,7 @@ test('every label in the account, goal, recurring and category forms points at i
   await page.getByRole('button', { name: 'Edit Parking' }).click();
   const category = page.getByRole('dialog', { name: 'Edit category' });
   expect(await strayLabels(category)).toEqual([]);
-  await expect(category.getByRole('group', { name: 'Budget type' })).toBeVisible();
+  await expect(category.getByRole('radiogroup', { name: 'Budget type' })).toBeVisible();
 });
 
 test('a disabled rule says so in words, and is not faded', async ({ page, api }) => {
