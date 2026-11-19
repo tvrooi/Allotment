@@ -798,7 +798,7 @@ test('at $0 with an overspent envelope the label names it instead of praising (#
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('phone budget sheet formats sums on blur and marks unreadable text immediately', async ({
+test('phone budget sheet formats sums on blur and marks unreadable text on blur', async ({
   page,
   api,
 }) => {
@@ -821,17 +821,18 @@ test('phone budget sheet formats sums on blur and marks unreadable text immediat
   await typeAmount(amount, '20*3');
   await expect(amount).toHaveValue('$60');
 
-  // Leaving unreadable text keeps it, marks invalid with the amount hint, and pauses Save
+  // Leaving unreadable text keeps it, marks invalid with the amount hint, and refuses to save
   await typeAmount(amount, 'abc');
   await expect(amount).toHaveValue('abc');
   await expect(amount).toHaveAttribute('aria-invalid', 'true');
   await expect(sheet.getByRole('alert')).toContainText("That isn't an amount.");
-  await expect(sheet.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('alert')).toHaveCount(1);
 
   // Fixing the text clears the error and saves the sum
   await typeAmount(amount, '20*3');
   await expect(amount).toHaveValue('$60');
-  await expect(sheet.getByRole('button', { name: 'Save' })).toBeEnabled();
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toBeHidden();
   await expect(card.getByRole('button', { name: 'Assigned to Groceries: $60' })).toBeVisible();
@@ -864,4 +865,30 @@ test('tapping a suggestion on the phone budget sheet fills the formatted amount 
   await sheet.getByRole('button', { name: /Spent last month/ }).click();
   await expect(amount).toHaveValue('$75');
   await expect(amount).not.toBeFocused();
+});
+
+test('pressing Enter on unreadable text in the phone budget sheet shows an alert without blurring', async ({
+  page,
+  api,
+}) => {
+  const checking = await api.createAccount('Checking', 100_000);
+  await api.createTransaction({
+    accountId: checking.id,
+    date: isoDay(),
+    amount: 50_000,
+    payeeName: 'Employer',
+    categoryId: (await api.category('Paychecks')).id,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, '/budget');
+  const card = page.getByTestId('budget-card').filter({ hasText: 'Groceries' });
+  await card.getByRole('button', { name: /^Assigned to Groceries/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Plan Groceries' });
+  const amount = sheet.getByRole('textbox', { name: 'Assigned to Groceries' });
+  await expect(amount).toBeFocused();
+
+  await page.keyboard.type('abc');
+  await amount.press('Enter');
+  await expect(sheet.getByRole('alert')).toContainText("That isn't an amount.");
+  await expect(sheet).toBeVisible();
 });

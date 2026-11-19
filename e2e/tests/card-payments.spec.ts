@@ -183,7 +183,7 @@ test('debt funding waits for the selected month before reading its existing assi
   }
 });
 
-test('card payment amount fields format on blur and mark unreadable text immediately', async ({
+test('card payment amount fields format and mark unreadable text on blur', async ({
   page,
   api,
 }) => {
@@ -202,7 +202,8 @@ test('card payment amount fields format on blur and mark unreadable text immedia
   await expect(initial).toHaveValue('abc');
   await expect(initial).toHaveAttribute('aria-invalid', 'true');
   await expect(dialog.getByRole('alert')).toContainText("That isn't an amount.");
-  await expect(dialog.getByRole('button', { name: 'Preview card setup' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Preview card setup' }).click();
+  await expect(dialog.getByRole('status')).toHaveCount(0);
 
   await typeAmount(initial, '200');
   await expect(initial).toHaveValue('$200');
@@ -222,7 +223,8 @@ test('card payment amount fields format on blur and mark unreadable text immedia
   await expect(extra).toHaveValue('abc');
   await expect(extra).toHaveAttribute('aria-invalid', 'true');
   await expect(position.getByRole('alert')).toContainText("That isn't an amount.");
-  await expect(position.getByRole('button', { name: 'Preview funding' })).toBeDisabled();
+  await position.getByRole('button', { name: 'Preview funding' }).click();
+  await expect(position.getByRole('status')).toHaveCount(0);
 
   await typeAmount(extra, '50');
   await position.getByRole('button', { name: 'Preview funding' }).click();
@@ -286,4 +288,45 @@ test('negative card payment amounts are refused in setup and debt funding', asyn
   ).toBeVisible();
   await expect(position.getByRole('status')).toHaveCount(0);
   expect(budgetPuts).toEqual([]);
+});
+
+test('pressing Enter on unreadable card payment text shows an error without blurring', async ({
+  page,
+  api,
+}) => {
+  await api.createAccount('Cash', 100_000);
+  await api.createAccount('Daily card', -50_000, 'credit');
+  await open(page, '/budget');
+
+  // Setup modal: Enter on 'abc' without blurring shows 'Enter a valid amount'
+  await page.getByRole('button', { name: 'Review Daily card setup' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Review card payment funding' });
+  const initial = dialog.getByRole('textbox', { name: 'Initial card payment funding' });
+  await initial.click();
+  await expect(initial).toBeFocused();
+  await page.keyboard.type('abc');
+  await initial.press('Enter');
+  await expect(dialog.getByRole('alert')).toContainText('Enter a valid amount');
+
+  // Enable setup with 0 so Fund debt form is available
+  await typeAmount(initial, '0');
+  await dialog.getByRole('button', { name: 'Preview card setup' }).click();
+  await expect(dialog.getByRole('status')).toContainText('Existing debt: $500');
+  await dialog.getByRole('button', { name: 'Enable payment funding' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Fund debt form: Enter on 'abc' without blurring shows 'Enter a valid amount'
+  const position = page.getByTestId('card-payment').filter({ hasText: 'Daily card' });
+  await position.getByRole('button', { name: 'Fund debt' }).click();
+  const extra = position.getByRole('textbox', { name: 'Additional funding for Daily card' });
+  await extra.click();
+  await expect(extra).toBeFocused();
+  await page.keyboard.type('abc');
+  await extra.press('Enter');
+  await expect(
+    page
+      .getByRole('region', { name: 'Card payment funding' })
+      .getByRole('alert')
+      .filter({ hasText: 'Enter a valid amount' }),
+  ).toBeVisible();
 });

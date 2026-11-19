@@ -9,7 +9,6 @@ import { Button } from '../ui/Button';
 import { CurrencyInput } from '../ui/CurrencyInput';
 import { Label } from '../ui/Label';
 import { Modal } from '../ui/Modal';
-import { AmountFields, useAmountValidity } from '../ui/amountValidity';
 import { GuideLink } from '../guide/GuideLink';
 import { formatAsOfDay } from '../../utils/dates';
 import { cardNotes } from '../../utils/cardRows';
@@ -39,8 +38,6 @@ export function CardPayments({
     [fundDraft, setFundDraft] = useState<number | null>(0),
     [fundVersion, setFundVersion] = useState(0),
     [fundPreview, setFundPreview] = useState<api.CardFundingPreview | null>(null);
-  const fundValidity = useAmountValidity();
-  const setupValidity = useAmountValidity();
   const fundId = useId();
   const setupId = useId();
   const data = useQuery({ queryKey: ['card-funding'], queryFn: api.getCardFunding });
@@ -116,71 +113,67 @@ export function CardPayments({
             Fund debt
           </Button>
           {funding === card.accountId && (
-            <AmountFields report={fundValidity.report}>
-              <form
-                className="space-y-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!fundValidity.allValid || fundDraft === null) return;
-                  run(async () => {
-                    if (loading || summary?.month !== month)
-                      throw new Error('Wait for this month to finish loading');
-                    if (fundDraft < 0) throw new Error('Enter a nonnegative amount');
-                    if (fundDraft === 0) throw new Error('Enter a positive amount');
-                    if (fundPreview === null) {
-                      setFundPreview(
-                        await api.previewCardAssignment(card.accountId, month, fundDraft),
-                      );
-                      return;
-                    }
-                    await setBudget.mutateAsync({
-                      month,
-                      categoryId: fundPreview.categoryId,
-                      budgeted: fundPreview.budgeted,
-                      revision: fundPreview.revision,
-                    });
-                    setFunding('');
-                    refresh();
+            <form
+              noValidate
+              className="space-y-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                run(async () => {
+                  if (loading || summary?.month !== month)
+                    throw new Error('Wait for this month to finish loading');
+                  if (fundDraft === null) throw new Error('Enter a valid amount');
+                  if (fundDraft < 0) throw new Error('Enter a nonnegative amount');
+                  if (fundDraft === 0) throw new Error('Enter a positive amount');
+                  if (fundPreview === null) {
+                    setFundPreview(
+                      await api.previewCardAssignment(card.accountId, month, fundDraft),
+                    );
+                    return;
+                  }
+                  await setBudget.mutateAsync({
+                    month,
+                    categoryId: fundPreview.categoryId,
+                    budgeted: fundPreview.budgeted,
+                    revision: fundPreview.revision,
                   });
-                }}
-              >
-                <div className="grid gap-1">
-                  <Label htmlFor={fundId}>Additional payment funding</Label>
-                  <CurrencyInput
-                    key={fundVersion}
-                    id={fundId}
-                    value={fundCents}
-                    allowNegative
-                    onChange={(next) => {
-                      setFundCents(next);
-                      setFundDraft(next);
-                    }}
-                    onTextChange={(next) => {
-                      setFundDraft(next);
-                      setFundPreview(null);
-                    }}
-                    readOnly={busy}
-                    aria-busy={busy || undefined}
-                    aria-label={`Additional funding for ${card.name}`}
-                    className="text-right tabular-nums"
-                  />
-                </div>
-                {fundPreview !== null && (
-                  <p role="status">
-                    Payment availability after assignment: {formatCurrency(fundPreview.available)}.
-                    Shortfall: {formatCurrency(fundPreview.shortfall)}. Ready to assign after
-                    funding: {formatCurrency(fundPreview.unassigned)}.
-                  </p>
-                )}
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={busy || !canSave || !fundValidity.allValid || fundDraft === null}
-                >
-                  {fundPreview === null ? 'Preview funding' : 'Assign payment funds'}
-                </Button>
-              </form>
-            </AmountFields>
+                  setFunding('');
+                  refresh();
+                });
+              }}
+            >
+              <div className="grid gap-1">
+                <Label htmlFor={fundId}>Additional payment funding</Label>
+                <CurrencyInput
+                  key={fundVersion}
+                  id={fundId}
+                  value={fundCents}
+                  allowNegative
+                  onChange={(next) => {
+                    setFundCents(next);
+                    setFundDraft(next);
+                  }}
+                  onTextChange={(next) => {
+                    setFundDraft(next);
+                    setFundPreview(null);
+                    if (next !== null) setError('');
+                  }}
+                  readOnly={busy}
+                  aria-busy={busy || undefined}
+                  aria-label={`Additional funding for ${card.name}`}
+                  className="text-right tabular-nums"
+                />
+              </div>
+              {fundPreview !== null && (
+                <p role="status">
+                  Payment availability after assignment: {formatCurrency(fundPreview.available)}.
+                  Shortfall: {formatCurrency(fundPreview.shortfall)}. Ready to assign after funding:{' '}
+                  {formatCurrency(fundPreview.unassigned)}.
+                </p>
+              )}
+              <Button type="submit" size="sm" disabled={busy || !canSave}>
+                {fundPreview === null ? 'Preview funding' : 'Assign payment funds'}
+              </Button>
+            </form>
           )}
         </div>
       ))}
@@ -216,78 +209,75 @@ export function CardPayments({
         </p>
       )}
       <Modal isOpen={open} onClose={() => setOpen(false)} title="Review card payment funding">
-        <AmountFields report={setupValidity.report}>
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!setupValidity.allValid || initialDraft === null) return;
-              run(async () => {
-                if (preview) {
-                  await api.applyCardSetup(preview);
-                  setOpen(false);
-                  setPreview(null);
-                  refresh();
-                } else {
-                  if (initialDraft < 0) throw new Error('Enter a nonnegative amount');
-                  setPreview(await api.previewCardSetup(accountId, initialDraft));
-                }
-              });
-            }}
-          >
-            <p>
-              Existing purchases remain part of opening debt. This setup creates a payment envelope
-              and changes how future purchases reserve cash.
-            </p>
-            <div className="grid gap-1">
-              <Label htmlFor={setupId}>Cash to reserve for existing debt</Label>
-              <CurrencyInput
-                key={setupVersion}
-                id={setupId}
-                value={initialCents}
-                allowNegative
-                onChange={(next) => {
-                  setInitialCents(next);
-                  setInitialDraft(next);
-                }}
-                onTextChange={(next) => {
-                  setInitialDraft(next);
-                  setPreview(null);
-                }}
-                readOnly={busy}
-                aria-busy={busy || undefined}
-                aria-label="Initial card payment funding"
-                className="text-right tabular-nums"
-              />
-            </div>
-            {preview && (
-              <div role="status" className="space-y-2">
-                <p>Existing debt: {formatCurrency(preview.card.debt)}</p>
-                <p>Payment reserve: {formatCurrency(preview.card.available)}</p>
-                <p>Unfunded debt: {formatCurrency(preview.card.shortfall)}</p>
-                <p>
-                  Ready to assign before: {formatCurrency(preview.beforeUnassigned)}. After:{' '}
-                  {formatCurrency(preview.unassigned)}.
-                </p>
-                <p>
-                  Previous transactions and assignments are preserved. Unfunded card debt needs a
-                  repayment plan; it is not spendable cash.
-                </p>
-              </div>
-            )}
-            {error && (
-              <p role="alert" className="text-negative">
-                {error}
+        <form
+          noValidate
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(async () => {
+              if (preview) {
+                await api.applyCardSetup(preview);
+                setOpen(false);
+                setPreview(null);
+                refresh();
+              } else {
+                if (initialDraft === null) throw new Error('Enter a valid amount');
+                if (initialDraft < 0) throw new Error('Enter a nonnegative amount');
+                setPreview(await api.previewCardSetup(accountId, initialDraft));
+              }
+            });
+          }}
+        >
+          <p>
+            Existing purchases remain part of opening debt. This setup creates a payment envelope
+            and changes how future purchases reserve cash.
+          </p>
+          <div className="grid gap-1">
+            <Label htmlFor={setupId}>Cash to reserve for existing debt</Label>
+            <CurrencyInput
+              key={setupVersion}
+              id={setupId}
+              value={initialCents}
+              allowNegative
+              onChange={(next) => {
+                setInitialCents(next);
+                setInitialDraft(next);
+              }}
+              onTextChange={(next) => {
+                setInitialDraft(next);
+                setPreview(null);
+                if (next !== null) setError('');
+              }}
+              readOnly={busy}
+              aria-busy={busy || undefined}
+              aria-label="Initial card payment funding"
+              className="text-right tabular-nums"
+            />
+          </div>
+          {preview && (
+            <div role="status" className="space-y-2">
+              <p>Existing debt: {formatCurrency(preview.card.debt)}</p>
+              <p>Payment reserve: {formatCurrency(preview.card.available)}</p>
+              <p>Unfunded debt: {formatCurrency(preview.card.shortfall)}</p>
+              <p>
+                Ready to assign before: {formatCurrency(preview.beforeUnassigned)}. After:{' '}
+                {formatCurrency(preview.unassigned)}.
               </p>
-            )}
-            <Button
-              type="submit"
-              disabled={busy || !canSave || !setupValidity.allValid || initialDraft === null}
-            >
-              {preview ? 'Enable payment funding' : 'Preview card setup'}
-            </Button>
-          </form>
-        </AmountFields>
+              <p>
+                Previous transactions and assignments are preserved. Unfunded card debt needs a
+                repayment plan; it is not spendable cash.
+              </p>
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="text-negative">
+              {error}
+            </p>
+          )}
+          <Button type="submit" disabled={busy || !canSave}>
+            {preview ? 'Enable payment funding' : 'Preview card setup'}
+          </Button>
+        </form>
       </Modal>
     </section>
   );
