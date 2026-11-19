@@ -14,6 +14,8 @@ const noop = () => {};
 const trigger = (html: string) => html.match(/<button([^>]*)>/)?.[1] ?? '';
 const select = (html: string) => html.match(/<select([^>]*)>/)?.[1] ?? '';
 const attr = (tag: string, name: string) => tag.match(new RegExp(` ${name}="([^"]*)"`))?.[1];
+const rootClasses = (html: string) =>
+  (attr(html.match(/<div([^>]*flex flex-col[^>]*)>/)?.[1] ?? '', 'class') ?? '').split(' ');
 
 describe('CurrencySelect aria-describedby (WR-01)', () => {
   it('forwards aria-describedby to the trigger button on desktop', () => {
@@ -78,5 +80,32 @@ describe('CurrencySelect aria-describedby (WR-01)', () => {
     expect(attr(select(phoneHtml), 'aria-describedby')?.split(' ')).toEqual(
       expect.arrayContaining([phoneDescId, 'external-hint']),
     );
+  });
+});
+
+describe('CurrencySelect width class (WR-02)', () => {
+  it('keeps w-full when given max-w-* or min-w-* classes (CurrencySettings max-w-xs)', () => {
+    const maxWidth = renderToStaticMarkup(
+      createElement(CurrencySelect, { value: 'EUR', onChange: noop, className: 'max-w-xs' }),
+    );
+    expect(rootClasses(maxWidth)).toEqual(expect.arrayContaining(['w-full', 'max-w-xs']));
+
+    const minWidth = renderToStaticMarkup(
+      createElement(CurrencySelect, { value: 'EUR', onChange: noop, className: 'min-w-0' }),
+    );
+    expect(rootClasses(minWidth)).toEqual(expect.arrayContaining(['w-full', 'min-w-0']));
+  });
+
+  it('drops w-full only when an explicit standalone w-* class is passed', () => {
+    const fixedWidth = renderToStaticMarkup(
+      createElement(CurrencySelect, { value: 'EUR', onChange: noop, className: 'w-48' }),
+    );
+    expect(rootClasses(fixedWidth)).toContain('w-48');
+    expect(rootClasses(fixedWidth)).not.toContain('w-full');
+
+    const defaultWidth = renderToStaticMarkup(
+      createElement(CurrencySelect, { value: 'EUR', onChange: noop }),
+    );
+    expect(rootClasses(defaultWidth)).toContain('w-full');
   });
 });

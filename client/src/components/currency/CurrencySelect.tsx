@@ -52,7 +52,7 @@ export function CurrencySelect({
   }, [firstKey]);
 
   const widthClass = className
-    ? `${/\bw-/.test(className) ? '' : 'w-full '}${className}`
+    ? `${/(^|\s)w-/.test(className) ? '' : 'w-full '}${className}`
     : 'w-full';
 
   return (
