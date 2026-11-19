@@ -26,6 +26,10 @@ async function seed(api: Api) {
 const row = (page: import('@playwright/test').Page, name: string) =>
   page.getByRole('row').filter({ has: page.getByRole('checkbox', { name: `Select ${name}` }) });
 
+/** React Aria Checkbox and Radio hide their 1 px input inside the label; the label takes the click */
+const toggleTarget = (control: import('@playwright/test').Locator) =>
+  control.locator('xpath=ancestor::label[1]');
+
 test.describe('payees', () => {
   test('lists payees with their transaction counts; a split counts once', async ({ page, api }) => {
     const checking = await seed(api);
@@ -45,17 +49,30 @@ test.describe('payees', () => {
     await page.getByPlaceholder('Search payees…').fill('amz');
     await expect(row(page, 'AMZN Mktp')).toBeVisible();
     await expect(row(page, 'Amazon')).toBeHidden();
+    await page.getByRole('button', { name: 'Clear search' }).click();
+    await expect(row(page, 'Amazon')).toBeVisible();
   });
 
   test('merges payees and moves their transactions', async ({ page, api }) => {
     await seed(api);
     await open(page, '/payees');
-    await page.getByRole('checkbox', { name: 'Select AMZN Mktp' }).check();
-    await page.getByRole('checkbox', { name: 'Select Amazon' }).check();
+    const amznBox = page.getByRole('checkbox', { name: 'Select AMZN Mktp' });
+    await toggleTarget(amznBox).click();
+    await expect(amznBox).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: 'Select all payees' })).toHaveJSProperty(
+      'indeterminate',
+      true,
+    );
+    const amazonBox = page.getByRole('checkbox', { name: 'Select Amazon' });
+    await toggleTarget(amazonBox).click();
+    await expect(amazonBox).toBeChecked();
     await page.getByRole('button', { name: 'Merge 2 payees' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Merge payees' });
-    await dialog.getByRole('radio', { name: /Amazon/ }).check();
+    const keepGroup = dialog.getByRole('radiogroup', { name: 'Payee to keep' });
+    const keepAmazon = keepGroup.getByRole('radio', { name: /Amazon/ });
+    await toggleTarget(keepAmazon).click();
+    await expect(keepAmazon).toBeChecked();
     await dialog.getByRole('button', { name: 'Merge' }).click();
 
     await expect(row(page, 'AMZN Mktp')).toBeHidden();
@@ -93,6 +110,20 @@ test.describe('payees', () => {
     await open(page, '/payees');
     await page.getByRole('button', { name: 'Rename AMZN Mktp' }).click();
     const input = page.getByRole('textbox', { name: 'Rename AMZN Mktp' });
+    await expect(input).toBeFocused();
+    expect(
+      await input.evaluate((el: HTMLInputElement) => ({
+        start: el.selectionStart,
+        end: el.selectionEnd,
+        len: el.value.length,
+      })),
+    ).toEqual({ start: 0, end: 9, len: 9 });
+    // Escape cancels without saving
+    await input.fill('Should Not Save');
+    await input.press('Escape');
+    await expect(row(page, 'AMZN Mktp')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Rename AMZN Mktp' }).click();
     await input.fill('Amazon Marketplace');
     await input.press('Enter');
     await expect(row(page, 'Amazon Marketplace')).toBeVisible();
