@@ -356,6 +356,10 @@ test('a half-cleared payday date retires the preview and keeps saving unavailabl
   await clearDay(page, 'Actual or adjusted payday');
   await expect(preview).toHaveCount(0);
   await expect(previewButton).toBeDisabled();
+  // The field is optional, yet it holds the preview up; once left, it says why
+  await page.getByRole('heading', { name: 'Payday plan' }).click();
+  await expect(page.getByText(/^Enter the full date, like /)).toBeVisible();
+  await expect(previewButton).toBeDisabled();
 
   await page.getByRole('button', { name: 'Edit plan' }).click();
   const save = page.getByRole('button', { name: 'Save payday plan' });

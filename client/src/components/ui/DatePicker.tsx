@@ -142,7 +142,7 @@ export function DatePicker(props: Props) {
   const isPhone = useIsPhone();
   const format = usePreferencesStore((s) => s.dateFormat);
   const groupRef = useRef<HTMLDivElement>(null);
-  // Set when a required field is left half-typed; a complete date or the next blur re-checks it
+  // Set when the field is left half-typed; a complete date or the next blur re-checks it
   const [halfTyped, setHalfTyped] = useState(false);
   // The same check as each segment is edited. React Aria gives no value for a half-typed date,
   // so the caller still holds the last whole one; an enclosing AmountFields learns the field holds
@@ -164,7 +164,8 @@ export function DatePicker(props: Props) {
   const [held, setHeld] = useState(() => toCalendarDate(value));
   const day = (held?.toString() ?? '') === value ? held : toCalendarDate(value);
   if (day !== held) setHeld(day);
-  const incomplete = halfTyped && isRequired && !isPhone;
+  // Named whether required or not: a half-typed date holds an enclosing form up either way
+  const incomplete = halfTyped && !isPhone;
   const outOfRange = day !== null && outside(day, min, max);
   // A caller's message always wins; then the half-typed line, the range line, the required line
   const error = errorLine(errorMessage, {
