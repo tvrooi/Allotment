@@ -67,17 +67,20 @@ export function NumberField({
   className,
   id,
 }: NumberFieldProps) {
-  const [text, setText] = useState(() => toDraft(value));
-  const [last, setLast] = useState(value);
-  if (value !== last) {
-    setLast(value);
-    const current = parseDraft(text, min, max, allowDecimal, optional);
-    if (!current.valid || current.value !== value) {
-      setText(toDraft(value));
-    }
+  const [draft, setDraft] = useState(() => ({
+    text: toDraft(value),
+    lastValue: value,
+    fromEdit: false,
+  }));
+  // Keep the typed string when the caller rounds or normalises the value we just emitted;
+  // only an unprompted prop change (reset, preset, reopen) replaces the draft.
+  if (draft.fromEdit) {
+    setDraft((prev) => ({ ...prev, lastValue: value, fromEdit: false }));
+  } else if (value !== draft.lastValue) {
+    setDraft({ text: toDraft(value), lastValue: value, fromEdit: false });
   }
 
-  const parsed = parseDraft(text, min, max, allowDecimal, optional);
+  const parsed = parseDraft(draft.text, min, max, allowDecimal, optional);
   const valid = parsed.valid;
   useReportAmountValidity(valid);
 
@@ -93,14 +96,15 @@ export function NumberField({
       type="text"
       inputMode={allowDecimal ? 'decimal' : 'numeric'}
       fieldSize={fieldSize}
-      value={text}
+      value={draft.text}
       onChange={(e) => {
         const nextText = e.target.value;
-        setText(nextText);
         const next = parseDraft(nextText, min, max, allowDecimal, optional);
         if (next.valid) {
-          setLast(next.value);
+          setDraft((prev) => ({ text: nextText, lastValue: prev.lastValue, fromEdit: true }));
           onChange(next.value);
+        } else {
+          setDraft((prev) => ({ text: nextText, lastValue: prev.lastValue, fromEdit: false }));
         }
       }}
       className={suffix ? 'w-full pr-8' : 'w-full'}
