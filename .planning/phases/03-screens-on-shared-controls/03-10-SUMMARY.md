@@ -20,6 +20,8 @@ tech-stack:
     - "A `CategorySelectButton` over a caller's own category subset: filter `useCategories()` groups to the ids the screen was given, with `includeHidden` and `allowCreate={false}`, so the picker offers exactly the old `<select>`'s options"
     - "`CurrencyInput` inside a `<form>` also passes `onTextChange` (non-null cents) so Enter submits what was just typed; it commits on blur otherwise"
     - "A visible label beside a HelpTip: `aria-hidden` text plus `DatePicker hideLabel` with the same name"
+    - "DatePicker reports a half-typed draft to an enclosing `AmountFields` (like NumberField and CurrencyInput), so a form's save waits while a date is half-typed; a panel that needs to know (the funding preview) wraps the picker in its own `AmountFields`"
+    - "Editor rows of a list the user edits use a key from `newClientId` held beside the list, never `index` and never saved"
 
 key-files:
   created:
@@ -33,6 +35,11 @@ key-files:
     - e2e/tests/payday.spec.ts
     - e2e/tests/first-import.spec.ts
     - e2e/tests/polish.spec.ts
+    - client/src/components/ui/DatePicker.tsx
+    - client/src/pages/devGallery/DateCards.tsx
+    - e2e/tests/gallery/dates.spec.ts
+    - client/src/components/transactions/CategorySelectButton.tsx
+    - client/src/components/transactions/CategoryPicker.test.ts
 
 key-decisions:
   - "Move money's pickers offer the categories the panel is given (the `categories` prop), not every category: `useCategories()` groups filtered to those ids, hidden ones kept, inline creation off"
@@ -40,17 +47,20 @@ key-decisions:
   - "Dates the native inputs marked `required` now gate the save button instead (DatePicker's `validationBehavior=\"aria\"` never blocks a native submit): Save target waits for a due date where one is needed; Save payday plan waits for the anchor and for each 'due' rule's date"
   - "Funding method keeps its accessible name `Funding method N` through `aria-label` with an `aria-hidden` visible caption, as the old wrapping label plus aria-label did (D-15)"
   - "Plan name and Time zone stay on the shared `Input` they already used (they never imported Select); only their surroundings were reformatted"
+  - "Review CR-01: the four CurrencyInputs pass `allowNegative`, so a typed negative meets the existing positive-amount checks (move, target) or the server's nonnegative schema (payday) instead of being saved as its positive"
+  - "Review CR-02: no existing DatePicker path reported a half-typed date (it emits '' only when every segment is cleared, with or without isRequired), so the shared DatePicker was extended to report it to AmountFields, with a gallery state; it also keeps one CalendarDate per value, because React Aria compares by identity and a re-render otherwise restored the last whole date"
+  - "Review WR-01: `CategorySelectButton` takes `categoryIds`, resolved in `categoryButtonPickerProps`, instead of each screen filtering groups itself"
 
 requirements-completed: [WAVG-05]
 
 plan_head_before: 334b3207da43dce9eb8a29a273653745ebf9ae54
-plan_head_after: c7ce2a70b46844a4e4a68c5fdc9176e6c428e912
-commits: 6
+plan_head_after: df9663bb9ee648803ff5cc6c1aac15d948c287a4
+commits: 13
 
 actuals:
-  tokens: 24000
+  tokens: 52000
   tasks: 3
-  commits: 6
+  commits: 13
 
 coverage:
   - id: D1
@@ -115,6 +125,13 @@ status: complete
 4. **Task 3 RED: payday percent D-14 case** - `e485f1da` (test)
 5. **Task 3: payday plan editor on shared controls** - `e2a478e4` (feat)
 6. **Follow-up: Enter in a target's amount saves what was just typed** - `c7ce2a70` (fix)
+7. **Initial plan summary** - `17a5930e` (docs)
+8. **Review CR-01: refuse a typed negative amount** - `e6dbe795` (fix)
+9. **Review CR-02: a half-cleared date holds no day for saving or previewing** - `23f3c10f` (fix)
+10. **Review CR-03: leaving an unchanged move amount keeps the preview** - `7a90e627` (fix)
+11. **Review CR-04: each payday rule keeps its own typed text** - `afe1627c` (fix)
+12. **Review CR-02 follow-up: a re-render keeps a half-typed date's segments** - `478b305b` (fix)
+13. **Review WR-01: one category-subset filter on the picker path** - `df9663bb` (refactor)
 
 ## Failing-first runs
 
@@ -153,7 +170,32 @@ No accessible name was renamed (D-15). 'Move from', 'Move to', 'Move amount', 'T
 - The cycle and the percent no longer clamp or coerce: '61', '0' and '1.5' (cycle) and '12.5' and '101' (percent) show 'Enter a whole number from 1 to 60.' or '… from 0 to 100.' and keep Save unavailable. '12' and '25' save as before.
 - Unreadable amount text keeps Preview move, Save target and Save payday plan unavailable (the `AmountFields` gate), instead of a click-time error.
 - Required dates gate the save button instead of the browser's native required bubble (see key decisions).
+- A half-typed date (one segment cleared) also keeps the save unavailable, and in the funding panel keeps Preview funding unavailable and retires a shown preview (review CR-02).
+- A typed negative amount is refused as before the move, never saved as its positive (review CR-01). Tabbing through an unchanged move amount keeps the preview (review CR-03).
 - 'Ready to assign', the category hints and the moves' available figures use the same `formatCurrency` as the old `<option>` text (T-03-16). `safe-mode.spec.ts` passes.
+
+## Review fixes
+
+All five findings from `.git/gsd-handoff/03-10-REVIEW-sol.md` are fixed, one commit each (CR-02 has a follow-up). Each behaviour fix has a test that fails without it. To check that, I ran the new test against the pre-fix code: either the parent commit, or the fix put aside in a scratchpad copy and restored afterwards.
+
+1. **CR-01 (`e6dbe795`): negative money.** The move amount, target amount, expected take-home pay and rule amount pass `allowNegative`. A typed '-50' now gets 'Enter a positive amount.' (move) or 'Enter a target amount above zero.' (target, by Enter and by click). On payday it reaches the server's nonnegative check, which shows its alert and saves nothing.
+   - *Fails without:* `envelope-funding.spec.ts` 'a negative move amount is refused', `targets.spec.ts` 'a negative target amount is refused', and both cases of `payday.spec.ts` 'a negative … is refused'. All four failed, because the amount was saved as its positive.
+2. **CR-02 (`23f3c10f`, `478b305b`): half-cleared dates.**
+   - *Finding:* the shared DatePicker emits '' only when every segment is cleared (03-08's case). It emits nothing when one segment of a whole date is cleared, even with `isRequired` (the target's due date already had it), and no prop reported this.
+   - *Fix:* DatePicker now reports a half-typed draft to an enclosing `AmountFields` on each key-up and on blur, through the same `useReportAmountValidity` that NumberField and CurrencyInput use. Its visible line still waits for blur. The target due date and the payday anchor and due dates were already inside `AmountFields`. The funding panel wraps the actual payday in its own, keeps Preview funding unavailable while the date is half-typed, and retires an existing preview when the date becomes half-typed.
+   - *Gallery:* a new 'Half-typed in a form' specimen with a spec.
+   - *Follow-up:* React Aria compares the value by identity, and the picker made a new `CalendarDate` each render, so any re-render of the caller put the last whole date back over the typed segments. The value is now memoised per string.
+   - *Fails without:* `targets.spec.ts` 'a half-cleared due date…', `payday.spec.ts` 'a half-cleared payday date…' and the gallery half-typed case all failed without the DatePicker change. The payday case's retirement step failed without its effect. Without the memo, the payday case failed 1 in 5 and 1 in 8 runs; with it, 8 of 8 and 5 of 5 passed.
+3. **CR-03 (`7a90e627`): tabbing through the move amount.** `onChange` now only stores the amount; `onTextChange` (each keystroke) still retires the preview.
+   - *Fails without:* `envelope-funding.spec.ts` 'tabbing through an unchanged move amount keeps the preview' failed at the step after Tab.
+4. **CR-04 (`afe1627c`): rule row keys.** Rule rows are keyed by a `newClientId` key held in `ruleKeys` beside `config.rules`. It is swapped, removed and added with its rule, and never saved.
+   - *Fails without:* `payday.spec.ts` 'removing a rule keeps the next rule its own percent' (two rules at 10%, '101' typed in the first, first removed) failed because '101' carried over. The test also checks the saved rule's keys are only `amount, categoryId, dueDate, method, percent`.
+5. **WR-01 (`df9663bb`): one filter.** `CategorySelectButton` takes `categoryIds`, resolved in `categoryButtonPickerProps` and not forwarded to `CategoryPicker`. Move money and the payday rule pass their ids and drop their own filters (and Move money's `useCategories` import).
+   - *Fails without:* three `CategoryPicker.test.ts` cases (a subset in group order, filtering a `groups` prop, an empty subset).
+
+D-15: no accessible name changed. The new tests use the existing names ('Move amount', 'Target amount', 'Due date', 'Anchor payday', 'Actual or adjusted payday', 'Percent', 'Payday', `Category N`).
+
+**Gallery baselines:** the new DatePicker specimen changes the gallery's full-page screenshots. Only Linux compares them, so they were skipped here (50 skipped) and need refreshing with `bash e2e/gallery-baselines.sh --update`.
 
 ## Deleted files
 
@@ -190,6 +232,17 @@ See `key-decisions` in the frontmatter.
 
 ## Verification
 
+After the review fixes (HEAD `df9663bb`):
+
+- Desktop budget, targets, payday, envelope-funding (money move), accessibility, recurring, rules, goals, first-import, polish, safe-mode, category-goals and planning specs: **121 passed**
+- Phone project (`--project=phone`): **65 passed**
+- Gallery (`E2E_GALLERY_ONLY=1 --project=gallery`): **157 passed, 50 skipped** (Linux-only screenshot comparisons)
+- `npm test --prefix client`: 101 files / 935 tests passed. Client build passed. Client and e2e `tsc` passed. `git diff --check` is clean.
+- Lint: 86/86 tests; 0 errors and 125/128 warnings, none in the changed files.
+- Raw-control gate on the three budget files: **0**.
+
+Before the review fixes:
+
 - Preconditions: `grep -c '^Reconcile: match$' 03-01-SUMMARY.md` gives 1; `grep -c extraItem CategoryPicker.tsx` gives 16.
 - `npm --prefix e2e test -- --project=desktop tests/envelope-funding.spec.ts tests/safe-mode.spec.ts`: **15 passed**
 - `npm --prefix e2e test -- --project=desktop tests/targets.spec.ts`: **3 passed** (after `c7ce2a70`)
@@ -205,3 +258,4 @@ See `key-decisions` in the frontmatter.
 
 - All 3 tasks are committed on `worktree-agent-p0310-a1`: `dfd816e3`, `829bbb9a`, `2bf19bf3`, `e485f1da`, `e2a478e4`, `c7ce2a70`.
 - The modified files exist and the gate prints 0. Both D-14 cases failed first and pass now. No STATE.md or ROADMAP.md change.
+- Review fixes are committed one per finding: `e6dbe795` (CR-01), `23f3c10f` and `478b305b` (CR-02), `7a90e627` (CR-03), `afe1627c` (CR-04), `df9663bb` (WR-01). Each behaviour fix has a test that failed without it (see Review fixes). No `crypto.randomUUID`.
