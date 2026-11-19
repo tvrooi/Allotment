@@ -1,5 +1,14 @@
 import type { Page } from '@playwright/test';
-import { test, expect, open, isoDay, thisMonth, setToggle, typeAmount } from './fixtures';
+import {
+  test,
+  expect,
+  open,
+  isoDay,
+  thisMonth,
+  chooseOption,
+  setToggle,
+  typeAmount,
+} from './fixtures';
 
 // The zero-based budget: To Be Budgeted = income + carry-over − planned.
 
@@ -558,6 +567,73 @@ test('a quick fill can leave envelopes out, and Replace or Set to zero takes mon
   await page.getByRole('button', { name: 'Take back $80' }).click();
   await expect(preview).toBeHidden();
   await expect.poll(() => budgeted('Electric')).toBe(0);
+});
+
+test('Auto-assign Months to average Select and How to apply Replace RadioGroup send chosen options and apply', async ({
+  page,
+  api,
+}) => {
+  const checking = await api.createAccount('Checking', 200_000);
+  const groceries = await api.category('Groceries');
+  const d = new Date(`${thisMonth()}-15T12:00:00`);
+  d.setMonth(d.getMonth() - 1);
+  const lastMonthDay = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-15`;
+  await api.createTransaction({
+    accountId: checking.id,
+    date: lastMonthDay,
+    amount: -60_000,
+    payeeName: 'Supermarket',
+    categoryId: groceries.id,
+  });
+  await api.call('PUT', `/budget/${thisMonth()}/${groceries.id}`, { budgeted: 40_000 });
+
+  const previewBodies: Array<{ strategy: string; months?: number; mode?: string }> = [];
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && req.url().includes('/auto-assign/preview')) {
+      previewBodies.push(req.postDataJSON());
+    }
+  });
+
+  await open(page, '/budget');
+  await openAutoAssign(page);
+  const dialog = page.getByRole('dialog', { name: 'Auto-assign' });
+  const preview = dialog.getByRole('region', { name: 'Auto-assign preview' });
+
+  await setToggle(
+    dialog
+      .getByRole('radiogroup', { name: 'Auto-assign option' })
+      .getByRole('radio', { name: /Average spent/ }),
+    true,
+  );
+  await chooseOption(dialog.getByRole('button', { name: /Months to average/ }), '6 months');
+  await expect(dialog).toContainText('Last 6 months’ average spending');
+  await expect
+    .poll(() => previewBodies.at(-1))
+    .toMatchObject({ strategy: 'average_spent', months: 6, mode: 'add' });
+
+  // Switch How to apply to Replace: $400 assigned drops to the 6-month average ($100), taking back $300
+  await setToggle(
+    dialog
+      .getByRole('radiogroup', { name: 'How to apply' })
+      .getByRole('radio', { name: /Replace/ }),
+    true,
+  );
+  await expect
+    .poll(() => previewBodies.at(-1))
+    .toMatchObject({ strategy: 'average_spent', months: 6, mode: 'replace' });
+  await expect(preview).toContainText('Money taken back becomes ready to assign.');
+  await expect(preview).toContainText('take back $300');
+  await dialog.getByRole('button', { name: 'Take back $300' }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect
+    .poll(async () => {
+      const groups = await api.call('GET', `/budget/${thisMonth()}`);
+      return groups
+        .flatMap((g: { categories: { name: string; budgeted: number }[] }) => g.categories)
+        .find((c: { name: string }) => c.name === 'Groceries')?.budgeted;
+    })
+    .toBe(10_000);
 });
 
 test('a recurring bill shows as expected in its category before it is debited', async ({
