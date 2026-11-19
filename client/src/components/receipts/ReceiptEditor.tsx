@@ -268,8 +268,10 @@ function Editor({
                   label={`Item ${i + 1} category`}
                   value={item.categoryId}
                   groups={groups}
+                  allowNone
                   allowCreate={false}
                   includeHidden
+                  nameIsLabel
                   onChange={(categoryId) =>
                     setItems(items.map((x, j) => (j === i ? { ...x, categoryId } : x)))
                   }

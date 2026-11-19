@@ -87,4 +87,20 @@ describe('ReceiptEditor', () => {
     expect(idle).toHaveLength(1);
     expect(idle[0]).not.toMatch(/ data-disabled=/);
   });
+
+  it("keeps an item category's old accessible name and shows Uncategorised for none (WR-01)", () => {
+    const html = render(
+      receipt({
+        lineItems: [
+          { id: 'li-1', position: 0, description: 'Milk', amount: 300, categoryId: null },
+        ],
+      }),
+    );
+    const trigger = html.match(
+      /<button[^>]*aria-label="Item 1 category[^"]*"[^>]*>.*?<\/button>/,
+    )?.[0];
+    expect(trigger).toBeDefined();
+    expect(trigger).toContain('aria-label="Item 1 category"');
+    expect(trigger).toContain('>Uncategorised<');
+  });
 });

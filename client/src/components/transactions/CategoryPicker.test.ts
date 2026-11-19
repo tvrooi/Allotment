@@ -310,6 +310,12 @@ describe('CategorySelectButton', () => {
     expect(ariaLabel(renderButton({ value: 'groceries' }))).toBe('Category: Groceries');
   });
 
+  it('nameIsLabel names the trigger by the label alone, still showing the category', () => {
+    const html = renderButton({ label: 'Item 1 category', value: 'groceries', nameIsLabel: true });
+    expect(ariaLabel(html)).toBe('Item 1 category');
+    expect(html).toContain('Groceries');
+  });
+
   it('shows extraItem label when value matches extraItem.value', () => {
     const html = renderButton({
       label: 'Move to',
