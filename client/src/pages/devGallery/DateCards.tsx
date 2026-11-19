@@ -38,7 +38,8 @@ function ShownMonth({ value }: { value: string }) {
 /**
  * The shared DatePicker in its five states, an empty optional one, ranged ones (both bounds, a
  * floor only, and a ceiling that leaves today out), a required empty one and a required, invalid
- * empty one (02-UI-SPEC.md, per-control item 10). Each starts on or near the pinned day.
+ * empty one, and the small, label-hidden size a rule condition row uses (02-UI-SPEC.md, per-control
+ * item 10). Each starts on or near the pinned day.
  */
 export function DatePickerCard() {
   const def = useDay(DAY);
@@ -48,6 +49,7 @@ export function DatePickerCard() {
   const fromNovember = useDay(DAY);
   const required = useDay();
   const beforeToday = useDay('2026-10-16');
+  const small = useDay(DAY);
   return (
     <GalleryCard title="DatePicker">
       <Specimen control="DatePicker" state="Default">
@@ -106,6 +108,10 @@ export function DatePickerCard() {
       <Specimen control="DatePicker" state="Before today">
         <DatePicker label="Closed on" maxValue="2026-10-31" {...beforeToday} />
         <Shown value={beforeToday.value} />
+      </Specimen>
+      <Specimen control="DatePicker" state="Small">
+        <DatePicker label="Applies from" hideLabel fieldSize="sm" {...small} />
+        <Shown value={small.value} />
       </Specimen>
     </GalleryCard>
   );
