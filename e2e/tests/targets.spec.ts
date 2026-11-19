@@ -1,4 +1,4 @@
-import { test, expect, open, isoDay, thisMonth } from './fixtures';
+import { test, expect, open, isoDay, thisMonth, chooseOption, typeAmount } from './fixtures';
 
 for (const phone of [false, true])
   test(`category targets suggest funding that is applied only after review${phone ? ' on a phone' : ''}`, async ({
@@ -15,8 +15,16 @@ for (const phone of [false, true])
     await open(page, `/budget/category/${insurance.id}`);
     const form = page.getByRole('form', { name: 'Category target' });
     await expect(form).toContainText('Needs $800 more');
-    await form.getByLabel('Target type').selectOption('refill');
-    await form.getByLabel('Target amount').fill('300');
+    // Unfocused, the amount reads as money
+    await expect(form.getByLabel('Target amount')).toHaveValue('$800');
+    // The shared Select: a listbox trigger on desktop, a native select on a phone
+    await chooseOption(
+      phone
+        ? form.getByRole('combobox', { name: 'Target type' })
+        : form.getByRole('button', { name: /Target type$/ }),
+      'Refill to balance',
+    );
+    await typeAmount(form.getByLabel('Target amount'), '300');
     await form.getByRole('button', { name: 'Save target' }).click();
     await expect(form).toContainText('Needs $300 more');
     expect((await api.call('GET', `/budget/${thisMonth()}/summary`)).totalBudgeted).toBe(0);
