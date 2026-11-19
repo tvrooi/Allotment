@@ -99,9 +99,22 @@ test.describe('payees', () => {
     await page.getByRole('button', { name: 'Rename AMZN Mktp' }).click();
     const input = page.getByRole('textbox', { name: 'Rename AMZN Mktp' });
     await expect(input).toBeFocused();
-    // Escape cancels without saving
+    // Escape cancels without saving: no PUT request and server keeps the original name
+    let renameRequests = 0;
+    const onRequest = (req: import('@playwright/test').Request) => {
+      if (req.method() === 'PUT' && /\/api\/payees\/[^/]+$/.test(new URL(req.url()).pathname)) {
+        renameRequests += 1;
+      }
+    };
+    page.on('request', onRequest);
     await input.fill('Should Not Save');
     await input.press('Escape');
+    await expect(input).toBeHidden();
+    expect(
+      (await api.call<{ name: string }[]>('GET', '/payees')).map((p) => p.name).sort(),
+    ).toEqual(['AMZN Mktp', 'Amazon']);
+    expect(renameRequests).toBe(0);
+    page.off('request', onRequest);
     await expect(row(page, 'AMZN Mktp')).toBeVisible();
 
     await page.getByRole('button', { name: 'Rename AMZN Mktp' }).click();
