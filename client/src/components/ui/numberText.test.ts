@@ -98,4 +98,14 @@ describe('readDecimal', () => {
     expect(readDecimal('-100.01', -100, 50)).toBeNull();
     expect(readDecimal('51', -100, 50)).toBeNull();
   });
+
+  it('refuses decimals that exceed bounds only beyond float precision (CR-05)', () => {
+    expect(readDecimal('100.000000000000001', 0, 100)).toBeNull();
+    expect(readDecimal('-100.000000000000001', -100, 50)).toBeNull();
+    expect(readDecimal('50.000000000000001', -100, 50)).toBeNull();
+    expect(readDecimal('-0.00000000000000000001', 0, 100)).toBeNull();
+    // Trailing zeros equal to the bound itself stay valid
+    expect(readDecimal('100.000000000000000', 0, 100)).toBe(100);
+    expect(readDecimal('-100.000000000000000', -100, 50)).toBe(-100);
+  });
 });
