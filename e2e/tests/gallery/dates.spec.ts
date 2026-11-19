@@ -396,3 +396,27 @@ test('a half-typed date keeps its form unavailable until it is whole again', asy
   await expect(save).toHaveText('available');
   await expect(row.locator('output').first()).toHaveText('20 Nov 2026');
 });
+
+// Picking the day the field already holds fills its half-typed segments again: the caller's
+// value does not change, so the picker itself has to put the whole date back
+test('picking the held day refills a half-typed date', async ({ page }) => {
+  await openGallery(page);
+  const row = specimen(page, 'DatePicker', 'Half-typed in a form');
+  const save = row.getByTestId('save-state');
+  const group = row.getByRole('group', { name: 'Pay date', exact: true });
+  const day = group.locator('[data-type="day"]');
+  await day.click();
+  for (let i = 0; i < 4 && (await day.getAttribute('data-placeholder')) === null; i++)
+    await day.press('Backspace');
+  await expect(save).toHaveText('unavailable');
+  const held = await row.locator('output').first().textContent();
+  await group.getByRole('button', { name: 'Choose from a calendar' }).click();
+  await page.getByRole('dialog').locator('[role="gridcell"] [data-selected]').click();
+  await expect(day).not.toHaveAttribute('data-placeholder');
+  await expect(save).toHaveText('available');
+  await leaveField(page);
+  await expect(day).not.toHaveAttribute('data-placeholder');
+  await expect(row.getByText(/^Enter the full date/)).toHaveCount(0);
+  await expect(save).toHaveText('available');
+  await expect(row.locator('output').first()).toHaveText(held!);
+});

@@ -1,6 +1,6 @@
 import { parseDate, type CalendarDate } from '@internationalized/date';
 import { ChevronLeft, ChevronRight, CalendarDays, X } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   Button as AriaButton,
   Calendar,
@@ -158,8 +158,12 @@ export function DatePicker(props: Props) {
   const min = toCalendarDate(minValue);
   const max = toCalendarDate(maxValue);
   // One CalendarDate per value: React Aria compares it by identity, and a new one on every render
-  // reads as a new value, putting back the last whole date over segments being typed
-  const day = useMemo(() => toCalendarDate(value), [value]);
+  // reads as a new value, putting back the last whole date over segments being typed. A pick
+  // (calendar or Today) sets a fresh one, so picking the day already held still refills the
+  // segments when the caller's value does not change.
+  const [held, setHeld] = useState(() => toCalendarDate(value));
+  const day = (held?.toString() ?? '') === value ? held : toCalendarDate(value);
+  if (day !== held) setHeld(day);
   const incomplete = halfTyped && isRequired && !isPhone;
   const outOfRange = day !== null && outside(day, min, max);
   // A caller's message always wins; then the half-typed line, the range line, the required line
@@ -198,6 +202,7 @@ export function DatePicker(props: Props) {
           if (d) {
             setHalfTyped(false);
             setDraftHalf(false);
+            setHeld(toCalendarDate(d.toString()));
           }
           onChange(d ? d.toString() : '');
         }}
@@ -306,6 +311,8 @@ export function DatePicker(props: Props) {
                     isDisabled={!todayAllowed}
                     onPress={() => {
                       setHalfTyped(false);
+                      setDraftHalf(false);
+                      setHeld(toCalendarDate(todayIso()));
                       onChange(todayIso());
                       close();
                     }}
