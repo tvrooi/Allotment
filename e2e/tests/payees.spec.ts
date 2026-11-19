@@ -45,8 +45,6 @@ test.describe('payees', () => {
     await page.getByPlaceholder('Search payees…').fill('amz');
     await expect(row(page, 'AMZN Mktp')).toBeVisible();
     await expect(row(page, 'Amazon')).toBeHidden();
-    await page.getByRole('button', { name: 'Clear search' }).click();
-    await expect(row(page, 'Amazon')).toBeVisible();
   });
 
   test('merges payees and moves their transactions', async ({ page, api }) => {
@@ -101,13 +99,6 @@ test.describe('payees', () => {
     await page.getByRole('button', { name: 'Rename AMZN Mktp' }).click();
     const input = page.getByRole('textbox', { name: 'Rename AMZN Mktp' });
     await expect(input).toBeFocused();
-    expect(
-      await input.evaluate((el: HTMLInputElement) => ({
-        start: el.selectionStart,
-        end: el.selectionEnd,
-        len: el.value.length,
-      })),
-    ).toEqual({ start: 0, end: 9, len: 9 });
     // Escape cancels without saving
     await input.fill('Should Not Save');
     await input.press('Escape');

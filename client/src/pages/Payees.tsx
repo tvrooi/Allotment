@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Trash2, GitMerge, Pencil, Search, Store, X } from 'lucide-react';
+import { Trash2, GitMerge, Pencil, Search, Store } from 'lucide-react';
 import { usePayees, useUpdatePayee, useDeletePayee, useMergePayees } from '../hooks/usePayees';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { Modal, useModalValue } from '../components/ui/Modal';
@@ -116,14 +116,9 @@ export default function PayeesPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
-  const renameInputRef = useRef<HTMLInputElement>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [showMerge, setShowMerge] = useState(false);
   const mergeModal = useModalValue(showMerge);
-
-  useEffect(() => {
-    if (editingId) renameInputRef.current?.select();
-  }, [editingId]);
 
   const filtered = useMemo(
     () => payees.filter((p) => p.name.toLowerCase().includes(search.toLowerCase())),
@@ -192,18 +187,8 @@ export default function PayeesPage() {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search payees…"
                 aria-label="Search payees"
-                className="w-full min-w-0 pl-8 pr-8 max-md:pr-11"
+                className="w-full min-w-0 pl-8"
               />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch('')}
-                  aria-label="Clear search"
-                  className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center justify-center md:h-8 md:w-8 max-md:min-h-11 max-md:min-w-11 text-text-tertiary hover:text-text-secondary cursor-pointer"
-                >
-                  <X size={14} />
-                </button>
-              )}
             </div>
           </div>
         </div>
@@ -254,7 +239,7 @@ export default function PayeesPage() {
                 onCheckedChange={(checked) =>
                   setSelected(checked ? new Set(filtered.map((p) => p.id)) : new Set())
                 }
-                className="items-center gap-3 text-text-secondary"
+                className="gap-3 text-text-secondary"
               >
                 Select all
               </Checkbox>
@@ -283,13 +268,11 @@ export default function PayeesPage() {
                   />
                   {editingId === p.id ? (
                     <Input
-                      ref={renameInputRef}
                       autoFocus
                       fieldSize="sm"
                       aria-label={`Rename ${p.name}`}
                       value={editingName}
                       onChange={(e) => setEditingName(e.target.value)}
-                      onFocus={(e) => e.currentTarget.select()}
                       onBlur={() => commitEditName(p.id)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') commitEditName(p.id);
@@ -382,13 +365,11 @@ export default function PayeesPage() {
                         />
                         {editingId === p.id ? (
                           <Input
-                            ref={renameInputRef}
                             autoFocus
                             fieldSize="sm"
                             aria-label={`Rename ${p.name}`}
                             value={editingName}
                             onChange={(e) => setEditingName(e.target.value)}
-                            onFocus={(e) => e.currentTarget.select()}
                             onBlur={() => commitEditName(p.id)}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') commitEditName(p.id);

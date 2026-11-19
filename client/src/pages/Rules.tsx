@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Copy, GripVertical, Pencil, Play, Plus, Search, Trash2, Wand2, X } from 'lucide-react';
+import { Copy, GripVertical, Pencil, Play, Plus, Search, Trash2, Wand2 } from 'lucide-react';
 import {
   DndContext,
   closestCenter,
@@ -299,18 +299,8 @@ export default function RulesPage() {
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search rules…"
                   aria-label="Search rules"
-                  className="w-44 max-md:w-full pl-8 pr-8 max-md:pr-11"
+                  className="w-44 max-md:w-full pl-8"
                 />
-                {search && (
-                  <button
-                    type="button"
-                    onClick={() => setSearch('')}
-                    aria-label="Clear search"
-                    className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center justify-center md:h-8 md:w-8 max-md:min-h-11 max-md:min-w-11 text-text-tertiary hover:text-text-secondary cursor-pointer"
-                  >
-                    <X size={14} />
-                  </button>
-                )}
               </div>
             )}
             <Button
