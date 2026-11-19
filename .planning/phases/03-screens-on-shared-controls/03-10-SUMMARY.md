@@ -195,7 +195,19 @@ All five findings from `.git/gsd-handoff/03-10-REVIEW-sol.md` are fixed, one com
 
 D-15: no accessible name changed. The new tests use the existing names ('Move amount', 'Target amount', 'Due date', 'Anchor payday', 'Actual or adjusted payday', 'Percent', 'Payday', `Category N`).
 
-**Gallery baselines:** the new DatePicker specimen changes the gallery's full-page screenshots. Only Linux compares them, so they were skipped here (50 skipped) and need refreshing with `bash e2e/gallery-baselines.sh --update`.
+**Gallery baselines:** the new DatePicker specimen changes the gallery's full-page screenshots. Only Linux compares them, so they were skipped here (50 skipped) and need refreshing with `bash e2e/gallery-baselines.sh --update`. (The orchestrator refreshed them in `1f9e7aa7`.)
+
+### Second review
+
+Both findings in `.git/gsd-handoff/03-10-REVIEW-2.md` are fixed, one commit each, and the info note too. For each, I ran the new test against the code before the fix and saw it fail, then applied the fix and saw it pass.
+
+1. **CR-01 (`d09f62b0`): picking the held day.** The memo from `478b305b` kept one `CalendarDate` per value string. So a calendar pick or Today that landed on the day the caller already held left the half-typed segments in place while the form read as complete; on blur the field then said 'Enter the full date'. The picker now holds its `CalendarDate` in state. It follows the caller's value, and a pick (calendar or Today) replaces it with a fresh one, so React Aria refills the segments even when the value string does not change. Today also clears the draft flag now. No lint suppression.
+   - *Fails without:* gallery `dates.spec.ts` 'picking the held day refills a half-typed date' (clear the day in 'Half-typed in a form', pick the selected cell, then blur) failed at the first refill check: the day segment stayed a placeholder.
+2. **WR-01 (`d06dcb83`): optional half-typed dates.** 'Enter the full date, like …' now shows on blur for any half-typed desktop date, not only a required one. An optional half-typed date already held its `AmountFields` form up (Actual or adjusted payday, a recurring End date, a rule's date condition) with no line saying why.
+   - *Fails without:* `payday.spec.ts` 'a half-cleared payday date…' now leaves the half-cleared Actual or adjusted payday and expects the line; it failed with the element not found.
+3. **IN-01 (`bf346db0`):** the two payday amount comments now name the server's nonnegative check, not a client check that does not exist.
+
+**Gallery look:** neither fix changes how a gallery specimen looks at rest. The full-page screenshots show every field untouched, and the new line appears only after a field is left half-typed. No baseline refresh should be needed; I did not touch `e2e/tests/gallery/__screenshots__`.
 
 ## Deleted files
 
@@ -232,7 +244,16 @@ See `key-decisions` in the frontmatter.
 
 ## Verification
 
-After the review fixes (HEAD `df9663bb`):
+After the second review's fixes (HEAD `bf346db0`):
+
+- Desktop project, every spec using dates or the budget plus `accessibility.spec.ts` (payday, targets, envelope-funding, first-import, polish and most other specs, since the `budget` grep matched them): **433 passed**
+- Phone project: **65 passed**
+- Gallery `dates.spec.ts` (`E2E_GALLERY_ONLY=1 --project=gallery`): **23 passed**
+- `npm test --prefix client`: 101 files / 936 tests passed. Client and e2e `tsc --noEmit` passed. `git diff --check` is clean.
+- Lint: 0 errors, 124/128 warnings, none in the changed files.
+- Raw-control gate on the three budget files: **0**.
+
+After the first review's fixes (HEAD `df9663bb`):
 
 - Desktop budget, targets, payday, envelope-funding (money move), accessibility, recurring, rules, goals, first-import, polish, safe-mode, category-goals and planning specs: **121 passed**
 - Phone project (`--project=phone`): **65 passed**
@@ -259,3 +280,4 @@ Before the review fixes:
 - All 3 tasks are committed on `worktree-agent-p0310-a1`: `dfd816e3`, `829bbb9a`, `2bf19bf3`, `e485f1da`, `e2a478e4`, `c7ce2a70`.
 - The modified files exist and the gate prints 0. Both D-14 cases failed first and pass now. No STATE.md or ROADMAP.md change.
 - Review fixes are committed one per finding: `e6dbe795` (CR-01), `23f3c10f` and `478b305b` (CR-02), `7a90e627` (CR-03), `afe1627c` (CR-04), `df9663bb` (WR-01). Each behaviour fix has a test that failed without it (see Review fixes). No `crypto.randomUUID`.
+- Second review fixes: `d09f62b0` (CR-01), `d06dcb83` (WR-01), `bf346db0` (IN-01). Each behaviour fix has a test that failed without it (see Second review). `e2e/tests/gallery/__screenshots__` was not touched.
