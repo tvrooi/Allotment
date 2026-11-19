@@ -24,7 +24,21 @@ import { isIsoDay, todayIso } from '../../utils/calendarDay';
 import { isMonth } from '../../utils/dateRange';
 import { dateExample, segmentLocale } from './dateSegments';
 import { describedByIds, FieldDescription, FieldErrorText, FieldLines } from './Field';
-import { fieldBase, fieldHeights, fieldStates } from './fieldClasses';
+import {
+  fieldBase,
+  fieldHeights,
+  fieldStates,
+  pickerFooterClass,
+  pickerGroupBase,
+  pickerGroupHeight,
+  pickerGroupPadding,
+  pickerGroupText,
+  pickerGroupWidth,
+  pickerIconButton,
+  pickerIconButtonSm,
+  pickerPopoverClass,
+  pickerShortcutClass,
+} from './fieldClasses';
 import {
   dateRangeMessage,
   errorLine,
@@ -93,36 +107,6 @@ interface Props {
   /** Added to the field's outer box; full width unless the caller gives its own */
   className?: string;
 }
-
-const pickerIconButtonBase =
-  'flex shrink-0 items-center justify-center rounded-md text-text-tertiary hover:text-text hover:bg-hover outline-none focus-visible:ring-2 focus-visible:ring-brand-600 disabled:text-text-disabled disabled:hover:bg-transparent disabled:cursor-not-allowed';
-
-/** A picker's icon button: Clear, the calendar button and the steppers (32 px, 2 px ring) */
-export const pickerIconButton = `${pickerIconButtonBase} size-8`;
-
-const pickerGroupBase = `${fieldStates} flex items-center gap-1 w-full pl-3 pr-1 rounded-md border border-border bg-surface text-sm text-text outline-none transition-colors focus-within:border-brand-600 focus-within:ring-1 focus-within:ring-brand-600 data-[invalid]:focus-within:border-negative data-[invalid]:focus-within:ring-negative`;
-
-/**
- * The trigger group: a field's box (02-UI-SPEC.md, per-control item 10), with 4 px after the
- * trailing buttons, the ring on focus-within and the shared disabled, read-only and invalid looks
- */
-export const pickerGroupClass = `${pickerGroupBase} h-10`;
-
-/**
- * A calendar or month grid's popover: the card surface with the menu entrance. Unlike a list's
- * popoverClass it is not stretched to the trigger's width: the calendar and the month grid are a
- * fixed size.
- */
-export const pickerPopoverClass =
-  'rounded-lg border border-border-light bg-surface shadow-card outline-none data-[entering]:animate-menu-in max-w-[calc(100vw-16px)]';
-
-/** The bar under a calendar or month grid holding its shortcut: a top border, 8 px either side */
-export const pickerFooterClass =
-  'mt-2 pt-2 border-t border-border-light flex items-center justify-end';
-
-/** The Today and This month shortcuts: small brand text, text-disabled when out of range */
-export const pickerShortcutClass =
-  'rounded-sm px-1 text-xs font-medium text-brand-600 hover:text-brand-700 outline-none focus-visible:ring-2 focus-visible:ring-brand-600 disabled:text-text-disabled disabled:hover:text-text-disabled disabled:cursor-not-allowed';
 
 /**
  * The shared DatePicker (02-UI-SPEC.md, per-control item 10; D-04, D-07, D-08). On desktop it is
@@ -219,7 +203,7 @@ export function DatePicker(props: Props) {
           ref={groupRef}
           isDisabled={isDisabled}
           isReadOnly={isReadOnly}
-          className={`${pickerGroupBase} ${fieldHeights[fieldSize]}`}
+          className={`${pickerGroupBase} ${pickerGroupWidth} ${fieldSize === 'sm' ? fieldHeights.sm : pickerGroupHeight} ${pickerGroupPadding} ${pickerGroupText}`}
         >
           <DateInput className="flex flex-1 min-w-0 tabular-nums">
             {(segment) => (
@@ -235,14 +219,14 @@ export function DatePicker(props: Props) {
               // Not a calendar slot: it empties the field instead of opening the calendar
               slot={null}
               onPress={() => onChange('')}
-              className={`${pickerIconButtonBase} ${fieldSize === 'sm' ? 'size-7' : 'size-8'}`}
+              className={fieldSize === 'sm' ? pickerIconButtonSm : pickerIconButton}
             >
               <X size={14} aria-hidden />
             </AriaButton>
           )}
           <AriaButton
             aria-label="Choose from a calendar"
-            className={`${pickerIconButtonBase} ${fieldSize === 'sm' ? 'size-7' : 'size-8'}`}
+            className={fieldSize === 'sm' ? pickerIconButtonSm : pickerIconButton}
           >
             <CalendarDays size={16} aria-hidden />
           </AriaButton>

@@ -21,6 +21,7 @@ import { OptionPicker, type OptionPickerKind, type PickerOption } from './Option
 import { useRuleLookups } from './useRuleLookups';
 import { testConditions } from '../../api/rules';
 import { useDebounce } from '../../hooks/useDebounce';
+import { newClientId } from '../../utils/offline';
 import { useCanSave } from '../../hooks/useConnection';
 import { SavingPausedHint } from '../connection/SavingPausedHint';
 import { formatCurrency } from '../../utils/currency';
@@ -559,7 +560,8 @@ function ActionRow({
   );
 }
 
-const newRowKey = () => crypto.randomUUID();
+// newClientId uses crypto.getRandomValues, which plain-HTTP self-hosted origins have; randomUUID needs a secure context
+const newRowKey = () => newClientId();
 
 export function SplitEditor({
   parts,
