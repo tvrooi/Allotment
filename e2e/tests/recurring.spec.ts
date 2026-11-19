@@ -1,8 +1,26 @@
-import type { Page } from '@playwright/test';
-import { test, expect, open, isoDay, typeAmount, categoryOption, type Api } from './fixtures';
+import type { Locator, Page } from '@playwright/test';
+import {
+  test,
+  expect,
+  open,
+  isoDay,
+  typeAmount,
+  categoryOption,
+  chooseOption,
+  fillDate,
+  type Api,
+} from './fixtures';
 
 // Recurring bills and income: create one, see it in the month, mark it paid, pause it,
 // and let "Find recurring" discover one from history.
+
+async function pickCombobox(page: Page, field: Locator, label: string) {
+  await field.fill('');
+  await field.fill(label);
+  const list = page.getByRole('listbox');
+  await list.getByRole('option', { name: label, exact: true }).click();
+  await expect(list).toHaveCount(0);
+}
 
 /** The row for a schedule in the "All recurring" table */
 const scheduleRow = (page: Page, name: string) =>
@@ -43,9 +61,9 @@ test.describe('recurring', () => {
       'aria-pressed',
       'true',
     );
-    await dialog.getByRole('combobox', { name: 'Frequency' }).selectOption('monthly');
-    await dialog.getByRole('combobox', { name: 'Account' }).selectOption({ label: 'Checking' });
-    await dialog.getByRole('textbox', { name: 'Start date' }).fill(isoDay(1));
+    await chooseOption(dialog.getByRole('button', { name: 'Frequency' }), 'Monthly');
+    await pickCombobox(page, dialog.getByRole('combobox', { name: 'Account' }), 'Checking');
+    await fillDate(dialog, 'Start date', isoDay(1));
     await dialog.getByRole('button', { name: 'Add recurring' }).click();
     await expect(dialog).toBeHidden();
 
@@ -76,15 +94,14 @@ test.describe('recurring', () => {
 
     await name.fill('Gym membership');
     await typeAmount(dialog.getByRole('textbox', { name: 'Amount' }), '45');
-    await account.selectOption({ label: 'Savings' });
+    await pickCombobox(page, account, 'Savings');
 
     // A brand-new payee (creating it refreshes the payee list)
     await dialog.getByRole('combobox', { name: 'Payee' }).fill('Iron Temple Gym');
     await dialog.getByRole('button', { name: /Create new payee/ }).click();
     await expect(dialog.getByRole('combobox', { name: 'Payee' })).toHaveValue('Iron Temple Gym');
     await expect(name).toHaveValue('Gym membership');
-    await expect(account).toHaveValue(/.+/);
-    await expect(account.locator('option:checked')).toHaveText('Savings');
+    await expect(account).toHaveValue('Savings');
 
     // A brand-new category: none of its buttons may submit the form
     await dialog.getByRole('button', { name: /^Category:/ }).click();
@@ -94,7 +111,7 @@ test.describe('recurring', () => {
     await expect(dialog.getByRole('button', { name: 'Category: Fitness' })).toBeVisible();
     await expect(dialog).toBeVisible();
     await expect(name).toHaveValue('Gym membership');
-    await expect(account.locator('option:checked')).toHaveText('Savings');
+    await expect(account).toHaveValue('Savings');
     await expect(dialog.getByRole('combobox', { name: 'Payee' })).toHaveValue('Iron Temple Gym');
 
     await dialog.getByRole('button', { name: 'Add recurring' }).click();
@@ -236,5 +253,46 @@ test.describe('recurring', () => {
     const after = await api.call<any>('GET', `/schedules/${gym.id}`);
     expect(after).toMatchObject({ categoryId: power.id, amount: before.amount });
     expect(after.amountConfirmedAt).toBe(before.amountConfirmedAt);
+  });
+
+  test('date flexibility refuses out-of-range values and saves a valid day count', async ({
+    page,
+    api,
+  }) => {
+    await api.createAccount('Checking', 500_000);
+    await open(page, '/recurring');
+    await page.getByRole('main').getByRole('button', { name: 'Add recurring' }).first().click();
+
+    const dialog = page.getByRole('dialog', { name: 'Add recurring' });
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('Internet');
+    await typeAmount(dialog.getByRole('textbox', { name: 'Amount' }), '79');
+    await dialog.getByRole('button', { name: /Advanced/ }).click();
+
+    const flex = dialog.getByRole('textbox', { name: 'Date flexibility' });
+    const save = dialog.getByRole('button', { name: 'Add recurring' });
+
+    await flex.fill('15');
+    await expect(dialog.getByText('Enter a whole number from 0 to 14.')).toBeVisible();
+    await expect(save).toBeDisabled();
+
+    await flex.fill('-1');
+    await expect(dialog.getByText('Enter a whole number from 0 to 14.')).toBeVisible();
+    await expect(save).toBeDisabled();
+
+    await flex.fill('5');
+    await expect(dialog.getByText('Enter a whole number from 0 to 14.')).toHaveCount(0);
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(dialog).toBeHidden();
+
+    const [schedule] = await api.call<any[]>('GET', '/schedules');
+    expect(schedule.dateFlexibility).toBe(5);
+
+    // Read back by reopening the form (dateFlexibility !== 3 opens Advanced automatically)
+    await page.getByRole('tab', { name: 'All recurring' }).click();
+    await scheduleRow(page, 'Internet').first().getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
+    const edit = page.getByRole('dialog', { name: 'Edit recurring' });
+    await expect(edit.getByRole('textbox', { name: 'Date flexibility' })).toHaveValue('5');
   });
 });
