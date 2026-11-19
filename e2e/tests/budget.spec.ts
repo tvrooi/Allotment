@@ -92,12 +92,17 @@ test.describe('budget', () => {
     while (!(await restaurants.isVisible()) && (await showInactive.count()) > 0) {
       await showInactive.first().click();
     }
+    const restaurantsRow = page.getByRole('row').filter({ hasText: 'Restaurants' });
+    const idleHeight = (await restaurantsRow.boundingBox())!.height;
     await restaurants.click();
     const input = page.getByRole('textbox', { name: 'Assigned to Restaurants' });
     await input.fill('50');
     await input.press('Enter');
     await expect(page.getByText('Saving…')).toBeVisible();
     await expect(input).toHaveAttribute('readonly', '');
+    // Saving… must not grow the h-14 row while the save is in flight
+    const savingHeight = (await restaurantsRow.boundingBox())!.height;
+    expect(Math.abs(savingHeight - idleHeight)).toBeLessThanOrEqual(1);
 
     // Refused: the amount is still there to correct, with the reason beside it
     await expect(page.getByText(/^Not saved\./)).toBeVisible();

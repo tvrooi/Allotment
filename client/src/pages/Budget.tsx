@@ -182,10 +182,13 @@ function AmountInput({
           if (closed.current || !document.hasFocus()) return;
           onCancel();
         }}
-        className="w-28 text-right tabular-nums px-2"
+        className="w-28 text-right tabular-nums"
       />
       {saving && (
-        <span role="status" className="block text-xs text-text-tertiary mt-0.5">
+        <span
+          role="status"
+          className="absolute right-0 top-full mt-0.5 whitespace-nowrap text-xs text-text-tertiary"
+        >
           Saving…
         </span>
       )}
