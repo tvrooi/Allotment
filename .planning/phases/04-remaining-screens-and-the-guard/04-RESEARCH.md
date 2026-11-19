@@ -549,7 +549,7 @@ describe('WAVG-08: no money input uses type="number"', () => {
 3. **(RESOLVED) What happens to `docs/ui/WAVES.md` at G5 close?**
    - What we know: `docs/ui/WAVES.md:5-6` says `"delete this file when Wave G has merged (owner, 15 November 2026)"`, while `04-CONTEXT.md` Claude's Discretion says `"docs/ui/WAVES.md gets Wave G's record if that is how earlier waves were closed."`
    - Recommendation: Update `docs/ui/WAVES.md` with Wave G's G0–G5 status during G4/G5, and ask the owner at G5 PR merge whether to delete `docs/ui/WAVES.md` then or in a follow-up chore.
-   - RESOLVED (the plan differs from this recommendation): 04-01 Task 2 asks the owner before G4 starts, recommending `delete-in-g5` because the file carries the owner's own 15 November note to delete it when Wave G merges, and 04-15 needs the answer before it opens the G5 PR. The answer is recorded as `WAVES.md at Wave G close: delete-in-g5` or `keep`; 04-15 Task 2 deletes the file (moving the traps still true to HANDOVER-UI.md) or records Wave G done in it.
+   - RESOLVED (the plan differs from this recommendation): the owner was asked before G4 starts, with `delete-in-g5` recommended because the file carries the owner's own 15 November note to delete it when Wave G merges, and 04-15 needs the answer before it opens the G5 PR. The owner answered on 19 Nov 2026, "i agree with phase 4 decisions" (STATE.md Decisions): delete-in-g5. 04-01 Task 2 records it as `WAVES.md at Wave G close: delete-in-g5` without asking again; 04-15 Task 2 deletes the file (moving the traps still true to HANDOVER-UI.md) and Task 3 removes HANDOVER.md's mentions of it before the G5 PR.
 
 ## Environment Availability
 
