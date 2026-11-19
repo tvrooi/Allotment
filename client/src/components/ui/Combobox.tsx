@@ -22,17 +22,11 @@ import {
 } from './fieldClasses';
 import { errorLine, fieldSubject, namesOf, present, type LabelNames } from './fieldMessages';
 import { Label } from './Label';
-import { listItems } from './listItems';
-import type { SelectGroup, SelectOption } from './Select';
-
-/** One choice in a Combobox: Select's option shape, with optional leading icon and trailing info */
-export type ComboboxOption = SelectOption & { icon?: ReactNode; trailing?: ReactNode };
-/** A headed group of Combobox choices */
-export type ComboboxGroup = { label: string; options: ComboboxOption[] };
+import { listItems, type ListGroup, type ListOption } from './listItems';
 
 type Props = LabelNames & {
   /** Flat options, headed groups, or both, in the order given (the Select's option shapes) */
-  items: readonly (ComboboxOption | ComboboxGroup | SelectGroup)[];
+  items: readonly (ListOption | ListGroup)[];
   /** The chosen option's value, or '' for none */
   value: string;
   /** An option's own value, or '' when the field is emptied */
@@ -254,8 +248,8 @@ export function Combobox(props: Props) {
   );
 }
 
-/** One choice in a SearchList: the Select's option shape, with an optional leading icon */
-export type SearchListOption = SelectOption & { icon?: ReactNode };
+/** One choice in a SearchList: the shared list option shape without trailing metadata */
+export type SearchListOption = Omit<ListOption, 'trailing'>;
 
 /** A run of SearchList choices, under a heading when it has one */
 export type SearchListSection = { id: string; heading?: string; options: SearchListOption[] };
