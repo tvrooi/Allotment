@@ -2,7 +2,6 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../../api/client';
 import { useCanSave } from '../../hooks/useConnection';
-import { useCategories } from '../../hooks/useCategories';
 import { formatCurrency } from '../../utils/currency';
 import { useMoveRequest } from '../../store/moveRequestStore';
 import type { BudgetCategory } from '../../types';
@@ -154,13 +153,7 @@ export function MoneyMoves({ month, categories }: { month: string; categories: B
       : (categories.find((c) => c.id === id)?.name ?? 'Removed category');
   // The pickers offer exactly the categories this panel was given (the budget's expense
   // envelopes, hidden ones included), in their groups, each with its available figure
-  const { data: allGroups = [] } = useCategories();
-  const groups = useMemo(() => {
-    const ids = new Set(categories.map((c) => c.id));
-    return allGroups
-      .map((g) => ({ ...g, categories: g.categories.filter((c) => ids.has(c.id)) }))
-      .filter((g) => g.categories.length > 0);
-  }, [allGroups, categories]);
+  const categoryIds = useMemo(() => categories.map((c) => c.id), [categories]);
   const available = (id: string) => {
     const c = categories.find((cat) => cat.id === id);
     return c ? `(${formatCurrency(c.balance)} available)` : '';
@@ -212,7 +205,7 @@ export function MoneyMoves({ month, categories }: { month: string; categories: B
                 setSource(id ?? '');
                 setPreview(null);
               }}
-              groups={groups}
+              categoryIds={categoryIds}
               hint={available}
               allowNone={false}
               allowCreate={false}
@@ -230,7 +223,7 @@ export function MoneyMoves({ month, categories }: { month: string; categories: B
                 setDestination(id ?? '');
                 setPreview(null);
               }}
-              groups={groups}
+              categoryIds={categoryIds}
               hint={available}
               extraItem={{ value: READY_TO_ASSIGN, label: READY_LABEL }}
               allowNone={false}

@@ -26,6 +26,11 @@ interface Props {
   noneLabel?: string;
   /** When given, used instead of useCategories() both for the picker list and the shown name */
   groups?: CategoryGroup[];
+  /**
+   * When given, only these categories are offered, in their groups (a group left empty is
+   * dropped): a screen's own subset, such as the envelopes a panel was given
+   */
+  categoryIds?: readonly string[];
   /** Forwarded to CategoryPicker (default true). Set false where creating categories is out of place. */
   allowCreate?: boolean;
   /** Forwarded to CategoryPicker (default false). Set true to keep hidden categories selectable. */
@@ -34,12 +39,21 @@ interface Props {
   id?: string;
 }
 
+/** The groups holding only the given categories, in their order, without groups left empty */
+function onlyCategories(groups: readonly CategoryGroup[], ids: readonly string[]): CategoryGroup[] {
+  const wanted = new Set(ids);
+  return groups
+    .map((g) => ({ ...g, categories: g.categories.filter((c) => wanted.has(c.id)) }))
+    .filter((g) => g.categories.length > 0);
+}
+
 /** Resolves only what the button owns (groups); optional picker props fall through to CategoryPicker's defaults */
 export function categoryButtonPickerProps(
   props: Pick<
     Props,
     | 'value'
     | 'groups'
+    | 'categoryIds'
     | 'transferAccounts'
     | 'allowNone'
     | 'noneLabel'
@@ -50,10 +64,9 @@ export function categoryButtonPickerProps(
   >,
   fetchedGroups: readonly CategoryGroup[],
 ) {
-  return {
-    ...props,
-    groups: props.groups ?? (fetchedGroups as CategoryGroup[]),
-  };
+  const { categoryIds, ...picker } = props;
+  const groups = props.groups ?? (fetchedGroups as CategoryGroup[]);
+  return { ...picker, groups: categoryIds ? onlyCategories(groups, categoryIds) : groups };
 }
 
 /** Category field from the Add transaction workflow: a button that opens the searchable CategoryPicker. */
@@ -69,6 +82,7 @@ export function CategorySelectButton({
   allowNone,
   noneLabel,
   groups,
+  categoryIds,
   allowCreate,
   includeHidden,
   id,
@@ -79,6 +93,7 @@ export function CategorySelectButton({
     {
       value,
       groups,
+      categoryIds,
       transferAccounts,
       allowNone,
       noneLabel,

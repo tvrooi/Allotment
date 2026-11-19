@@ -64,13 +64,7 @@ function PlanEditor({
     queryFn: api.getFundingCategories,
   });
   // The rule's picker offers exactly the categories the server funds, in their groups
-  const { data: allGroups = [] } = useCategories();
-  const fundable = useMemo(() => {
-    const ids = new Set(categories.map((c) => c.id));
-    return allGroups
-      .map((g) => ({ ...g, categories: g.categories.filter((c) => ids.has(c.id)) }))
-      .filter((g) => g.categories.length > 0);
-  }, [allGroups, categories]);
+  const fundableIds = useMemo(() => categories.map((c) => c.id), [categories]);
   const { allValid, report } = useAmountValidity();
   const fieldId = useId();
   const [config, setConfig] = useState<api.PaydayConfig>(
@@ -204,7 +198,7 @@ function PlanEditor({
                   placeholder="Choose category"
                   value={rule.categoryId || null}
                   onChange={(id) => update(index, { categoryId: id ?? '' })}
-                  groups={fundable}
+                  categoryIds={fundableIds}
                   allowNone={false}
                   allowCreate={false}
                   includeHidden
