@@ -1,4 +1,4 @@
-import { test, expect, open, isoDay, fillDate, categoryOption } from './fixtures';
+import { test, expect, open, isoDay, fillDate, categoryOption, setToggle } from './fixtures';
 
 // The Receipts tab on Transactions, after Monarch's (docs/RECEIPTS-AND-TAX.md §6). Made-up
 // files and mock data only.
@@ -121,11 +121,12 @@ test('receipt settings turn autosplit, notes and the tag off', async ({ page, ap
   await open(page, '/transactions?view=receipts');
   await page.getByRole('button', { name: 'Receipt settings' }).click();
   const settings = page.getByRole('dialog', { name: 'Receipt settings' });
-  await settings.getByLabel(/Autosplit by category/).uncheck();
+  // Shared Checkboxes: setToggle clicks the wrapping label, not React Aria's hidden input
+  await setToggle(settings.getByLabel(/Autosplit by category/), false);
   await expect
     .poll(async () => (await api.call('GET', '/receipts/settings')).autoSplit)
     .toBe(false);
-  await settings.getByLabel(/Tag "Receipt"/).uncheck();
+  await setToggle(settings.getByLabel(/Tag "Receipt"/), false);
   await expect.poll(async () => (await api.call('GET', '/receipts/settings')).addTag).toBe(false);
 });
 
