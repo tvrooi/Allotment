@@ -259,9 +259,11 @@ test.describe('categories', () => {
     await expect(dialog).toContainText('Parking has 1 transaction');
     await expect(dialog.getByRole('button', { name: 'Merge & remove' })).toBeDisabled();
     await dialog.getByRole('button', { name: 'Merge into: Select a category…' }).click();
-    await expect(categoryOption(page, 'Parking', { exact: true })).toHaveCount(0);
-    await expect(categoryOption(page, 'Paychecks', { exact: true })).toHaveCount(0);
-    await categoryOption(page, 'Transit').click();
+    const list = page.getByRole('listbox', { name: 'Search categories' });
+    await expect(categoryOption(list, 'Transit')).toBeVisible();
+    await expect(categoryOption(list, 'Parking', { exact: true })).toHaveCount(0);
+    await expect(categoryOption(list, 'Paychecks', { exact: true })).toHaveCount(0);
+    await categoryOption(list, 'Transit').click();
     await dialog.getByRole('button', { name: 'Merge & remove' }).click();
 
     await expect(page.getByRole('button', { name: 'Edit Parking' })).toBeHidden();
