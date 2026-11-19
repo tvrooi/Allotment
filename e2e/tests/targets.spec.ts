@@ -1,4 +1,4 @@
-import { test, expect, open, thisMonth } from './fixtures';
+import { test, expect, open, isoDay, thisMonth } from './fixtures';
 
 for (const phone of [false, true])
   test(`category targets suggest funding that is applied only after review${phone ? ' on a phone' : ''}`, async ({
@@ -46,3 +46,36 @@ for (const phone of [false, true])
     }
     await expect(page.getByText('Target funded').first()).toBeVisible();
   });
+
+// D-14: the cycle is a bounded whole number; a value outside 1 to 60 is named, not clamped
+test('a recurring target repeats every 1 to 60 months', async ({ page, api }) => {
+  const bill = await api.category('Rent / Mortgage');
+  await api.call('PUT', `/budget/category/${bill.id}/target`, {
+    type: 'recurring',
+    amount: 60000,
+    dueDate: isoDay(30),
+    cycleMonths: 6,
+  });
+  const savedCycle = async () => {
+    const groups = await api.call<
+      { categories: { id: string; target: { cycleMonths?: number } | null }[] }[]
+    >('GET', `/budget/${thisMonth()}`);
+    return groups.flatMap((g) => g.categories).find((c) => c.id === bill.id)?.target?.cycleMonths;
+  };
+  await open(page, `/budget/category/${bill.id}`);
+  const form = page.getByRole('form', { name: 'Category target' });
+  const cycle = form.getByLabel('Repeats every (months)');
+  const save = form.getByRole('button', { name: 'Save target' });
+  const range = form.getByText('Enter a whole number from 1 to 60.');
+  await expect(cycle).toHaveValue('6');
+  for (const bad of ['61', '0', '1.5']) {
+    await cycle.fill(bad);
+    await expect(range).toBeVisible();
+    await expect(save).toBeDisabled();
+  }
+  await cycle.fill('12');
+  await expect(range).toHaveCount(0);
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect.poll(savedCycle).toBe(12);
+});
