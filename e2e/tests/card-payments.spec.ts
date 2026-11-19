@@ -241,3 +241,49 @@ test('card payment amount fields format on blur and mark unreadable text immedia
       .find((c: { id: string }) => c.id === paymentCat.categoryId).budgeted,
   ).toBe(25_000);
 });
+
+test('negative card payment amounts are refused in setup and debt funding', async ({
+  page,
+  api,
+}) => {
+  await api.createAccount('Cash', 100_000);
+  await api.createAccount('Daily card', -50_000, 'credit');
+  const budgetPuts: string[] = [];
+  page.on('request', (req) => {
+    if (req.method() === 'PUT' && req.url().includes('/api/budget/')) budgetPuts.push(req.url());
+  });
+  await open(page, '/budget');
+
+  // Setup modal: -50 must be refused rather than flipped to +$50
+  await page.getByRole('button', { name: 'Review Daily card setup' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Review card payment funding' });
+  const initial = dialog.getByRole('textbox', { name: 'Initial card payment funding' });
+  await typeAmount(initial, '-50');
+  await expect(initial).toHaveValue('-$50');
+  await dialog.getByRole('button', { name: 'Preview card setup' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Enter a nonnegative amount');
+  await expect(dialog.getByRole('status')).toHaveCount(0);
+
+  // Enable setup with 0 so the Fund debt form is available
+  await typeAmount(initial, '0');
+  await dialog.getByRole('button', { name: 'Preview card setup' }).click();
+  await expect(dialog.getByRole('status')).toContainText('Existing debt: $500');
+  await dialog.getByRole('button', { name: 'Enable payment funding' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Fund debt form: -50 must be refused rather than flipped to +$50
+  const position = page.getByTestId('card-payment').filter({ hasText: 'Daily card' });
+  await position.getByRole('button', { name: 'Fund debt' }).click();
+  const extra = position.getByRole('textbox', { name: 'Additional funding for Daily card' });
+  await typeAmount(extra, '-50');
+  await expect(extra).toHaveValue('-$50');
+  await position.getByRole('button', { name: 'Preview funding' }).click();
+  await expect(
+    page
+      .getByRole('region', { name: 'Card payment funding' })
+      .getByRole('alert')
+      .filter({ hasText: 'Enter a nonnegative amount' }),
+  ).toBeVisible();
+  await expect(position.getByRole('status')).toHaveCount(0);
+  expect(budgetPuts).toEqual([]);
+});

@@ -125,7 +125,8 @@ export function CardPayments({
                   run(async () => {
                     if (loading || summary?.month !== month)
                       throw new Error('Wait for this month to finish loading');
-                    if (fundDraft <= 0) throw new Error('Enter a positive amount');
+                    if (fundDraft < 0) throw new Error('Enter a nonnegative amount');
+                    if (fundDraft === 0) throw new Error('Enter a positive amount');
                     if (fundPreview === null) {
                       setFundPreview(
                         await api.previewCardAssignment(card.accountId, month, fundDraft),
@@ -149,6 +150,7 @@ export function CardPayments({
                     key={fundVersion}
                     id={fundId}
                     value={fundCents}
+                    allowNegative
                     onChange={(next) => {
                       setFundCents(next);
                       setFundDraft(next);
@@ -226,7 +228,10 @@ export function CardPayments({
                   setOpen(false);
                   setPreview(null);
                   refresh();
-                } else setPreview(await api.previewCardSetup(accountId, initialDraft));
+                } else {
+                  if (initialDraft < 0) throw new Error('Enter a nonnegative amount');
+                  setPreview(await api.previewCardSetup(accountId, initialDraft));
+                }
               });
             }}
           >
@@ -240,6 +245,7 @@ export function CardPayments({
                 key={setupVersion}
                 id={setupId}
                 value={initialCents}
+                allowNegative
                 onChange={(next) => {
                   setInitialCents(next);
                   setInitialDraft(next);
