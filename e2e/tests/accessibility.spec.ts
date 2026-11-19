@@ -156,7 +156,7 @@ test('every label in the account, goal, recurring and category forms points at i
   const add = page.getByRole('dialog', { name: 'Add account' });
   expect(await strayLabels(add)).toEqual([]);
   await add.getByText('Account type', { exact: true }).click();
-  await expect(add.getByRole('combobox', { name: 'Account type' })).toBeFocused();
+  await expect(add.getByRole('button', { name: 'Account type' })).toBeFocused();
   await page.keyboard.press('Escape');
 
   await open(page, `/accounts/${acct.id}`);
