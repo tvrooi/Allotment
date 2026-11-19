@@ -1,4 +1,4 @@
-import { createElement, type ReactElement, type ReactNode } from 'react';
+import { createElement, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { findElement, mountComponent, resetHookHarness } from './hookTestHarness';
@@ -492,5 +492,25 @@ describe('NumberField', () => {
     expect(mounted.field.isInvalid).toBe(false);
     expect(mounted.field.errorMessage).toBeUndefined();
     mounted.unmount();
+  });
+});
+
+describe('hookTestHarness', () => {
+  it('throws on infinite render loops and infinite effect flush loops (R3-WR-03)', () => {
+    function RenderLoop() {
+      const [count, setCount] = useState(0);
+      setCount(count + 1);
+      return createElement('div', null, count);
+    }
+    expect(() => mountComponent(() => RenderLoop(), {})).toThrow(/Too many re-renders/);
+
+    function EffectLoop() {
+      const [count, setCount] = useState(0);
+      useEffect(() => {
+        setCount(count + 1);
+      }, [count]);
+      return createElement('div', null, count);
+    }
+    expect(() => mountComponent(() => EffectLoop(), {})).toThrow(/Too many effect flushes/);
   });
 });

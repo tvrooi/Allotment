@@ -212,17 +212,29 @@ export function mountComponent<P>(
     }
   };
 
+  const MAX_RENDER_PASSES = 10;
+  const MAX_EFFECT_PASSES = 5;
+
   const renderOnce = () => {
     state.active = true;
     try {
-      for (let pass = 0; pass < 10; pass++) {
+      let converged = false;
+      for (let pass = 0; pass < MAX_RENDER_PASSES; pass++) {
         state.cursor = 0;
         state.renderChanged = false;
         state.pendingEffects = [];
         state.rendering = true;
         tree = renderFn(props, ref);
         state.rendering = false;
-        if (!state.renderChanged) break;
+        if (!state.renderChanged) {
+          converged = true;
+          break;
+        }
+      }
+      if (!converged) {
+        throw new Error(
+          `Too many re-renders: component exceeded ${MAX_RENDER_PASSES} render passes`,
+        );
       }
       if (options?.domNode) {
         options.syncDomValue?.(tree, options.domNode);
@@ -239,13 +251,22 @@ export function mountComponent<P>(
         }
       }
     } finally {
+      state.rendering = false;
       state.active = false;
     }
   };
 
   const flush = () => {
     renderOnce();
-    for (let i = 0; i < 5 && state.postEffectDirty; i++) renderOnce();
+    let effectPasses = 0;
+    while (state.postEffectDirty) {
+      if (++effectPasses > MAX_EFFECT_PASSES) {
+        throw new Error(
+          `Too many effect flushes: component exceeded ${MAX_EFFECT_PASSES} effect passes`,
+        );
+      }
+      renderOnce();
+    }
   };
 
   flush();
