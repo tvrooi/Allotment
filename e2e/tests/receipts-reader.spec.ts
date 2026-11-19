@@ -88,6 +88,14 @@ test('a photo is read by the local model, filled in and matched', async ({ page,
   await expect(models.getByRole('option', { name: 'qwen2.5:3b (text only)' })).toBeVisible();
   await models.getByRole('option', { name: /^qwen3-vl:4b-instruct/ }).click();
   await expect(reading).toBeEnabled();
+  // "Choose a model…" unsets it, as the old select's empty option did, and reading can't be on
+  await modelBox.fill('Choose');
+  await models.getByRole('option', { name: 'Choose a model…', exact: true }).click();
+  await expect.poll(async () => (await api.call('GET', '/receipts/reader')).model).toBeNull();
+  await expect(reading).toBeDisabled();
+  await modelBox.fill('qwen');
+  await models.getByRole('option', { name: /^qwen3-vl:4b-instruct/ }).click();
+  await expect(reading).toBeEnabled();
   await setToggle(reading, true);
   await expect.poll(async () => (await api.call('GET', '/receipts/reader')).enabled).toBe(true);
 

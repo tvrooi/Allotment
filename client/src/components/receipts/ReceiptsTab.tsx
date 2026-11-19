@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, RefreshCw, Settings } from 'lucide-react';
-import type { Receipt } from '../../api/tax';
+import type { Receipt, ServerModel } from '../../api/tax';
 import {
   useMatchReceiptsNow,
   useReaderModels,
@@ -266,6 +266,32 @@ function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => vo
   );
 }
 
+/**
+ * The local model list's "no model" choice. The Combobox reads '' as no selection, and emptying
+ * its text to search sends '' too, so the choice needs a value of its own
+ */
+export const NO_MODEL = '__none__';
+
+/** The local model choices: "Choose a model…" (unsets it), then the server's models as given */
+export function localModelItems(models: readonly ServerModel[]) {
+  return [
+    { value: NO_MODEL, label: 'Choose a model…' },
+    ...models.map((m) => ({
+      value: m.name,
+      label: `${m.name}${m.vision === true ? ' (reads images)' : m.vision === false ? ' (text only)' : ''}`,
+    })),
+  ];
+}
+
+/**
+ * What a change of the local model field saves: a model's name, null for "Choose a model…", or
+ * undefined for '' (the text emptied to search, which is not a choice)
+ */
+export function localModelPick(value: string): string | null | undefined {
+  if (!value) return undefined;
+  return value === NO_MODEL ? null : value;
+}
+
 const CLOUD: Record<'anthropic' | 'openai', { name: string; model: string; keys: string }> = {
   anthropic: {
     name: 'Anthropic (Claude)',
@@ -440,19 +466,13 @@ function ReaderSettingsSection() {
             <Combobox
               label="Model"
               placeholder="Choose a model…"
-              items={choices.map((m) => ({
-                value: m.name,
-                label: `${m.name}${
-                  m.vision === true ? ' (reads images)' : m.vision === false ? ' (text only)' : ''
-                }`,
-              }))}
-              value={model}
+              items={localModelItems(choices)}
+              value={model || NO_MODEL}
               onChange={(value) => {
-                // Emptying the text to search clears the selection; that is not a choice, and
-                // saving it would drop the model mid-edit, so only a picked model is saved
-                if (!value) return;
-                setModel(value);
-                void apply({ model: value });
+                const picked = localModelPick(value);
+                if (picked === undefined) return;
+                setModel(picked ?? '');
+                void apply({ model: picked });
               }}
             />
           )}
