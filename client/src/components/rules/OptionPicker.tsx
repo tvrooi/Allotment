@@ -225,14 +225,11 @@ function MultiOptionPicker({
             {filtered.map((o) => {
               const isOn = value.includes(o.id);
               return (
-                <div
-                  key={o.id}
-                  className={`px-3 py-1.5 hover:bg-hover ${isOn ? 'bg-brand-50 text-brand-700' : 'text-text'}`}
-                >
+                <div key={o.id} className="hover:bg-hover text-text">
                   <Checkbox
                     checked={isOn}
                     onCheckedChange={() => pick(o.id)}
-                    className="w-full items-center"
+                    className="w-full items-center px-3 py-1.5"
                   >
                     <span className="truncate">
                       {o.group && <span className="text-text-tertiary">{o.group} → </span>}
@@ -243,9 +240,7 @@ function MultiOptionPicker({
               );
             })}
             {filtered.length === 0 && (
-              <p className="px-3 py-3 text-sm text-text-tertiary text-center">
-                No matching options
-              </p>
+              <p className="px-3 py-3 text-sm text-text-tertiary text-center">No matches</p>
             )}
           </div>
         </div>

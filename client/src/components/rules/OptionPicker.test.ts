@@ -15,6 +15,7 @@ vi.mock('../../store/preferencesStore', () => ({
 }));
 
 import { OptionPicker } from './OptionPicker';
+import optionPickerSource from './OptionPicker.tsx?raw';
 
 describe('OptionPicker single-value stale id marker (WR-02)', () => {
   it('shows (deleted) for a stale account id in Combobox', () => {
@@ -57,5 +58,13 @@ describe('OptionPicker single-value stale id marker (WR-02)', () => {
       }),
     );
     expect(html).toContain('(deleted)');
+  });
+});
+
+describe('OptionPicker multi-select styling (WR-04)', () => {
+  it('uses no one-off bg-brand-50, text-brand-700 or ring-brand-400 drift on checklist rows', () => {
+    expect(optionPickerSource).not.toContain('bg-brand-50');
+    expect(optionPickerSource).not.toContain('text-brand-700');
+    expect(optionPickerSource).not.toContain('ring-brand-400');
   });
 });
