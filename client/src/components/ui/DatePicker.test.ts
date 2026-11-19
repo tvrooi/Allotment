@@ -179,6 +179,17 @@ describe('DatePicker on phones', () => {
       /<label[^>]*><span[^>]*>End date<span aria-hidden="true" class="ml-1 font-normal text-text-tertiary">\(optional\)<\/span><\/span><input[^>]*type="date"/,
     );
   });
+
+  it('supports fieldSize sm and hideLabel on desktop and phone (WR-03)', () => {
+    const desktopSm = render({ fieldSize: 'sm', hideLabel: true });
+    expect(group(desktopSm)).toMatch(/\bh-8\b/);
+    expect(group(desktopSm)).not.toMatch(/\bh-10\b/);
+    expect(desktopSm).toMatch(/<span[^>]*class="[^"]*\bsr-only\b[^"]*"[^>]*>Paid on/);
+
+    const phoneHidden = phone({ fieldSize: 'sm', hideLabel: true });
+    expect(input(phoneHidden)).toMatch(/\bmin-h-11\b/);
+    expect(phoneHidden).toMatch(/<span[^>]*class="[^"]*\bsr-only\b[^"]*"[^>]*>Paid on/);
+  });
 });
 
 // A browser without a native control leaves a text box, whose text never becomes a value

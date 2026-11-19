@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { test, expect, open, isoDay } from './fixtures';
+import { test, expect, open, isoDay, chooseOption } from './fixtures';
 
 // Accessibility fixes from the audit (F-15): every page has a heading, icon-only controls have
 // names, and unlabelled fields are labelled. The lint rule allotment/icon-only-control and the
@@ -295,7 +295,7 @@ test("the rule editor's fields show a brand focus ring", async ({ page, api }) =
   const dialog = page.getByRole('dialog', { name: 'Edit rule' });
 
   // A condition field, reached by the keyboard
-  const field = dialog.getByLabel('Field', { exact: true }).first();
+  const field = dialog.getByRole('button', { name: /Field$/ }).first();
   await field.focus();
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
@@ -303,9 +303,21 @@ test("the rule editor's fields show a brand focus ring", async ({ page, api }) =
   let ring = await focusRing(page);
   expect(ring.shadow).toContain(ring.brand);
 
-  // An account condition picks from a list: the option picker's trigger
-  await field.selectOption('account');
-  const trigger = dialog.getByRole('button', { name: 'Choose…' });
+  // An account condition picks from a list: single-value Combobox group and multi-value OptionPicker trigger
+  await chooseOption(field, 'Account');
+  const accountCombo = dialog.getByRole('combobox', { name: 'Account' });
+  await expect(accountCombo).toBeVisible();
+  await accountCombo.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(accountCombo).toBeFocused();
+  const groupShadow = await accountCombo.evaluate(
+    (el) => getComputedStyle(el.closest('[role="group"]')!).boxShadow,
+  );
+  expect(groupShadow).toContain(ring.brand);
+
+  await chooseOption(dialog.getByRole('button', { name: /Operator$/ }).first(), 'is one of');
+  const trigger = dialog.getByRole('button', { name: 'Account: Choose one or more…' });
   await expect(trigger).toBeVisible();
   await trigger.focus();
   await page.keyboard.press('Shift+Tab');
@@ -313,6 +325,7 @@ test("the rule editor's fields show a brand focus ring", async ({ page, api }) =
   await expect(trigger).toBeFocused();
   ring = await focusRing(page);
   expect(ring.shadow).toContain(ring.brand);
+  expect(await strayLabels(dialog)).toEqual([]);
 });
 
 test('the server menu items and a bare category select show a brand focus ring', async ({

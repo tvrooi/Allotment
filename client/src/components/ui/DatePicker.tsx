@@ -26,10 +26,16 @@ import { dateExample, segmentLocale } from './dateSegments';
 import { describedByIds, FieldDescription, FieldErrorText, FieldLines } from './Field';
 import {
   fieldBase,
+  fieldHeights,
   fieldStates,
   pickerFooterClass,
-  pickerGroupClass,
+  pickerGroupBase,
+  pickerGroupHeight,
+  pickerGroupPadding,
+  pickerGroupText,
+  pickerGroupWidth,
   pickerIconButton,
+  pickerIconButtonSm,
   pickerPopoverClass,
   pickerShortcutClass,
 } from './fieldClasses';
@@ -96,6 +102,10 @@ interface Props {
   /** Focusable and announced, but the value cannot change and the calendar does not open */
   isReadOnly?: boolean;
   isRequired?: boolean;
+  /** md (40 px) beside a md Button, sm (32 px) beside a sm one; 44 px on phones either way */
+  fieldSize?: keyof typeof fieldHeights;
+  /** Keeps the accessible name while visually hiding the label in compact rows */
+  hideLabel?: boolean;
   /** Added to the field's outer box; full width unless the caller gives its own */
   className?: string;
 }
@@ -124,6 +134,8 @@ export function DatePicker(props: Props) {
     isInvalid = false,
     isReadOnly = false,
     isRequired = false,
+    fieldSize = 'md',
+    hideLabel = false,
     className = 'w-full',
   } = props;
   const isPhone = useIsPhone();
@@ -187,7 +199,7 @@ export function DatePicker(props: Props) {
         validationBehavior="aria"
         className={`group flex flex-col gap-1 ${className}`}
       >
-        <Label elementType="span" isRequired={isRequired}>
+        <Label elementType="span" isRequired={isRequired} className={hideLabel ? 'sr-only' : ''}>
           {label}
           {optionalHint && !isRequired && (
             <span aria-hidden="true" className="ml-1 font-normal text-text-tertiary">
@@ -199,7 +211,7 @@ export function DatePicker(props: Props) {
           ref={groupRef}
           isDisabled={isDisabled}
           isReadOnly={isReadOnly}
-          className={pickerGroupClass}
+          className={`${pickerGroupBase} ${pickerGroupWidth} ${fieldSize === 'sm' ? fieldHeights.sm : pickerGroupHeight} ${pickerGroupPadding} ${pickerGroupText}`}
         >
           <DateInput className="flex flex-1 min-w-0 tabular-nums">
             {(segment) => (
@@ -215,12 +227,15 @@ export function DatePicker(props: Props) {
               // Not a calendar slot: it empties the field instead of opening the calendar
               slot={null}
               onPress={() => onChange('')}
-              className={pickerIconButton}
+              className={fieldSize === 'sm' ? pickerIconButtonSm : pickerIconButton}
             >
               <X size={14} aria-hidden />
             </AriaButton>
           )}
-          <AriaButton aria-label="Choose from a calendar" className={pickerIconButton}>
+          <AriaButton
+            aria-label="Choose from a calendar"
+            className={fieldSize === 'sm' ? pickerIconButtonSm : pickerIconButton}
+          >
             <CalendarDays size={16} aria-hidden />
           </AriaButton>
         </Group>
@@ -302,6 +317,7 @@ type NativeProps = Pick<
   | 'isInvalid'
   | 'isReadOnly'
   | 'isRequired'
+  | 'hideLabel'
   | 'className'
 > & {
   /** A day (YYYY-MM-DD) or a month (YYYY-MM) */
@@ -339,13 +355,14 @@ export function NativePicker({
   isInvalid,
   isReadOnly,
   isRequired,
+  hideLabel = false,
   className,
 }: NativeProps) {
   const lineId = useId();
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
       <label className="flex flex-col gap-1">
-        <Label elementType="span" isRequired={isRequired}>
+        <Label elementType="span" isRequired={isRequired} className={hideLabel ? 'sr-only' : ''}>
           {label}
           {optionalHint && !isRequired && (
             <span aria-hidden="true" className="ml-1 font-normal text-text-tertiary">
