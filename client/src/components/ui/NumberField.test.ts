@@ -415,7 +415,7 @@ describe('NumberField', () => {
     mounted.unmount();
   });
 
-  it('does not commit a retained draft while isDisabled, and reconciles once re-enabled (R2-CR-04)', () => {
+  it('reports valid with the controlled value while isDisabled, and reconciles once re-enabled (R2-CR-04, R3-WR-02)', () => {
     let saved: number | null = 12;
     const onChange = vi.fn((next: number | null) => {
       saved = next;
@@ -433,20 +433,25 @@ describe('NumberField', () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(saved).toBe(12);
     expect(mounted.allValid).toBe(false);
+    expect(mounted.field.isInvalid).toBe(true);
 
-    // Disable field and relax max: must emit zero callbacks while disabled
+    // Disable field and relax max: emit zero callbacks, show controlled value and report valid
     mounted.rerender({ isDisabled: true });
     mounted.rerender({ max: 100 });
     expect(onChange).not.toHaveBeenCalled();
     expect(saved).toBe(12);
-    expect(mounted.allValid).toBe(false);
+    expect(mounted.input.props.value).toBe('12');
+    expect(mounted.allValid).toBe(true);
+    expect(mounted.field.isInvalid).toBe(false);
 
     // Re-enabling reconciles the newly valid retained draft to the caller
     mounted.rerender({ isDisabled: false });
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith(61);
     expect(saved).toBe(61);
+    expect(mounted.input.props.value).toBe('61');
     expect(mounted.allValid).toBe(true);
+    expect(mounted.field.isInvalid).toBe(false);
     mounted.unmount();
   });
 

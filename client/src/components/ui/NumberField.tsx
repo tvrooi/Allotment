@@ -158,7 +158,8 @@ export function NumberField({
 
   // Keep Save disabled until a retained draft that became valid after a bound change has been
   // published to the caller, and while the controlled value is outside the active bounds.
-  useReportAmountValidity(valid && draft.committed);
+  // A disabled field cannot be edited so it reports valid and shows its controlled value.
+  useReportAmountValidity(isDisabled || (valid && draft.committed));
 
   const onChangeRef = useRef(onChange);
   useEffect(() => {
@@ -190,7 +191,7 @@ export function NumberField({
       type="text"
       inputMode={allowDecimal ? 'decimal' : 'numeric'}
       fieldSize={fieldSize}
-      value={draft.text}
+      value={isDisabled ? toDraft(value) : draft.text}
       onBlur={() => {
         if (draft.inFlight.length > 0) {
           setDraft((prev) => (prev.inFlight.length > 0 ? { ...prev, inFlight: [] } : prev));
@@ -223,13 +224,17 @@ export function NumberField({
 
   const resolvedError = errorMessage ?? defaultError;
 
+  const showInvalid = !isDisabled && !valid;
+
   return (
     <Field
       label={label}
       description={description}
-      isInvalid={!valid}
+      isInvalid={showInvalid}
       errorMessage={
-        valid || !present(resolvedError) ? undefined : <span role="alert">{resolvedError}</span>
+        !showInvalid || !present(resolvedError) ? undefined : (
+          <span role="alert">{resolvedError}</span>
+        )
       }
       isDisabled={isDisabled}
       className={className}
