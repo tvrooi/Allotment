@@ -45,6 +45,7 @@ export function DatePickerCard() {
   const def = useDay(DAY);
   const focus = useDay(DAY);
   const optional = useDay();
+  const optionalHint = useDay();
   const ranged = useDay(DAY);
   const fromNovember = useDay(DAY);
   const required = useDay();
@@ -83,6 +84,10 @@ export function DatePickerCard() {
           {...optional}
         />
         <Shown value={optional.value} />
+      </Specimen>
+      <Specimen control="DatePicker" state="Optional hint">
+        <DatePicker label="End date" optional optionalHint {...optionalHint} />
+        <Shown value={optionalHint.value} />
       </Specimen>
       <Specimen control="DatePicker" state="Ranged">
         <DatePicker
