@@ -73,11 +73,6 @@ const SPLIT_KIND_OPTIONS = [
   { value: 'remainder', label: 'Remainder' },
 ] as const;
 
-// DatePicker has no fieldSize prop until 03-03/03-13 adds it; size the desktop group to sm (32 px)
-// while keeping the 44 px phone native date input and hiding the row's label visually.
-const SM_DATE_PICKER_CLASS =
-  'w-full [&>[role=group]]:h-8 [&>[role=group]>button]:size-7 [&>span:first-child]:sr-only [&>label>span:first-child]:sr-only';
-
 interface Props {
   isOpen: boolean;
   onClose: () => void;
@@ -315,7 +310,7 @@ function ConditionValue({
   }
   if (c.field === 'date') {
     const picker = (value: string, onValue: (v: string) => void, label: string) => (
-      <DatePicker label={label} value={value} onChange={onValue} className={SM_DATE_PICKER_CLASS} />
+      <DatePicker label={label} hideLabel fieldSize="sm" value={value} onChange={onValue} />
     );
     if (Array.isArray(c.value)) {
       const [a, b] = c.value;
