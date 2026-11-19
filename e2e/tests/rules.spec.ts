@@ -272,7 +272,8 @@ test.describe('rules', () => {
     const checking = await api.createAccount('Checking', 100_000);
     const savings = await api.createAccount('Savings', 50_000);
     const groceries = await api.category('Groceries');
-    await api.call('POST', '/tags', { name: 'Work' });
+    const payee = await api.call<{ id: string }>('POST', '/payees', { name: 'Corner Cafe' });
+    const workTag = await api.call<{ id: string }>('POST', '/tags', { name: 'Work' });
 
     await open(page, '/rules');
     await page.getByRole('main').getByRole('button', { name: 'Add rule' }).click();
@@ -327,6 +328,23 @@ test.describe('rules', () => {
     await tagList.fill('Coles');
     await tagList.press('Enter');
 
+    // Condition 8: Single-value Payee via MerchantSelect (WR-06)
+    await dialog.getByRole('button', { name: 'Add condition' }).click();
+    await chooseOption(dialog.getByRole('button', { name: /Field$/ }).nth(7), 'Payee');
+    const payeeBox = dialog.getByRole('combobox', { name: 'Payee' });
+    await payeeBox.fill('Corner');
+    await dialog
+      .getByRole('listbox')
+      .getByRole('option', { name: /Corner Cafe/ })
+      .click();
+
+    // Condition 9: Date between pair (Start date / End date)
+    await dialog.getByRole('button', { name: 'Add condition' }).click();
+    await chooseOption(dialog.getByRole('button', { name: /Field$/ }).nth(8), 'Date');
+    await chooseOption(dialog.getByRole('button', { name: /Operator$/ }).nth(7), 'is between');
+    await fillDate(dialog, 'Start date', '2026-11-01');
+    await fillDate(dialog, 'End date', '2026-11-30');
+
     // Action 1: Set notes (new accessible name 'Notes text')
     await chooseOption(dialog.getByRole('button', { name: /Action$/ }).first(), 'Set notes');
     await dialog.getByRole('textbox', { name: 'Notes text' }).fill('weekly shop');
@@ -359,6 +377,8 @@ test.describe('rules', () => {
         { field: 'account', op: 'one_of', value: [savings.id] },
         { field: 'category', op: 'is', value: groceries.id },
         { field: 'payee_name', op: 'one_of', value: ['Aldi', 'Coles'] },
+        { field: 'payee', op: 'is', value: payee.id },
+        { field: 'date', op: 'between', value: ['2026-11-01', '2026-11-30'] },
       ],
       actions: [
         { type: 'set_notes', value: 'weekly shop' },
@@ -369,7 +389,7 @@ test.describe('rules', () => {
             expect.objectContaining({ kind: 'remainder' }),
           ],
         },
-        { type: 'add_tag', value: expect.any(String) },
+        { type: 'add_tag', value: workTag.id },
       ],
     });
   });

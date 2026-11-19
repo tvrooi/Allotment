@@ -32,6 +32,22 @@ describe('OptionPicker single-value stale id marker (WR-02)', () => {
     expect(html).toContain('(deleted)');
   });
 
+  it('shows the live payee name in MerchantSelect for a matched payee id (WR-06)', () => {
+    const html = renderToStaticMarkup(
+      createElement(OptionPicker, {
+        kind: 'payee',
+        label: 'Payee',
+        options: [{ id: 'pay-1', label: 'Corner Cafe' }],
+        value: 'pay-1',
+        onChange: vi.fn(),
+        placeholder: 'Choose…',
+      }),
+    );
+    expect(html).toContain('role="combobox"');
+    expect(html).toContain('aria-label="Payee"');
+    expect(html).toContain('value="Corner Cafe"');
+  });
+
   it('shows (deleted) for a stale payee id in MerchantSelect', () => {
     const html = renderToStaticMarkup(
       createElement(OptionPicker, {
