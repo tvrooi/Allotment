@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { Category, CategoryGroup } from '../../types';
 import {
@@ -6,10 +8,14 @@ import {
   categoryListEmpty,
   categorySections,
 } from './CategoryPicker';
+import { CategorySelectButton } from './CategorySelectButton';
 
 // The picker's module also holds the component, whose create-category hook reaches the API
 // client, which reads window at import; these rules need neither
-vi.mock('../../hooks/useCategories', () => ({ useCreateCategory: () => ({}) }));
+vi.mock('../../hooks/useCategories', () => ({
+  useCategories: () => ({ data: GROUPS }),
+  useCreateCategory: () => ({}),
+}));
 
 // The category picker's list rules as pure functions (#267, plan 02-10): which rows show, in
 // which sections, and the order the arrow keys walk. The hand-rolled picker reads them today and
@@ -202,5 +208,128 @@ describe('categoryList', () => {
       categoryList({ ...base, groups, query: '', showIcons }).sections[0].options[0].icon;
     expect(icon(false)).toBeUndefined();
     expect(icon(true)).toBeTruthy();
+  });
+
+  it('pins extraItem ahead of categories when allowNone is off, and picking it passes its value', () => {
+    const picked: (string | null)[] = [];
+    const list = categoryList({
+      ...base,
+      allowNone: false,
+      query: '',
+      value: 'ready-to-assign',
+      extraItem: { value: 'ready-to-assign', label: 'Ready to assign' },
+      onChange: (id) => picked.push(id),
+    });
+    expect(list.pinned).toMatchObject({
+      label: 'Ready to assign',
+      isSelected: true,
+      inKeyboardOrder: true,
+    });
+    list.pinned!.onPick();
+    expect(picked).toEqual(['ready-to-assign']);
+  });
+
+  it('keeps both allowNone and extraItem when both are enabled, with extraItem ahead of groups', () => {
+    const picked: (string | null)[] = [];
+    const list = categoryList({
+      ...base,
+      allowNone: true,
+      noneLabel: 'Uncategorised',
+      query: '',
+      extraItem: { value: '__new', label: 'Create “Coffee” as new' },
+      onChange: (id) => picked.push(id),
+    });
+    expect(list.pinned?.label).toBe('Uncategorised');
+    expect(list.sections[0]).toEqual({
+      id: 'extra',
+      options: [{ value: '__new', label: 'Create “Coffee” as new' }],
+    });
+    list.onPick('__new');
+    list.pinned!.onPick();
+    expect(picked).toEqual(['__new', null]);
+  });
+
+  it('appends hint text after each category name without changing transfers', () => {
+    const list = categoryList({
+      ...base,
+      query: '',
+      hint: (id) => (id === 'groceries' ? '($12.00 available)' : ''),
+    });
+    expect(list.sections[0].options[0]).toMatchObject({
+      value: 'groceries',
+      label: 'Groceries ($12.00 available)',
+    });
+    expect(list.sections[0].options[1]).toMatchObject({
+      value: 'dining',
+      label: 'Dining out',
+    });
+    expect(list.sections[2].options[0]).toMatchObject({
+      value: 'transfer:sav',
+      label: 'Transfer: Rainy Day Savings',
+    });
+  });
+
+  it('limits sections to the provided groups only', () => {
+    const list = categoryList({
+      ...base,
+      groups: [GROUPS[1]],
+      transferAccounts: [],
+      query: '',
+      allowNone: true,
+      noneLabel: 'Uncategorised',
+    });
+    expect(list.pinned?.label).toBe('Uncategorised');
+    expect(values(list.sections)).toEqual([['Bills', ['rent', 'power']]]);
+  });
+});
+
+describe('CategorySelectButton', () => {
+  const renderButton = (props: Partial<Parameters<typeof CategorySelectButton>[0]> = {}) =>
+    renderToStaticMarkup(
+      createElement(CategorySelectButton, {
+        value: 'groceries',
+        onChange: () => {},
+        ...props,
+      }),
+    );
+  const ariaLabel = (html: string) => html.match(/aria-label="([^"]*)"/)?.[1];
+
+  it('uses label prop for its accessible name and defaults to Category', () => {
+    expect(ariaLabel(renderButton({ label: 'Split 1 category', value: 'groceries' }))).toBe(
+      'Split 1 category: Groceries',
+    );
+    expect(ariaLabel(renderButton({ value: 'groceries' }))).toBe('Category: Groceries');
+  });
+
+  it('shows extraItem label when value matches extraItem.value', () => {
+    const html = renderButton({
+      label: 'Move to',
+      value: 'ready-to-assign',
+      extraItem: { value: 'ready-to-assign', label: 'Ready to assign' },
+    });
+    expect(ariaLabel(html)).toBe('Move to: Ready to assign');
+    expect(html).toContain('Ready to assign');
+  });
+
+  it('shows noneLabel when allowNone is true and value is null, and keeps placeholder when omitted', () => {
+    const withNone = renderButton({
+      value: null,
+      allowNone: true,
+      noneLabel: 'Uncategorised',
+    });
+    expect(ariaLabel(withNone)).toBe('Category: Uncategorised');
+    expect(withNone).toContain('Uncategorised');
+
+    const defaultNull = renderButton({ value: null });
+    expect(ariaLabel(defaultNull)).toBe('Category: Search categories...');
+  });
+
+  it('resolves shown name from groups prop instead of useCategories when given', () => {
+    const billsOnly = [GROUPS[1]];
+    expect(ariaLabel(renderButton({ groups: billsOnly, value: 'rent' }))).toBe('Category: Rent');
+    // Groceries is in useCategories() mock, not in billsOnly, so it must not resolve
+    expect(ariaLabel(renderButton({ groups: billsOnly, value: 'groceries' }))).toBe(
+      'Category: Search categories...',
+    );
   });
 });

@@ -15,6 +15,12 @@ import { Select } from '../ui/Select';
 /** The value a "Transfer: name" row picks */
 const transferValue = (accountId: string) => `transfer:${accountId}`;
 
+/** An extra non-category choice pinned ahead of the categories (e.g. Ready to assign) */
+export interface CategoryExtraItem {
+  value: string;
+  label: string;
+}
+
 /**
  * The category list's sections for a search, in SearchList's section shape: each group that has
  * a match, in the order given, then a "Transfer" section of "Transfer: name" rows when one
@@ -26,6 +32,7 @@ export function categorySections(
   transferAccounts: readonly { id: string; name: string }[],
   query: string,
   value: string | null | undefined,
+  hint?: (categoryId: string) => string,
 ): SearchListSection[] {
   const text = query.toLowerCase();
   const sections: SearchListSection[] = groups
@@ -34,7 +41,10 @@ export function categorySections(
       heading: g.name,
       options: g.categories
         .filter((c) => (!c.hidden || c.id === value) && c.name.toLowerCase().includes(text))
-        .map((c) => ({ value: c.id, label: c.name })),
+        .map((c) => {
+          const suffix = hint?.(c.id);
+          return { value: c.id, label: suffix ? `${c.name} ${suffix}` : c.name };
+        }),
     }))
     .filter((section) => section.options.length > 0);
   const transfers = transferAccounts
@@ -82,6 +92,10 @@ interface Props {
   allowNone?: boolean;
   /** What the no-category choice says (a payee's default: "No default category") */
   noneLabel?: string;
+  /** Optional extra non-category item pinned ahead of the categories (off by default) */
+  extraItem?: CategoryExtraItem;
+  /** Optional per-category suffix appended after each category name (off by default) */
+  hint?: (categoryId: string) => string;
   /**
    * Creates the category in place of the app's POST /api/categories, resolving to its id: for the
    * dev gallery, which has no server and fetches nothing (T-02-10)
@@ -96,8 +110,8 @@ export type CreateCategory = (category: NewCategory) => Promise<{ id: string }>;
 
 /**
  * What the picker hands SearchList for a search: the sections from categorySections (with each
- * category's icon when the preference shows them), the no-category row, in the keys only when
- * categoryKeyboardOrder puts it there, and the empty line when categoryListEmpty says so
+ * category's icon when the preference shows them), the pinned row (allowNone or extraItem), in
+ * the keys only when appropriate, and the empty line when categoryListEmpty says so
  */
 export function categoryList({
   groups,
@@ -106,6 +120,8 @@ export function categoryList({
   value,
   allowNone,
   noneLabel,
+  extraItem,
+  hint,
   showIcons,
   onChange,
 }: {
@@ -115,6 +131,8 @@ export function categoryList({
   value: string | null | undefined;
   allowNone: boolean;
   noneLabel: string;
+  extraItem?: CategoryExtraItem;
+  hint?: (categoryId: string) => string;
   showIcons: boolean;
   onChange: (id: string | null) => void;
 }): {
@@ -123,9 +141,9 @@ export function categoryList({
   emptyText: string | null;
   onPick: (id: string) => void;
 } {
-  const found = categorySections(groups, transferAccounts, query, value);
+  const found = categorySections(groups, transferAccounts, query, value, hint);
   const iconOf = new Map(groups.flatMap((g) => g.categories.map((c) => [c.id, c.icon])));
-  const sections = showIcons
+  const baseSections = showIcons
     ? found.map((section) => ({
         ...section,
         options: section.options.map((o) => {
@@ -134,17 +152,42 @@ export function categoryList({
         }),
       }))
     : found;
+
+  const text = query.toLowerCase();
+  const extraMatchesQuery = Boolean(extraItem && extraItem.label.toLowerCase().includes(text));
+  // Reuse SearchListPinned for extraItem when allowNone is off; when both are on (e.g.
+  // ImportCategories offering Uncategorised plus "Create … as new"), allowNone keeps the pinned
+  // slot and extraItem leads the sections ahead of the category groups.
+  const sections: SearchListSection[] =
+    allowNone && extraItem && extraMatchesQuery
+      ? [
+          { id: 'extra', options: [{ value: extraItem.value, label: extraItem.label }] },
+          ...baseSections,
+        ]
+      : baseSections;
+
+  const pinned: SearchListPinned | undefined = allowNone
+    ? {
+        label: noneLabel,
+        isSelected: value === null,
+        onPick: () => onChange(null),
+        inKeyboardOrder: categoryKeyboardOrder(found, query, allowNone)[0] === null,
+      }
+    : extraItem
+      ? {
+          label: extraItem.label,
+          isSelected: value === extraItem.value,
+          onPick: () => onChange(extraItem.value),
+          inKeyboardOrder: !query || extraMatchesQuery,
+        }
+      : undefined;
+
+  const pinnedExtraMatchedSearch = Boolean(!allowNone && extraItem && query && extraMatchesQuery);
   return {
     sections,
-    pinned: allowNone
-      ? {
-          label: noneLabel,
-          isSelected: value === null,
-          onPick: () => onChange(null),
-          inKeyboardOrder: categoryKeyboardOrder(found, query, allowNone)[0] === null,
-        }
-      : undefined,
-    emptyText: categoryListEmpty(found) ? 'No categories found' : null,
+    pinned,
+    emptyText:
+      categoryListEmpty(sections) && !pinnedExtraMatchedSearch ? 'No categories found' : null,
     onPick: onChange,
   };
 }
@@ -318,6 +361,8 @@ export function CategoryPicker({
   anchor = null,
   allowNone = true,
   noneLabel = 'Uncategorised',
+  extraItem,
+  hint,
   onCreate,
 }: Props) {
   const [query, setQuery] = useState('');
@@ -343,6 +388,8 @@ export function CategoryPicker({
       value,
       allowNone,
       noneLabel,
+      extraItem,
+      hint,
       showIcons,
       onChange,
     }),
