@@ -101,7 +101,15 @@ export function TargetCard({
         />
         <div className="flex flex-col gap-1">
           <Label htmlFor={amountId}>Target amount</Label>
-          <CurrencyInput id={amountId} value={amount} onChange={setAmount} />
+          <CurrencyInput
+            id={amountId}
+            value={amount}
+            onChange={setAmount}
+            // Enter submits without leaving the field, so what is typed counts at once
+            onTextChange={(cents) => {
+              if (cents !== null) setAmount(cents);
+            }}
+          />
         </div>
         {needsDate && (
           <DatePicker

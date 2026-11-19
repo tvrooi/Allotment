@@ -64,11 +64,18 @@ test('a recurring target repeats every 1 to 60 months', async ({ page, api }) =>
     dueDate: isoDay(30),
     cycleMonths: 6,
   });
-  const savedCycle = async () => {
+  /** The saved target's cycle and amount, as the server reports them */
+  const saved = async () => {
     const groups = await api.call<
-      { categories: { id: string; target: { cycleMonths?: number } | null }[] }[]
+      {
+        categories: {
+          id: string;
+          target: { cycleMonths?: number; amount: number } | null;
+        }[];
+      }[]
     >('GET', `/budget/${thisMonth()}`);
-    return groups.flatMap((g) => g.categories).find((c) => c.id === bill.id)?.target?.cycleMonths;
+    const target = groups.flatMap((g) => g.categories).find((c) => c.id === bill.id)?.target;
+    return { cycleMonths: target?.cycleMonths, amount: target?.amount };
   };
   await open(page, `/budget/category/${bill.id}`);
   const form = page.getByRole('form', { name: 'Category target' });
@@ -84,6 +91,12 @@ test('a recurring target repeats every 1 to 60 months', async ({ page, api }) =>
   await cycle.fill('12');
   await expect(range).toHaveCount(0);
   await expect(save).toBeEnabled();
-  await save.click();
-  await expect.poll(savedCycle).toBe(12);
+  // Enter in the amount saves what was just typed, as the old field did
+  const amount = form.getByLabel('Target amount');
+  await amount.click();
+  await expect(amount).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type('700');
+  await page.keyboard.press('Enter');
+  await expect.poll(saved).toEqual({ cycleMonths: 12, amount: 70000 });
 });
