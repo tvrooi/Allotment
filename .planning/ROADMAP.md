@@ -132,7 +132,7 @@ for them.
 - [x] 03-01-PLAN.md
 - [ ] 03-02-PLAN.md
 - [ ] 03-03-PLAN.md
-- [ ] 03-04-PLAN.md
+- [x] 03-04-PLAN.md
 - [ ] 03-05-PLAN.md
 - [ ] 03-06-PLAN.md
 - [ ] 03-07-PLAN.md
@@ -192,5 +192,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Settings split and good moments | 9/9 | Complete    | 2026-11-16 |
 | 2. Shared form controls | 20/20 | In Progress | - |
-| 3. Screens on shared controls | 1/25 | In Progress | - |
+| 3. Screens on shared controls | 2/25 | In Progress | - |
 | 4. Remaining screens and the guard | 0/TBD | Not started | - |
