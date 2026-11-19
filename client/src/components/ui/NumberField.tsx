@@ -121,7 +121,8 @@ export function NumberField({
   // Both the typed draft and the controlled value the caller will submit must be inside bounds
   // (e.g. a caller that rounded '3.146' to 3.15 becomes invalid if max tightens to 3.147).
   const valid = parsed.valid && (!draft.committed || controlledValid);
-  const needsCommit = parsed.valid && !draft.committed;
+  // Never emit edits through a disabled field; reconcile only once the field is editable again.
+  const needsCommit = !isDisabled && parsed.valid && !draft.committed;
   const pendingValue = parsed.valid ? parsed.value : null;
 
   // Keep Save disabled until a retained draft that became valid after a bound change has been
@@ -159,6 +160,7 @@ export function NumberField({
         }
       }}
       onChange={(e) => {
+        if (isDisabled) return;
         const nextText = e.target.value;
         const next = parseDraft(nextText, min, max, allowDecimal, optional);
         if (next.valid) {

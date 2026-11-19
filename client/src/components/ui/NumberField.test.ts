@@ -342,6 +342,41 @@ describe('NumberField', () => {
     mounted.unmount();
   });
 
+  it('does not commit a retained draft while isDisabled, and reconciles once re-enabled (R2-CR-04)', () => {
+    let saved: number | null = 12;
+    const onChange = vi.fn((next: number | null) => {
+      saved = next;
+      mounted.rerender({ value: saved });
+    });
+    const mounted = mountNumberField({
+      label: 'Rows above the header',
+      value: saved,
+      onChange,
+      min: 1,
+      max: 60,
+    });
+
+    mounted.type('61');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(saved).toBe(12);
+    expect(mounted.allValid).toBe(false);
+
+    // Disable field and relax max: must emit zero callbacks while disabled
+    mounted.rerender({ isDisabled: true });
+    mounted.rerender({ max: 100 });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(saved).toBe(12);
+    expect(mounted.allValid).toBe(false);
+
+    // Re-enabling reconciles the newly valid retained draft to the caller
+    mounted.rerender({ isDisabled: false });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(61);
+    expect(saved).toBe(61);
+    expect(mounted.allValid).toBe(true);
+    mounted.unmount();
+  });
+
   it('announces range errors with role="alert" while keeping aria-describedby linkage (WR-01)', () => {
     const validHtml = render({ value: 12, min: 1, max: 60 });
     expect(validHtml).not.toContain('role="alert"');
