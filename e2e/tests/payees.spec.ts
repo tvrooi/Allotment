@@ -1,4 +1,4 @@
-import { test, expect, open, isoDay, categoryOption, type Api } from './fixtures';
+import { test, expect, open, isoDay, categoryOption, setToggle, type Api } from './fixtures';
 
 async function seed(api: Api) {
   const checking = await api.createAccount('Checking', 100_000);
@@ -26,10 +26,6 @@ async function seed(api: Api) {
 const row = (page: import('@playwright/test').Page, name: string) =>
   page.getByRole('row').filter({ has: page.getByRole('checkbox', { name: `Select ${name}` }) });
 
-/** React Aria Checkbox and Radio hide their 1 px input inside the label; the label takes the click */
-const toggleTarget = (control: import('@playwright/test').Locator) =>
-  control.locator('xpath=ancestor::label[1]');
-
 test.describe('payees', () => {
   test('lists payees with their transaction counts; a split counts once', async ({ page, api }) => {
     const checking = await seed(api);
@@ -56,23 +52,17 @@ test.describe('payees', () => {
   test('merges payees and moves their transactions', async ({ page, api }) => {
     await seed(api);
     await open(page, '/payees');
-    const amznBox = page.getByRole('checkbox', { name: 'Select AMZN Mktp' });
-    await toggleTarget(amznBox).click();
-    await expect(amznBox).toBeChecked();
+    await setToggle(page.getByRole('checkbox', { name: 'Select AMZN Mktp' }), true);
     await expect(page.getByRole('checkbox', { name: 'Select all payees' })).toHaveJSProperty(
       'indeterminate',
       true,
     );
-    const amazonBox = page.getByRole('checkbox', { name: 'Select Amazon' });
-    await toggleTarget(amazonBox).click();
-    await expect(amazonBox).toBeChecked();
+    await setToggle(page.getByRole('checkbox', { name: 'Select Amazon' }), true);
     await page.getByRole('button', { name: 'Merge 2 payees' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Merge payees' });
     const keepGroup = dialog.getByRole('radiogroup', { name: 'Payee to keep' });
-    const keepAmazon = keepGroup.getByRole('radio', { name: /Amazon/ });
-    await toggleTarget(keepAmazon).click();
-    await expect(keepAmazon).toBeChecked();
+    await setToggle(keepGroup.getByRole('radio', { name: /Amazon/ }), true);
     await dialog.getByRole('button', { name: 'Merge' }).click();
 
     await expect(row(page, 'AMZN Mktp')).toBeHidden();

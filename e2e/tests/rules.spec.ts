@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, open, isoDay, categoryOption, type Api } from './fixtures';
+import { test, expect, open, isoDay, categoryOption, setToggle, type Api } from './fixtures';
 
 // Rules: build one in the editor, preview and apply it to existing transactions, and
 // check it runs on new ones.
@@ -58,7 +58,10 @@ test.describe('rules', () => {
     const apply = page.getByRole('dialog', { name: 'Apply rule to existing transactions' });
     await expect(apply.getByRole('checkbox', { name: 'Include this transaction' })).toHaveCount(3);
     // Leave one out
-    await apply.getByRole('checkbox', { name: 'Include this transaction' }).first().uncheck();
+    await setToggle(
+      apply.getByRole('checkbox', { name: 'Include this transaction' }).first(),
+      false,
+    );
     await apply.getByRole('button', { name: 'Apply to 2 transactions' }).click();
     await expect(apply).toContainText('Updated 2 transactions');
     await apply.getByRole('button', { name: 'Done' }).click();
