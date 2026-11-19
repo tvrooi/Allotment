@@ -176,12 +176,16 @@ function InputCard() {
   );
 }
 
-/** Textarea in each state, bare and inside a Field, plus a long note that scrolls inside it */
+/**
+ * Textarea in each state, bare and inside a Field, a long note that scrolls inside it, and the
+ * two-row size a budget note uses (no 80 px floor)
+ */
 function TextareaCard() {
   const def = useText();
   const focus = useText();
   const invalid = useText('x');
   const long = useText(LONG_NOTE);
+  const twoRows = useText();
   const errorId = useId();
   return (
     <GalleryCard title="Textarea">
@@ -215,6 +219,11 @@ function TextareaCard() {
       <Specimen control="Textarea" state="Long text">
         <Field label="Shared note" description="Long notes scroll inside the box">
           <Textarea {...long} />
+        </Field>
+      </Specimen>
+      <Specimen control="Textarea" state="Two rows">
+        <Field label="Month note">
+          <Textarea rows={2} placeholder="Add a note" {...twoRows} />
         </Field>
       </Specimen>
     </GalleryCard>
