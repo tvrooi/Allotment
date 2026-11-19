@@ -26,6 +26,10 @@ interface Props {
   noneLabel?: string;
   /** When given, used instead of useCategories() both for the picker list and the shown name */
   groups?: CategoryGroup[];
+  /** Forwarded to CategoryPicker (default true). Set false where creating categories is out of place. */
+  allowCreate?: boolean;
+  /** Forwarded to CategoryPicker (default false). Set true to keep hidden categories selectable. */
+  includeHidden?: boolean;
   /** For a visible <label htmlFor> beside the button */
   id?: string;
 }
@@ -43,6 +47,8 @@ export function CategorySelectButton({
   allowNone,
   noneLabel,
   groups,
+  allowCreate,
+  includeHidden,
   id,
 }: Props) {
   const showCategoryIcons = usePreferencesStore((s) => s.showCategoryIcons);
@@ -106,6 +112,8 @@ export function CategorySelectButton({
           noneLabel={noneLabel}
           extraItem={extraItem}
           hint={hint}
+          allowCreate={allowCreate}
+          includeHidden={includeHidden}
         />
       )}
     </div>

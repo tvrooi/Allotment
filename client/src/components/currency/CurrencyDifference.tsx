@@ -89,6 +89,8 @@ function RecordModal({ account, onClose }: { account: Account; onClose: () => vo
             groups={choices}
             allowNone
             noneLabel="No category (net worth only)"
+            allowCreate={false}
+            includeHidden
           />
           <p className="mt-1 text-xs text-text-tertiary">
             Without a category it stays out of income and spending, like other balance corrections.

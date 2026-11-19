@@ -260,6 +260,14 @@ test('CurrencyDifference picks from filtered categories via CategoryPicker', asy
   api,
 }) => {
   await setCurrency(api, 'EUR');
+  const groceries = await api.category('Groceries');
+  // Seed a hidden expense category to verify CurrencyDifference preserves hidden choices (WR-04)
+  const hiddenCat = await api.call<{ id: string }>('POST', '/categories', {
+    groupId: groceries.groupId,
+    name: 'Retired FX',
+  });
+  await api.call('PUT', `/categories/${hiddenCat.id}`, { hidden: 1 });
+
   const usd = await api.createAccount('US checking', 0, 'checking', { currency: 'USD' });
   await addRate(api, 'EUR', 'USD', '1.0', isoDay(-5));
   await api.createTransaction({
@@ -279,14 +287,15 @@ test('CurrencyDifference picks from filtered categories via CategoryPicker', asy
   await category.click();
   await expect(categoryOption(dialog, 'No category (net worth only)')).toBeVisible();
   await expect(categoryOption(dialog, 'Groceries')).toBeVisible();
-  // Loss must not offer income categories
+  await expect(categoryOption(dialog, 'Retired FX')).toBeVisible();
+  // Loss must not offer income categories or inline category creation (D-15 / WR-04)
   await expect(categoryOption(dialog, 'Paychecks')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Create new category' })).toHaveCount(0);
   await categoryOption(dialog, 'Groceries').click();
   await expect(dialog.getByRole('button', { name: 'Category: Groceries' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Record difference' }).click();
   await expect(dialog).toBeHidden();
 
-  const groceries = await api.category('Groceries');
   const txs = await api.call<any[]>('GET', `/transactions?account_id=${usd.id}`);
   expect(txs.some((t) => t.isAdjustment === 1 && t.categoryId === groceries.id)).toBe(true);
 });

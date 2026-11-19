@@ -1,8 +1,10 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Category, CategoryGroup } from '../../types';
 import {
+  CreateCategoryForm,
   categoryKeyboardOrder,
   categoryList,
   categoryListEmpty,
@@ -16,6 +18,16 @@ vi.mock('../../hooks/useCategories', () => ({
   useCategories: () => ({ data: GROUPS }),
   useCreateCategory: () => ({}),
 }));
+const connection = vi.hoisted(() => ({ canSave: true }));
+vi.mock('../../hooks/useConnection', () => ({
+  useCanSave: () => connection.canSave,
+}));
+vi.mock('../../hooks/useOffline', () => ({
+  useCanAddTransaction: () => ({ allowed: true, onDevice: false }),
+}));
+afterEach(() => {
+  connection.canSave = true;
+});
 
 // The category picker's list rules as pure functions (#267, plan 02-10): which rows show, in
 // which sections, and the order the arrow keys walk. The hand-rolled picker reads them today and
@@ -79,6 +91,16 @@ describe('categorySections', () => {
   it('leaves hidden categories out unless one is the chosen value', () => {
     expect(values(categorySections(GROUPS, [], 'gym', null))).toEqual([]);
     expect(values(categorySections(GROUPS, [], 'gym', 'old'))).toEqual([['Everyday', ['old']]]);
+  });
+
+  it('includes hidden categories when includeHidden is true (WR-04)', () => {
+    expect(values(categorySections(GROUPS, [], '', null, undefined, true))).toEqual([
+      ['Everyday', ['groceries', 'dining', 'old']],
+      ['Bills', ['rent', 'power']],
+    ]);
+    expect(values(categorySections(GROUPS, [], 'gym', null, undefined, true))).toEqual([
+      ['Everyday', ['old']],
+    ]);
   });
 
   it('matches a lower-cased substring, letter case ignored on both sides (E-02 encoding)', () => {
@@ -331,5 +353,39 @@ describe('CategorySelectButton', () => {
     expect(ariaLabel(renderButton({ groups: billsOnly, value: 'groceries' }))).toBe(
       'Category: Search categories...',
     );
+  });
+});
+
+describe('CreateCategoryForm paused saving (WR-04)', () => {
+  const renderForm = (onCreate?: Parameters<typeof CreateCategoryForm>[0]['onCreate']) =>
+    renderToStaticMarkup(
+      createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        createElement(CreateCategoryForm, {
+          groups: GROUPS,
+          onCreated: () => {},
+          onCreate,
+        }),
+      ),
+    );
+
+  it('disables Create new category and shows SavingPausedHint while saving is paused', () => {
+    connection.canSave = false;
+    const html = renderForm();
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>.*Create new category/);
+    expect(html).toContain('Saving is paused until Allotment reconnects.');
+  });
+
+  it('keeps Create new category enabled when saving is allowed or a local onCreate is supplied', () => {
+    connection.canSave = true;
+    const allowed = renderForm();
+    expect(allowed).not.toMatch(/<button[^>]*disabled=""/);
+    expect(allowed).not.toContain('Saving is paused');
+
+    connection.canSave = false;
+    const gallery = renderForm(async () => ({ id: 'local' }));
+    expect(gallery).not.toMatch(/<button[^>]*disabled=""/);
+    expect(gallery).not.toContain('Saving is paused');
   });
 });
