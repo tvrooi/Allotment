@@ -159,7 +159,12 @@ export function ApplyRulesModal({
                         onClick={() => toggle(item.transactionId)}
                         className={`cursor-pointer hover:bg-hover ${excluded.has(item.transactionId) ? 'opacity-50' : ''}`}
                       >
-                        <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                        <td
+                          className="px-3 py-2"
+                          onClick={(e) => {
+                            if ((e.target as HTMLElement).closest('label')) e.stopPropagation();
+                          }}
+                        >
                           <Checkbox
                             checked={!excluded.has(item.transactionId)}
                             onCheckedChange={() => toggle(item.transactionId)}
