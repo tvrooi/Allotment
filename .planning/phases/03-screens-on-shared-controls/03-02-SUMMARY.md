@@ -15,13 +15,13 @@ provides:
 affects: [03-03, 03-05, 03-07, 03-08, 03-09, 03-10, 03-12, 03-13, 03-14, 03-24]
 
 plan_head_before: 808984250e319d11d39d25bca6aeb6592c7a35f9
-plan_head_after: b16a7144c0432d8b6797a4b5faae8b8e39c431d8
-commits: 3
+plan_head_after: bff044f931696257c969cca144e2b923d76dd15f
+commits: 11
 
 actuals:
-  tokens: 7014
+  tokens: 17578
   tasks: 3
-  commits: 3
+  commits: 11
 
 tech-stack:
   added: []
@@ -158,20 +158,21 @@ None - plan executed as written. (Note: `npm --prefix client ci --prefer-offline
 
 ## Verification Results
 
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/numberText.test.ts src/components/ui/fieldMessages.test.ts` — PASS (2 files, 26/26 tests)
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/NumberField.test.ts` — PASS (1 file, 8/8 tests)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/numberText.test.ts src/components/ui/fieldMessages.test.ts` — PASS (2 files, 27/27 tests)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/NumberField.test.ts` — PASS (1 file, 11/11 tests)
 - `grep -c 'type="number"' client/src/components/ui/NumberField.tsx` — `0`
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/CurrencyInput.test.ts` — PASS (1 file, 7/7 tests)
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test` — PASS (95 files, 888/888 tests)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/CurrencyInput.test.ts` — PASS (1 file, 10/10 tests)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test` — PASS (95 files, 895/895 tests)
 - `(cd client && PATH=/opt/homebrew/opt/node@24/bin:$PATH npx tsc --noEmit)` — PASS (0 errors)
 - `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix lint test` — PASS (86/86 tests)
 - `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix lint run lint` — PASS (0 errors, 126 warnings; cap 128; 0 warnings on all 8 files changed by this plan)
+- `git diff --check 808984250e319d11d39d25bca6aeb6592c7a35f9..HEAD` — PASS
 - `git diff --name-only b16a7144^..b16a7144` — lists only `client/src/components/ui/CurrencyInput.test.ts` and `client/src/components/ui/CurrencyInput.tsx`
-- `git diff --name-only 808984250e319d11d39d25bca6aeb6592c7a35f9..b16a7144` — lists only the 8 scoped files under `client/src/components/ui/`
+- `git diff --name-only 808984250e319d11d39d25bca6aeb6592c7a35f9..bff044f9` — lists only the 8 scoped files under `client/src/components/ui/` plus `03-02-SUMMARY.md`
 
 ## Threat Flags
 
-None. All threat-register mitigations (`T-03-02` strict ASCII pattern check before conversion in `numberText.ts`; `T-03-03` recursive-descent `readAmountExpression` opt-in and off by default in `CurrencyInput.tsx`; `T-03-SC` no package added) are implemented and unit-tested.
+None. All threat-register mitigations (`T-03-02` exact decimal string bounds + strict ASCII pattern check before conversion in `numberText.ts`; `T-03-03` recursive-descent `readAmountExpression` opt-in and off by default in `CurrencyInput.tsx`; `T-03-SC` no package added) are implemented and unit-tested.
 
 ## Issues Encountered
 
@@ -185,14 +186,40 @@ None - no external service configuration required.
 ## Next Phase Readiness
 
 - `NumberField`, `numberText`, numeric `fieldMessages`, and the extended `CurrencyInput` are ready for `03-03` (gallery specimens) and the G2/G3 screen migration plans (`03-05` through `03-24`).
-- **Minor risk / note for callers passing `id` to `NumberField`:** `Field.tsx` (out of scope for this plan) wraps React Aria `<TextField>` without forwarding an `id` prop to `<TextField>`. When `id` is omitted (the normal case), `<label for>` and `<input id>` match identically. If a caller passes a custom `id` to `NumberField`, `<input>` receives that `id` and keeps `aria-labelledby`, while `<Field>`'s `<label for>` keeps React Aria's generated id (which could trip a `strayLabels` check). Callers should omit `id` unless `Field.tsx` is later updated to accept and forward `id` to `<TextField>`.
+- The mounted Chromium check in `03-02-REVIEW.md` confirmed that a custom `id` on `NumberField` resolves its label association properly after mounting.
+
+## Review fixes
+
+Addressed all 5 critical findings and 2 warnings from `03-02-REVIEW.md` (each test written first and verified RED before the fix, committed individually within the plan's 8 files):
+
+- **CR-05** (`f18a0810`, `fix(03-02): CR-05 validate decimal bounds before float conversion`):
+  - **RED:** `readDecimal('100.000000000000001', 0, 100)` failed with `expected 100 to be null`.
+  - **Fix:** Normalised exact decimal strings (sign, integer digits, fractional digits) and compared against `min`/`max` before `Number()` conversion in `client/src/components/ui/numberText.ts`.
+- **CR-02** (`75628091`, `fix(03-02): CR-02 preserve NumberField draft when caller rounds value`):
+  - **RED:** Typing `'3.141'` into a basis-point-rounding `NumberField` failed with `expected '3.14' to be '3.141'`.
+  - **Fix:** Separated edit-originated updates (`fromEdit`) from external prop resets in `client/src/components/ui/NumberField.tsx` so rounded responses (`3.141 -> 3.14`, `3.146 -> 3.15`) keep the typed draft while external resets still sync the field.
+- **CR-03** (`c7128a83`, `fix(03-02): CR-03 reconcile NumberField draft and saved value when bounds relax`):
+  - **RED:** Raising `max` from 60 to 100 while `'61'` was retained failed with `expected 12 to be 61`.
+  - **Fix:** Tracked `committed` in `NumberField.tsx`, kept `useReportAmountValidity(valid && draft.committed)` false until a newly valid retained draft is emitted via `useEffect`, and verified both saved value and validity across relaxation and tightening.
+- **WR-01** (`d96c25f3`, `fix(03-02): WR-01 add role="alert" to NumberField validation errors`):
+  - **RED:** Static and bound-crossing alert check failed (`expected null to be truthy` for `<span role="alert">`).
+  - **Fix:** Wrapped invalid `NumberField` messages in `<span role="alert">` passed to `Field`, preserving `aria-describedby` linkage and live alert announcements without editing `Field.tsx`.
+- **CR-01** (`4580121c`, `fix(03-02): CR-01 preserve explicit-commit CurrencyInput draft across blur`):
+  - **RED:** Blurring a mounted explicit-commit `CurrencyInput` after typing `'100+50'` failed with `expected '$12' to be '100+50'`.
+  - **Fix:** Added `dirty` draft tracking for `commitOnBlur={false}` in `client/src/components/ui/CurrencyInput.tsx` so valid sums and unreadable text stay visible and aligned with validity across blur/refocus until unmount or value reset.
+- **CR-04** (`bf47d1bb`, `fix(03-02): CR-04 prevent readOnly CurrencyInput from committing on blur`):
+  - **RED:** Focusing and blurring a `readOnly` `CurrencyInput` with value `-1250` failed (`expected "vi.fn()" to not be called at all, but actually been called 1 times` with `[1250]`).
+  - **Fix:** Gated blur commits and change handlers on `!readOnly` in `CurrencyInput.tsx` while continuing to deliver `onBlur`.
+- **WR-02** (`bff044f9`, `fix(03-02): WR-02 preserve React 19 callback ref cleanup in CurrencyInput`):
+  - **RED:** Unmounting `CurrencyInput` with a callback ref returning a cleanup function failed (`expected "vi.fn()" to be called 1 times, but got 0 times`).
+  - **Fix:** Preserved callback ref cleanup return values in `setRefs`, clearing `inputRef.current` before invoking consumer cleanup, while keeping classic null-detach and object-ref detachment intact.
 
 ## Self-Check: PASSED
 
 - All 8 created/modified files exist under `client/src/components/ui/`.
-- All 3 task commits (`1447577a`, `fc38d142`, `b16a7144`) are ancestors of `HEAD` on `worktree-agent-p0302-a1`.
+- All 3 task commits (`1447577a`, `fc38d142`, `b16a7144`) and all 7 review-fix commits (`f18a0810`, `75628091`, `c7128a83`, `d96c25f3`, `4580121c`, `bf47d1bb`, `bff044f9`) are ancestors of `HEAD` on `worktree-agent-p0302-a1`.
 - Zero changes to `STATE.md`, `ROADMAP.md`, or any file outside the assigned scope.
-- All plan verification commands, full client unit suite (888 tests), `tsc --noEmit`, and `lint` (0 errors, 0 new warnings) passed.
+- All plan verification commands, full client unit suite (895 tests), `tsc --noEmit`, and `lint` (0 errors, 0 new warnings) passed.
 
 ---
 *Phase: 03-screens-on-shared-controls*
