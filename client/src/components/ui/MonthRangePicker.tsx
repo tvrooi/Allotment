@@ -5,9 +5,14 @@ import { useIsPhone } from '../../hooks/useIsPhone';
 import { thisMonthIso } from '../../utils/calendarDay';
 import { formatMonthRange, pickRangeMonth, type MonthRange } from '../../utils/dateRange';
 import { Button } from './Button';
-import { pickerGroupClass, pickerPopoverClass } from './DatePicker';
 import { describedByIds, FieldLines } from './Field';
-import { fieldBase, fieldHeights, fieldStates } from './fieldClasses';
+import {
+  fieldBase,
+  fieldHeights,
+  fieldStates,
+  pickerGroupBase,
+  pickerPopoverClass,
+} from './fieldClasses';
 import { Label } from './Label';
 import { MonthGrid } from './MonthPicker';
 import { supportsMonthInput } from './nativeInput';
@@ -41,8 +46,8 @@ interface Props {
  * three users sit in toolbars, so it is as wide as its text rather than the whole row
  */
 const rangeGroupClass = [
-  ...pickerGroupClass.split(' ').filter((c) => !['w-full', 'h-10', 'pr-1', 'text-sm'].includes(c)),
-  'w-fit max-w-full pr-3 text-xs',
+  pickerGroupBase,
+  'w-fit max-w-full pl-3 pr-3 text-xs',
   fieldHeights.sm,
 ].join(' ');
 

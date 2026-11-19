@@ -10,7 +10,6 @@ import {
   Popover,
   useFilter,
 } from 'react-aria-components';
-import { pickerIconButton } from './DatePicker';
 import { FieldDescription, FieldErrorText } from './Field';
 import {
   fieldBase,
@@ -18,6 +17,7 @@ import {
   fieldStates,
   listClass,
   optionClass,
+  pickerIconButton,
   popoverClass,
 } from './fieldClasses';
 import { errorLine, fieldSubject, namesOf, present, type LabelNames } from './fieldMessages';
