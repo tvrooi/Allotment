@@ -34,6 +34,35 @@ interface Props {
   id?: string;
 }
 
+/** Resolves the list props CategorySelectButton forwards to CategoryPicker */
+export function categoryButtonPickerProps(
+  props: Pick<
+    Props,
+    | 'value'
+    | 'groups'
+    | 'transferAccounts'
+    | 'allowNone'
+    | 'noneLabel'
+    | 'extraItem'
+    | 'hint'
+    | 'allowCreate'
+    | 'includeHidden'
+  >,
+  fetchedGroups: readonly CategoryGroup[],
+) {
+  return {
+    value: props.value,
+    groups: props.groups ?? (fetchedGroups as CategoryGroup[]),
+    transferAccounts: props.transferAccounts ?? [],
+    allowNone: props.allowNone ?? true,
+    noneLabel: props.noneLabel ?? 'Uncategorised',
+    extraItem: props.extraItem,
+    hint: props.hint,
+    allowCreate: props.allowCreate ?? true,
+    includeHidden: props.includeHidden ?? false,
+  };
+}
+
 /** Category field from the Add transaction workflow: a button that opens the searchable CategoryPicker. */
 export function CategorySelectButton({
   value,
@@ -53,7 +82,20 @@ export function CategorySelectButton({
 }: Props) {
   const showCategoryIcons = usePreferencesStore((s) => s.showCategoryIcons);
   const { data: fetchedGroups = [] } = useCategories();
-  const resolvedGroups = groups ?? (fetchedGroups as CategoryGroup[]);
+  const picker = categoryButtonPickerProps(
+    {
+      value,
+      groups,
+      transferAccounts,
+      allowNone,
+      noneLabel,
+      extraItem,
+      hint,
+      allowCreate,
+      includeHidden,
+    },
+    fetchedGroups as CategoryGroup[],
+  );
   const [open, setOpen] = useState(false);
 
   const entry = useMemo(() => {
@@ -67,12 +109,12 @@ export function CategorySelectButton({
       const account = transferAccounts?.find((a) => `transfer:${a.id}` === value);
       return account ? { name: `Transfer: ${account.name}`, icon: null } : null;
     }
-    for (const g of resolvedGroups) {
+    for (const g of picker.groups) {
       const cat = g.categories.find((c) => c.id === value);
       if (cat) return { name: cat.name, icon: cat.icon };
     }
     return null;
-  }, [value, resolvedGroups, transferAccounts, extraItem, allowNone, noneLabel]);
+  }, [value, picker.groups, transferAccounts, extraItem, allowNone, noneLabel]);
 
   return (
     <div className="relative">
@@ -98,22 +140,14 @@ export function CategorySelectButton({
       </button>
       {open && (
         <CategoryPicker
-          value={value}
+          {...picker}
           onChange={(id) => {
             onChange(id);
             setOpen(false);
           }}
-          groups={resolvedGroups}
           onClose={() => setOpen(false)}
           position={position}
           fullWidth
-          transferAccounts={transferAccounts}
-          allowNone={allowNone}
-          noneLabel={noneLabel}
-          extraItem={extraItem}
-          hint={hint}
-          allowCreate={allowCreate}
-          includeHidden={includeHidden}
         />
       )}
     </div>

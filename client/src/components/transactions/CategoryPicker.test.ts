@@ -10,7 +10,7 @@ import {
   categoryListEmpty,
   categorySections,
 } from './CategoryPicker';
-import { CategorySelectButton } from './CategorySelectButton';
+import { CategorySelectButton, categoryButtonPickerProps } from './CategorySelectButton';
 
 // The picker's module also holds the component, whose create-category hook reaches the API
 // client, which reads window at import; these rules need neither
@@ -290,19 +290,6 @@ describe('categoryList', () => {
       label: 'Transfer: Rainy Day Savings',
     });
   });
-
-  it('limits sections to the provided groups only', () => {
-    const list = categoryList({
-      ...base,
-      groups: [GROUPS[1]],
-      transferAccounts: [],
-      query: '',
-      allowNone: true,
-      noneLabel: 'Uncategorised',
-    });
-    expect(list.pinned?.label).toBe('Uncategorised');
-    expect(values(list.sections)).toEqual([['Bills', ['rent', 'power']]]);
-  });
 });
 
 describe('CategorySelectButton', () => {
@@ -353,6 +340,37 @@ describe('CategorySelectButton', () => {
     expect(ariaLabel(renderButton({ groups: billsOnly, value: 'groceries' }))).toBe(
       'Category: Search categories...',
     );
+  });
+
+  it('forwards groups prop to CategoryPicker instead of useCategories() so only those groups appear (WR-05)', () => {
+    const billsOnly = [GROUPS[1]];
+    const picker = categoryButtonPickerProps(
+      {
+        value: null,
+        groups: billsOnly,
+        allowNone: true,
+        noneLabel: 'No category (net worth only)',
+        allowCreate: false,
+        includeHidden: true,
+      },
+      GROUPS,
+    );
+    expect(picker.groups).toBe(billsOnly);
+    expect(picker.allowCreate).toBe(false);
+    expect(picker.includeHidden).toBe(true);
+
+    const list = categoryList({
+      ...picker,
+      query: '',
+      showIcons: false,
+      onChange: () => {},
+    });
+    expect(list.pinned?.label).toBe('No category (net worth only)');
+    expect(values(list.sections)).toEqual([['Bills', ['rent', 'power']]]);
+
+    // Without groups prop, it falls back to fetchedGroups from useCategories()
+    const fallback = categoryButtonPickerProps({ value: null }, GROUPS);
+    expect(fallback.groups).toBe(GROUPS);
   });
 });
 
