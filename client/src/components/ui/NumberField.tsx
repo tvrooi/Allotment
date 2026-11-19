@@ -42,7 +42,8 @@ const MAX_IN_FLIGHT = 32;
 
 /**
  * True when `incoming` matches what the caller stores for `emitted`: exact equality by default,
- * or `Number(emitted.toFixed(precision)) === incoming` when `precision` is declared.
+ * or when `precision` is declared, `incoming` lies on the `10^-precision` grid and `emitted` is
+ * within half a step of it (matching both `Math.round` and `toFixed` tie-breaking).
  */
 function matchesStored(
   emitted: number | null,
@@ -51,7 +52,10 @@ function matchesStored(
 ): boolean {
   if (emitted === incoming) return true;
   if (precision === undefined || emitted === null || incoming === null) return false;
-  return Number(emitted.toFixed(precision)) === incoming;
+  const scale = 10 ** precision;
+  const scaledIncoming = incoming * scale;
+  if (Math.abs(scaledIncoming - Math.round(scaledIncoming)) > 1e-7) return false;
+  return Math.abs(emitted * scale - scaledIncoming) <= 0.5 + 1e-9;
 }
 
 function parseDraft(

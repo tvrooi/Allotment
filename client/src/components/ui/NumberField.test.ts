@@ -230,6 +230,37 @@ describe('NumberField', () => {
     mounted.unmount();
   });
 
+  it('keeps the typed draft when Math.round half-up disagrees with toFixed (R5-WR-01)', () => {
+    let saved: number | null = 0;
+    const mounted = mountNumberField({
+      label: 'Goal growth % a year',
+      value: saved,
+      onChange: (next) => {
+        if (next !== null) {
+          saved = Math.round(next * 100) / 100;
+          mounted.rerender({ value: saved });
+        }
+      },
+      min: -100,
+      max: 50,
+      allowDecimal: true,
+      precision: 2,
+    });
+
+    // 2.675 rounds to 2.68 via Math.round(next * 100) / 100, whereas toFixed(2) gives '2.67'
+    mounted.type('2.675');
+    expect(saved).toBe(2.68);
+    expect(mounted.input.props.value).toBe('2.675');
+    expect(mounted.allValid).toBe(true);
+
+    // 0.015 rounds to 0.02 via Math.round(next * 100) / 100, whereas toFixed(2) gives '0.01'
+    mounted.type('0.015');
+    expect(saved).toBe(0.02);
+    expect(mounted.input.props.value).toBe('0.015');
+    expect(mounted.allValid).toBe(true);
+    mounted.unmount();
+  });
+
   it('keeps the typed draft across deferred startTransition rounding, then resets on external update or resetKey (R2-CR-02)', () => {
     let bps = 314; // 3.14%
     let deferredBps: number | null = null;
