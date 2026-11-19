@@ -103,4 +103,30 @@ describe('ReceiptEditor', () => {
     expect(trigger).toContain('aria-label="Item 1 category"');
     expect(trigger).toContain('>Uncategorised<');
   });
+
+  it('pauses every button that writes while saving is paused, and says so once (WR-03)', () => {
+    const matched = receipt({
+      transactionId: 'tx-1',
+      matchedBy: 'auto',
+      lineItems: [
+        { id: 'li-1', position: 0, description: 'Milk', amount: 300, categoryId: 'groceries' },
+        { id: 'li-2', position: 1, description: 'Soap', amount: 500, categoryId: 'home' },
+      ],
+    });
+    const writers = ['Read receipt', 'Save', 'Delete receipt', 'Split by items', 'Unmatch'];
+    const button = (html: string, name: string) =>
+      [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].find(
+        (m) => m[1].replace(/<[^>]*>/g, '').trim() === name,
+      )?.[0];
+
+    state.canSave = false;
+    const paused = render(matched);
+    for (const name of writers) expect(button(paused, name), name).toMatch(/ disabled=""/);
+    expect(paused.split('Saving is paused until Allotment reconnects.')).toHaveLength(2);
+
+    state.canSave = true;
+    const live = render(matched);
+    for (const name of writers) expect(button(live, name), name).not.toMatch(/ disabled=""/);
+    expect(live).not.toContain('Saving is paused');
+  });
 });

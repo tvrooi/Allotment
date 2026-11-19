@@ -195,6 +195,8 @@ function Editor({
       </div>
 
       <div className="space-y-4 min-w-0">
+        {/* Every button below writes (save, read, match, split, create, delete) */}
+        <SavingPausedHint />
         <ReadBar receipt={receipt} onMessage={setMessage} onSave={() => save()} />
         {/* While the model reads it, typing would be lost when its details arrive */}
         <fieldset disabled={reading} className="space-y-4 min-w-0 disabled:opacity-60">
@@ -314,13 +316,13 @@ function Editor({
             />
           </label>
 
-          <SavingPausedHint />
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => save()} disabled={!canSave || update.isPending}>
               Save
             </Button>
             <Button
               variant="ghost"
+              disabled={!canSave || remove.isPending}
               onClick={async () => {
                 await remove.mutateAsync(receipt.id);
                 onClose();
@@ -368,6 +370,7 @@ function ReadBar({
 }) {
   const { data: reader } = useReaderSettings();
   const read = useReadReceipt();
+  const canSave = useCanSave();
   if (receipt.readStatus === 'pending')
     return (
       <p role="status" className="text-sm text-text-secondary flex items-center gap-2">
@@ -381,7 +384,7 @@ function ReadBar({
       <Button
         size="sm"
         variant="secondary"
-        disabled={read.isPending}
+        disabled={!canSave || read.isPending}
         onClick={async () => {
           onMessage(null);
           try {
@@ -420,6 +423,7 @@ function MatchSection({
 }) {
   const [mode, setMode] = useState<'find' | 'add' | null>(null);
   const split = useSplitByItems();
+  const canSave = useCanSave();
   const categories = new Set(receipt.lineItems.map((i) => i.categoryId).filter(Boolean));
   if (receipt.transactionId) {
     return (
@@ -443,7 +447,7 @@ function MatchSection({
             <Button
               size="sm"
               variant="secondary"
-              disabled={split.isPending}
+              disabled={!canSave || split.isPending}
               onClick={async () => {
                 onMessage(null);
                 try {
@@ -462,7 +466,12 @@ function MatchSection({
               Split by items
             </Button>
           )}
-          <Button size="sm" variant="secondary" onClick={() => onSave({ transactionId: null })}>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={!canSave}
+            onClick={() => onSave({ transactionId: null })}
+          >
             Unmatch
           </Button>
         </div>
@@ -515,6 +524,7 @@ function FindMatch({ receipt, onPick }: { receipt: ReceiptDetail; onPick: (id: s
     return () => clearTimeout(t);
   }, [q]);
   const { data: matches = [], isFetching } = useReceiptSearch(receipt.id, query);
+  const canSave = useCanSave();
   return (
     <div className="space-y-2">
       <Input
@@ -536,7 +546,7 @@ function FindMatch({ receipt, onPick }: { receipt: ReceiptDetail; onPick: (id: s
               {m.exactAmount && <span className="ml-1 text-xs text-positive">same amount</span>}
             </span>
             <span className="tabular-nums">{formatCurrency(-m.amount)}</span>
-            <Button size="sm" variant="secondary" onClick={() => onPick(m.id)}>
+            <Button size="sm" variant="secondary" disabled={!canSave} onClick={() => onPick(m.id)}>
               Match
             </Button>
           </li>
@@ -560,6 +570,7 @@ function AddFromReceipt({
   const open = accounts.filter((a) => !a.closedAt);
   const [accountId, setAccountId] = useState('');
   const create = useCreateTransactionFromReceipt();
+  const canSave = useCanSave();
   return (
     <div className="space-y-2">
       <p className="text-xs text-text-tertiary">
@@ -578,7 +589,7 @@ function AddFromReceipt({
         />
         <Button
           size="sm"
-          disabled={!accountId || create.isPending}
+          disabled={!canSave || !accountId || create.isPending}
           onClick={async () => {
             onMessage(null);
             try {
