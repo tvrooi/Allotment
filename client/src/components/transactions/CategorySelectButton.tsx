@@ -3,7 +3,7 @@ import { CategoryIcon } from '../ui/CategoryIcon';
 import { ChevronDown } from 'lucide-react';
 import { useCategories } from '../../hooks/useCategories';
 import { usePreferencesStore } from '../../store/preferencesStore';
-import { CategoryPicker, type CategoryExtraItem } from './CategoryPicker';
+import { CategoryPicker, DEFAULT_NONE_LABEL, type CategoryExtraItem } from './CategoryPicker';
 import { fieldBase, fieldHeights, fieldStates } from '../ui/fieldClasses';
 import type { CategoryGroup } from '../../types';
 
@@ -34,7 +34,7 @@ interface Props {
   id?: string;
 }
 
-/** Resolves the list props CategorySelectButton forwards to CategoryPicker */
+/** Resolves only what the button owns (groups); optional picker props fall through to CategoryPicker's defaults */
 export function categoryButtonPickerProps(
   props: Pick<
     Props,
@@ -51,15 +51,8 @@ export function categoryButtonPickerProps(
   fetchedGroups: readonly CategoryGroup[],
 ) {
   return {
-    value: props.value,
+    ...props,
     groups: props.groups ?? (fetchedGroups as CategoryGroup[]),
-    transferAccounts: props.transferAccounts ?? [],
-    allowNone: props.allowNone ?? true,
-    noneLabel: props.noneLabel ?? 'Uncategorised',
-    extraItem: props.extraItem,
-    hint: props.hint,
-    allowCreate: props.allowCreate ?? true,
-    includeHidden: props.includeHidden ?? false,
   };
 }
 
@@ -100,13 +93,13 @@ export function CategorySelectButton({
 
   const entry = useMemo(() => {
     if (value === null) {
-      return allowNone ? { name: noneLabel ?? 'Uncategorised', icon: null } : null;
+      return picker.allowNone ? { name: picker.noneLabel ?? DEFAULT_NONE_LABEL, icon: null } : null;
     }
-    if (extraItem && value === extraItem.value) {
-      return { name: extraItem.label, icon: null };
+    if (picker.extraItem && value === picker.extraItem.value) {
+      return { name: picker.extraItem.label, icon: null };
     }
     if (value.startsWith('transfer:')) {
-      const account = transferAccounts?.find((a) => `transfer:${a.id}` === value);
+      const account = picker.transferAccounts?.find((a) => `transfer:${a.id}` === value);
       return account ? { name: `Transfer: ${account.name}`, icon: null } : null;
     }
     for (const g of picker.groups) {
@@ -114,7 +107,14 @@ export function CategorySelectButton({
       if (cat) return { name: cat.name, icon: cat.icon };
     }
     return null;
-  }, [value, picker.groups, transferAccounts, extraItem, allowNone, noneLabel]);
+  }, [
+    value,
+    picker.groups,
+    picker.transferAccounts,
+    picker.extraItem,
+    picker.allowNone,
+    picker.noneLabel,
+  ]);
 
   return (
     <div className="relative">

@@ -360,7 +360,14 @@ describe('CategorySelectButton', () => {
     expect(picker.includeHidden).toBe(true);
 
     const list = categoryList({
-      ...picker,
+      groups: picker.groups,
+      transferAccounts: picker.transferAccounts ?? [],
+      value: picker.value,
+      allowNone: picker.allowNone ?? true,
+      noneLabel: picker.noneLabel ?? 'Uncategorised',
+      extraItem: picker.extraItem,
+      hint: picker.hint,
+      includeHidden: picker.includeHidden,
       query: '',
       showIcons: false,
       onChange: () => {},
@@ -368,9 +375,14 @@ describe('CategorySelectButton', () => {
     expect(list.pinned?.label).toBe('No category (net worth only)');
     expect(values(list.sections)).toEqual([['Bills', ['rent', 'power']]]);
 
-    // Without groups prop, it falls back to fetchedGroups from useCategories()
+    // Without optional props, groups falls back to fetchedGroups and picker defaults are NOT restated (R2-WR-01)
     const fallback = categoryButtonPickerProps({ value: null }, GROUPS);
     expect(fallback.groups).toBe(GROUPS);
+    expect(fallback.allowNone).toBeUndefined();
+    expect(fallback.noneLabel).toBeUndefined();
+    expect(fallback.allowCreate).toBeUndefined();
+    expect(fallback.includeHidden).toBeUndefined();
+    expect(fallback.transferAccounts).toBeUndefined();
   });
 });
 

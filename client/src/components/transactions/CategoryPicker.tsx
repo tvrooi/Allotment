@@ -14,6 +14,9 @@ import { errorClass } from '../ui/fieldClasses';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
 
+/** Default label for the no-category row (shared with CategorySelectButton) */
+export const DEFAULT_NONE_LABEL = 'Uncategorised';
+
 /** The value a "Transfer: name" row picks */
 const transferValue = (accountId: string) => `transfer:${accountId}`;
 
@@ -378,7 +381,7 @@ export function CategoryPicker({
   fullWidth = false,
   anchor = null,
   allowNone = true,
-  noneLabel = 'Uncategorised',
+  noneLabel = DEFAULT_NONE_LABEL,
   extraItem,
   hint,
   allowCreate = true,
