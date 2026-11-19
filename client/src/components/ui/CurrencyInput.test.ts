@@ -429,6 +429,25 @@ describe('CurrencyInput', () => {
     mounted.unmount();
     expect(mounted.allValid).toBe(true);
   });
+
+  it('does not commit on blur when readOnly, while still delivering onBlur (CR-04)', () => {
+    const onChange = vi.fn();
+    const onBlur = vi.fn();
+    const mounted = mountCurrencyInput({
+      value: -1250,
+      onChange,
+      onBlur,
+      readOnly: true,
+      'aria-label': 'Opening balance',
+    });
+
+    mounted.focus();
+    mounted.blur();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onBlur).toHaveBeenCalledTimes(1);
+    expect(mounted.input.props.value).toBe('-$12.50');
+    mounted.unmount();
+  });
 });
 
 describe('readMoneyText', () => {

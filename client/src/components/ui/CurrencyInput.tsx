@@ -121,6 +121,7 @@ export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function Curren
   const hasDraft = !commitOnBlur && dirty;
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
+    if (readOnly) return;
     const text = e.target.value;
     setRaw(text);
     if (!commitOnBlur) setDirty(true);
@@ -150,14 +151,16 @@ export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function Curren
 
   function handleBlur(e: React.FocusEvent<HTMLInputElement>) {
     setFocused(false);
-    if (commitOnBlur) {
-      const cents = readMoneyText(raw, style, expression);
-      setInvalid(cents === null);
-      if (cents !== null) {
-        onChange(allowNegative ? cents : Math.abs(cents));
+    if (!readOnly) {
+      if (commitOnBlur) {
+        const cents = readMoneyText(raw, style, expression);
+        setInvalid(cents === null);
+        if (cents !== null) {
+          onChange(allowNegative ? cents : Math.abs(cents));
+        }
+      } else {
+        setInvalid(!readable);
       }
-    } else {
-      setInvalid(!readable);
     }
     onBlur?.(e);
   }
