@@ -29,6 +29,8 @@ type NumberFieldProps = {
   /** Decorative trailing unit such as '%', hidden from screen readers */
   suffix?: string;
   isDisabled?: boolean;
+  /** Decimal places the caller stores (e.g. 2 for basis points), for rounding acknowledgements */
+  precision?: number;
   /** Change this value to explicitly reset the visible draft from `value` */
   resetKey?: string | number;
   className?: string;
@@ -39,23 +41,17 @@ const toDraft = (value: number | null) => (value === null ? '' : String(value));
 const MAX_IN_FLIGHT = 32;
 
 /**
- * True when `incoming` equals `emitted`, or (for decimals) equals `emitted` rounded to a
- * decimal precision the caller stores (e.g. basis points: 3.146 -> 3.15).
+ * True when `incoming` matches what the caller stores for `emitted`: exact equality by default,
+ * or `Number(emitted.toFixed(precision)) === incoming` when `precision` is declared.
  */
-function roundsTo(
+function matchesStored(
   emitted: number | null,
   incoming: number | null,
-  allowDecimal: boolean,
+  precision?: number,
 ): boolean {
   if (emitted === incoming) return true;
-  if (!allowDecimal || emitted === null || incoming === null) return false;
-  for (let places = 1; places <= 6; places++) {
-    const scale = 10 ** places;
-    const scaledIncoming = incoming * scale;
-    if (Math.abs(scaledIncoming - Math.round(scaledIncoming)) > 1e-7) continue;
-    if (Math.abs(emitted * scale - Math.round(scaledIncoming)) <= 0.5 + 1e-9) return true;
-  }
-  return false;
+  if (precision === undefined || emitted === null || incoming === null) return false;
+  return Number(emitted.toFixed(precision)) === incoming;
 }
 
 function parseDraft(
@@ -101,6 +97,7 @@ export function NumberField({
   fieldSize = 'md',
   suffix,
   isDisabled = false,
+  precision,
   resetKey,
   className,
   id,
@@ -112,9 +109,9 @@ export function NumberField({
     inFlight: [] as Array<number | null>,
     committed: true,
   }));
-  // Keep the typed draft only when an incoming value matches an in-flight edit or the current
-  // typed value (exact or rounded to the caller's precision); any other value change or an
-  // explicit resetKey change replaces the draft.
+  // Keep the typed draft only for an acknowledgement of an in-flight edit (matched at the
+  // caller's declared precision, or exact equality without precision); any other value change
+  // or an explicit resetKey change replaces the draft.
   if (resetKey !== draft.lastResetKey) {
     setDraft({
       text: toDraft(value),
@@ -124,9 +121,8 @@ export function NumberField({
       committed: true,
     });
   } else if (value !== draft.lastValue) {
-    const currentParsed = parseDraft(draft.text, min, max, allowDecimal, optional);
     const ackIndex = draft.inFlight.findIndex((emitted) =>
-      roundsTo(emitted, value, allowDecimal),
+      matchesStored(emitted, value, precision),
     );
     if (ackIndex !== -1) {
       setDraft((prev) => ({
@@ -134,8 +130,6 @@ export function NumberField({
         lastValue: value,
         inFlight: prev.inFlight.slice(ackIndex + 1),
       }));
-    } else if (currentParsed.valid && roundsTo(currentParsed.value, value, allowDecimal)) {
-      setDraft((prev) => ({ ...prev, lastValue: value, inFlight: [] }));
     } else {
       setDraft({
         text: toDraft(value),

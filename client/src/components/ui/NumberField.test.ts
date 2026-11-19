@@ -207,6 +207,7 @@ describe('NumberField', () => {
       min: -100,
       max: 50,
       allowDecimal: true,
+      precision: 2,
     });
 
     // Typing 3.141 rounds back to 314 bps (3.14); draft must remain '3.141'
@@ -243,6 +244,7 @@ describe('NumberField', () => {
       min: -100,
       max: 50,
       allowDecimal: true,
+      precision: 2,
     });
 
     mounted.type('3.146');
@@ -328,6 +330,7 @@ describe('NumberField', () => {
       min: -100,
       max: 50,
       allowDecimal: true,
+      precision: 2,
     });
 
     mounted.type('3.1');
@@ -347,6 +350,48 @@ describe('NumberField', () => {
     mounted.rerender({ value: 6.5 });
     expect(mounted.input.props.value).toBe('6.5');
     mounted.unmount();
+  });
+
+  it('replaces decimal text on external nearby changes when no edit is in flight (R4-CR-01)', () => {
+    // Probe 1: no edit at all — external nearby changes 3.14 -> 3.1 and 3.05 -> 3 must resync
+    const untouched = mountNumberField({
+      label: 'Goal growth % a year',
+      value: 3.14,
+      onChange: vi.fn(),
+      min: -100,
+      max: 50,
+      allowDecimal: true,
+    });
+    untouched.rerender({ value: 3.1 });
+    expect(untouched.input.props.value).toBe('3.1');
+    untouched.rerender({ value: 3.05 });
+    expect(untouched.input.props.value).toBe('3.05');
+    untouched.rerender({ value: 3 });
+    expect(untouched.input.props.value).toBe('3');
+    untouched.unmount();
+
+    // Probe 2: typed 3.14, acknowledged synchronously, blurred, then parent resets to 3.1
+    let saved: number | null = 0;
+    const edited = mountNumberField({
+      label: 'Goal growth % a year',
+      value: saved,
+      onChange: (next) => {
+        saved = next;
+        edited.rerender({ value: saved });
+      },
+      min: -100,
+      max: 50,
+      allowDecimal: true,
+      precision: 2,
+    });
+    edited.type('3.14');
+    expect(saved).toBe(3.14);
+    expect(edited.input.props.value).toBe('3.14');
+    edited.blur();
+    saved = 3.1;
+    edited.rerender({ value: 3.1 });
+    expect(edited.input.props.value).toBe('3.1');
+    edited.unmount();
   });
 
   it('commits a newly valid retained draft before enabling Save when bounds relax (CR-03)', () => {
@@ -394,6 +439,7 @@ describe('NumberField', () => {
       min: -100,
       max: 50,
       allowDecimal: true,
+      precision: 2,
     });
 
     // User types 3.146 -> caller rounds to 315 bps (3.15), draft stays '3.146'
