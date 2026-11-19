@@ -141,4 +141,60 @@ test.describe('rules', () => {
     await expect(page.getByRole('button', { name: 'Add your first rule' })).toBeVisible();
     expect(await api.call('GET', '/rules')).toEqual([]);
   });
+
+  test('split percent validates decimals from 0 to 100 and gates Save', async ({ page, api }) => {
+    await api.createAccount('Checking', 100_000);
+    await open(page, '/rules');
+    await page.getByRole('main').getByRole('button', { name: 'Add rule' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New rule' });
+    await dialog.getByRole('textbox', { name: 'Text…' }).fill('split-test');
+    await dialog
+      .getByRole('combobox', { name: 'Action' })
+      .selectOption({ label: 'Split transaction' });
+
+    const percent = dialog.getByRole('textbox', { name: 'Split percentage' });
+    const save = dialog.getByRole('button', { name: 'Save rule' });
+    await expect(percent).toBeVisible();
+    await expect(save).toBeEnabled();
+
+    await percent.fill('100.5');
+    await expect(dialog.getByRole('alert')).toHaveText('Enter a percentage from 0% to 100%.');
+    await expect(save).toBeDisabled();
+
+    await percent.fill('50.5');
+    await expect(dialog.getByText('Enter a percentage from 0% to 100%.')).toHaveCount(0);
+    await expect(save).toBeEnabled();
+
+    await save.click();
+    await expect(dialog).toBeHidden();
+
+    const rules = await api.call<any[]>('GET', '/rules');
+    expect(rules).toHaveLength(1);
+    expect(rules[0].actions[0]).toMatchObject({
+      type: 'split',
+      parts: [expect.objectContaining({ kind: 'percent', value: 50.5 }), expect.anything()],
+    });
+  });
+
+  test('clearing split percent leaves the field empty rather than snapping to 0', async ({
+    page,
+    api,
+  }) => {
+    await api.createAccount('Checking', 100_000);
+    await open(page, '/rules');
+    await page.getByRole('main').getByRole('button', { name: 'Add rule' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New rule' });
+    await dialog.getByRole('textbox', { name: 'Text…' }).fill('clear-test');
+    await dialog
+      .getByRole('combobox', { name: 'Action' })
+      .selectOption({ label: 'Split transaction' });
+
+    const percent = dialog.getByRole('textbox', { name: 'Split percentage' });
+    const save = dialog.getByRole('button', { name: 'Save rule' });
+    await percent.click();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.press('Backspace');
+    await expect(percent).toHaveValue('');
+    await expect(save).toBeDisabled();
+  });
 });

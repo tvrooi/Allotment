@@ -5,6 +5,8 @@ import { Plus, Trash2, X } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { CurrencyInput } from '../ui/CurrencyInput';
+import { NumberField } from '../ui/NumberField';
+import { percentRangeMessage } from '../ui/fieldMessages';
 import { AmountFields, useAmountValidity } from '../ui/amountValidity';
 import { CategorySelectButton } from '../transactions/CategorySelectButton';
 import { MerchantSelect } from '../transactions/MerchantSelect';
@@ -535,7 +537,7 @@ function SplitEditor({
   return (
     <div className="mt-2 ml-2 pl-4 border-l-2 border-border-light space-y-2">
       {parts.map((p, i) => (
-        <div key={i} className="flex flex-wrap items-center gap-2">
+        <div key={i} className="flex flex-wrap items-start gap-2">
           <select
             value={p.kind}
             onChange={(e) => {
@@ -558,25 +560,23 @@ function SplitEditor({
               />
             )}
             {p.kind === 'percent' && (
-              <div className="relative">
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  step="any"
-                  value={p.value}
-                  onChange={(e) =>
-                    set(i, { value: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })
-                  }
-                  className={`${fieldClass} w-full pr-6`}
-                />
-                <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-text-tertiary">
-                  %
-                </span>
-              </div>
+              <NumberField
+                label="Split percentage"
+                value={p.value}
+                onChange={(n) => {
+                  if (n !== null) set(i, { value: n });
+                }}
+                min={0}
+                max={100}
+                allowDecimal
+                suffix="%"
+                fieldSize="sm"
+                errorMessage={percentRangeMessage(0, 100)}
+                className="w-full [&>label]:sr-only"
+              />
             )}
             {p.kind === 'remainder' && (
-              <span className="text-xs text-text-tertiary">What's left</span>
+              <span className="flex h-8 items-center text-xs text-text-tertiary">What's left</span>
             )}
           </div>
           <div className="flex-1 min-w-40">
