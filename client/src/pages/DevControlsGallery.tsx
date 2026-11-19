@@ -34,9 +34,7 @@ export default function DevControlsGallery() {
     document.documentElement.classList.toggle('dark', next);
     setDark(next);
   };
-  const fieldProbes =
-    typeof window !== 'undefined' &&
-    new URLSearchParams(window.location.search).get('probe') === 'fields';
+  const fieldProbes = new URLSearchParams(window.location.search).get('probe') === 'fields';
   return (
     <BrowserRouter>
       <div className="min-h-screen bg-page text-text">
