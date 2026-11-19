@@ -108,14 +108,19 @@ export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function Curren
   );
 
   // The dialog set an amount itself (reopened, reset, a suggestion picked): it replaces text
-  // that couldn't be read, unless that text is being typed right now
+  // that couldn't be read, unless that text is being typed right now. In explicit-commit mode
+  // (commitOnBlur={false}), any value prop change is an authoritative external reset even while
+  // focused, so both the visible draft and its validity reset together.
   const [lastValue, setLastValue] = useState(value);
   if (value !== lastValue) {
     setLastValue(value);
-    if (!focused) {
+    if (!focused || !commitOnBlur) {
       setInvalid(false);
       setReadable(true);
       setDirty(false);
+      if (focused) {
+        setRaw((value < 0 ? '-' : '') + amountToInput(value, style));
+      }
     }
   }
   useEffect(() => {

@@ -241,6 +241,47 @@ describe('CurrencyInput', () => {
     expect(mounted.allValid).toBe(true);
   });
 
+  it('resets valid and invalid explicit-commit drafts when value changes while focused (R2-CR-01)', () => {
+    const mounted = mountCurrencyInput({
+      value: 1200,
+      onChange: vi.fn(),
+      expression: true,
+      commitOnBlur: false,
+      'aria-label': 'Assigned to Groceries',
+    });
+
+    // Valid draft reset while focused
+    mounted.focus();
+    mounted.type('100+50');
+    expect(mounted.input.props.value).toBe('100+50');
+
+    mounted.rerender({ value: 2000 });
+    expect(mounted.input.props.value).toBe('20.00');
+    mounted.blur();
+    expect(mounted.input.props.value).toBe('$20');
+    expect(mounted.input.props['aria-invalid']).toBeUndefined();
+    expect(mounted.allValid).toBe(true);
+
+    // Invalid draft reset while focused must clear both text and invalidity together
+    mounted.focus();
+    expect(mounted.input.props.value).toBe('20.00');
+    mounted.type('abc');
+    expect(mounted.allValid).toBe(false);
+    expect(mounted.customValidity).toBe(UNREADABLE_AMOUNT);
+
+    mounted.rerender({ value: 3500 });
+    expect(mounted.input.props.value).toBe('35.00');
+    expect(mounted.input.props['aria-invalid']).toBeUndefined();
+    expect(mounted.allValid).toBe(true);
+    expect(mounted.customValidity).toBe('');
+
+    mounted.blur();
+    expect(mounted.input.props.value).toBe('$35');
+    expect(mounted.input.props['aria-invalid']).toBeUndefined();
+    expect(mounted.allValid).toBe(true);
+    mounted.unmount();
+  });
+
   it('does not commit on blur when readOnly, while still delivering onBlur (CR-04)', () => {
     const onChange = vi.fn();
     const onBlur = vi.fn();
