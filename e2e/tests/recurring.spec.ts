@@ -328,17 +328,17 @@ test.describe('recurring', () => {
     const flex = dialog.getByRole('textbox', { name: 'Date flexibility' });
     const save = dialog.getByRole('button', { name: 'Add recurring' });
 
-    // Type '15' key by key: '1' commits 1, then '15' is invalid; collapsing Advanced must keep Save disabled
+    // Type '15' key by key: '1' commits 1, then '15' is invalid; attempting to collapse Advanced
+    // must keep it open with the error message visible and Save disabled (WR-02, WR-06)
     await flex.fill('');
     await flex.pressSequentially('15');
     await expect(dialog.getByText('Enter a whole number from 0 to 14.')).toBeVisible();
     await expect(save).toBeDisabled();
 
     await dialog.getByRole('button', { name: /Advanced/ }).click();
-    await expect(save).toBeDisabled();
-    await dialog.getByRole('button', { name: /Advanced/ }).click();
-    await expect(flex).toHaveValue('15');
     await expect(dialog.getByText('Enter a whole number from 0 to 14.')).toBeVisible();
+    await expect(flex).toHaveValue('15');
+    await expect(save).toBeDisabled();
 
     await flex.fill('-1');
     await expect(dialog.getByText('Enter a whole number from 0 to 14.')).toBeVisible();

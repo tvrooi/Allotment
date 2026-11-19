@@ -49,7 +49,7 @@ vi.mock('../../store/preferencesStore', () => ({
     }),
 }));
 
-import RecurringFormModal from './RecurringFormModal';
+import RecurringFormModal, { nextAdvancedOpen } from './RecurringFormModal';
 
 describe('RecurringFormModal', () => {
   it('keeps the Advanced section mounted while collapsed so invalid Date flexibility still gates Save (WR-02)', () => {
@@ -61,10 +61,17 @@ describe('RecurringFormModal', () => {
       }),
     );
 
-    // On a new schedule, Advanced starts collapsed, yet Date flexibility must stay mounted
-    // inside a hidden container so NumberField keeps reporting invalid state to AmountFields.
+    // On a new schedule, Advanced starts collapsed, yet Date flexibility stays mounted so
+    // NumberField keeps reporting validity to AmountFields.
     expect(html).toContain('Date flexibility');
-    expect(html).toMatch(/<div[^>]* hidden=""[^>]*>[\s\S]*Date flexibility/);
+    expect(html).toContain('aria-expanded="false"');
+  });
+
+  it('refuses to collapse Advanced while Date flexibility is invalid (WR-06)', () => {
+    expect(nextAdvancedOpen(true, true)).toBe(true);
+    expect(nextAdvancedOpen(false, true)).toBe(true);
+    expect(nextAdvancedOpen(true, false)).toBe(false);
+    expect(nextAdvancedOpen(false, false)).toBe(true);
   });
 
   it('marks Start date as required on the shared DatePicker (WR-03)', () => {

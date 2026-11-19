@@ -40,6 +40,10 @@ interface Props {
 const NONE_ACCOUNT = '__none__';
 const NO_REMINDER = '__none__';
 
+/** Advanced stays open while Date flexibility is invalid so its error remains visible (WR-06). */
+export const nextAdvancedOpen = (open: boolean, advancedInvalid: boolean) =>
+  advancedInvalid ? true : !open;
+
 /** How many days ahead a reminder can be asked for from the form (the server allows up to 30) */
 const REMINDER_LEADS = [0, 1, 3, 7];
 const leadLabel = (days: number) =>
@@ -64,6 +68,7 @@ export default function RecurringFormModal({ isOpen, onClose, onSave, editItem, 
   const { data: payees = [] } = usePayees();
   const canSave = useCanSave();
   const amounts = useAmountValidity();
+  const advancedAmounts = useAmountValidity();
 
   const [name, setName] = useState('');
   const [amount, setAmount] = useState(0);
@@ -174,6 +179,8 @@ export default function RecurringFormModal({ isOpen, onClose, onSave, editItem, 
     );
   }, [isOpen, editItem, payees]);
 
+  const advancedInvalid = !advancedAmounts.allValid;
+  const advancedOpen = showAdvanced || advancedInvalid;
   const endBeforeStart = Boolean(endDate && startDate && endDate < startDate);
   const canSubmit =
     Boolean(name) &&
@@ -181,7 +188,8 @@ export default function RecurringFormModal({ isOpen, onClose, onSave, editItem, 
     Boolean(startDate) &&
     !endBeforeStart &&
     canSave &&
-    amounts.allValid;
+    amounts.allValid &&
+    advancedAmounts.allValid;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -429,39 +437,42 @@ export default function RecurringFormModal({ isOpen, onClose, onSave, editItem, 
             is enabled. Closed accounts never auto-create transactions.
           </p>
 
-          {/* Advanced settings — kept mounted while collapsed so an invalid Date flexibility
-              continues reporting to AmountFields and keeps Save disabled */}
+          {/* Advanced settings — kept mounted and open while Date flexibility is invalid so the
+              error stays visible and Save stays disabled (WR-02, WR-06) */}
           <div>
             <button
               type="button"
-              onClick={() => setShowAdvanced(!showAdvanced)}
+              aria-expanded={advancedOpen}
+              onClick={() => setShowAdvanced((open) => nextAdvancedOpen(open, advancedInvalid))}
               className="text-xs font-medium text-text-tertiary hover:text-text-secondary"
             >
-              {showAdvanced ? '▾ Advanced' : '▸ Advanced'}
+              {advancedOpen ? '▾ Advanced' : '▸ Advanced'}
             </button>
             <div
-              hidden={!showAdvanced}
+              hidden={!advancedOpen}
               className="mt-2 space-y-3 pl-2 border-l-2 border-border-light"
             >
-              {showWeekendAdjust && (
-                <Select
-                  label="Weekend adjustment"
-                  value={weekendAdjust}
-                  onChange={(v) => setWeekendAdjust(v as WeekendAdjust)}
-                  options={WEEKEND_ADJUST_OPTIONS}
+              <AmountFields report={advancedAmounts.report}>
+                {showWeekendAdjust && (
+                  <Select
+                    label="Weekend adjustment"
+                    value={weekendAdjust}
+                    onChange={(v) => setWeekendAdjust(v as WeekendAdjust)}
+                    options={WEEKEND_ADJUST_OPTIONS}
+                  />
+                )}
+                <NumberField
+                  label="Date flexibility"
+                  description="± days for matching"
+                  value={dateFlexibility}
+                  onChange={(v) => {
+                    if (v !== null) setDateFlexibility(v);
+                  }}
+                  min={0}
+                  max={14}
+                  resetKey={resets}
                 />
-              )}
-              <NumberField
-                label="Date flexibility"
-                description="± days for matching"
-                value={dateFlexibility}
-                onChange={(v) => {
-                  if (v !== null) setDateFlexibility(v);
-                }}
-                min={0}
-                max={14}
-                resetKey={resets}
-              />
+              </AmountFields>
             </div>
           </div>
 
