@@ -1,4 +1,14 @@
-import { test, expect, open, isoDay, thisMonth } from './fixtures';
+import {
+  test,
+  expect,
+  open,
+  isoDay,
+  thisMonth,
+  categoryOption,
+  fillDate,
+  setToggle,
+  typeAmount,
+} from './fixtures';
 
 for (const phone of [false, true])
   test(`payday funding previews and applies once${phone ? ' on a phone' : ''}`, async ({
@@ -27,14 +37,18 @@ for (const phone of [false, true])
     }
     await page.getByRole('button', { name: 'New payday plan' }).click();
     await page.getByLabel('Plan name').fill('Fortnightly essentials');
-    await page.getByLabel('Anchor payday').fill(isoDay());
-    await page.getByLabel('Expected take-home pay').fill('1200');
+    await fillDate(page, 'Anchor payday', isoDay());
+    await typeAmount(page.getByLabel('Expected take-home pay'), '1200');
     await page.getByRole('button', { name: 'Add funding rule' }).click();
-    await page.getByLabel('Category 1', { exact: true }).selectOption(food.id);
-    await page.getByLabel('Rule amount 1', { exact: true }).fill('400');
+    await page.getByRole('button', { name: /^Category 1: / }).click();
+    await categoryOption(page, 'Groceries', { exact: true }).click();
+    await expect(page.getByRole('button', { name: /^Category 1: / })).toHaveAccessibleName(
+      'Category 1: Groceries',
+    );
+    await typeAmount(page.getByLabel('Rule amount 1', { exact: true }), '400');
     await page.getByRole('button', { name: 'Save payday plan' }).click();
     await expect(page.getByText('Payday employer', { exact: false })).toBeVisible();
-    await page.getByRole('checkbox', { name: /Payday employer/ }).check();
+    await setToggle(page.getByRole('checkbox', { name: /Payday employer/ }));
     await page.getByRole('button', { name: 'Preview funding' }).click();
     const preview = page.getByRole('region', { name: 'Funding preview' });
     await expect(preview).toContainText('allocate $400');
@@ -74,7 +88,7 @@ test('a changed budget requires a refreshed preview', async ({ page, api }) => {
   });
   await open(page, '/budget');
   await page.getByRole('button', { name: 'Until next payday' }).click();
-  await page.getByRole('checkbox', { name: /Employer/ }).check();
+  await setToggle(page.getByRole('checkbox', { name: /Employer/ }));
   await page.getByRole('button', { name: 'Preview funding' }).click();
   await expect(page.getByRole('button', { name: 'Apply funding' })).toBeEnabled();
   const plan = (await api.call('GET', '/payday'))[0];
@@ -123,8 +137,8 @@ test('only the pay that matches the plan is ticked, a preview needs a deposit, a
   await open(page, '/budget');
   await page.getByRole('button', { name: 'Until next payday' }).click();
   await page.getByRole('button', { name: 'New payday plan' }).click();
-  await page.getByLabel('Anchor payday').fill(isoDay());
-  await page.getByLabel('Expected take-home pay').fill('1000');
+  await fillDate(page, 'Anchor payday', isoDay());
+  await typeAmount(page.getByLabel('Expected take-home pay'), '1000');
   await page.getByRole('button', { name: 'Save payday plan' }).click();
 
   // The deposit that matches the plan starts ticked and says why; the others sit behind a button
@@ -139,13 +153,13 @@ test('only the pay that matches the plan is ticked, a preview needs a deposit, a
   await expect(page.getByRole('checkbox', { name: /Interest/ })).not.toBeChecked();
 
   // Unticking is allowed, and previewing with nothing ticked says so instead of showing $0
-  await newest.uncheck();
+  await setToggle(newest, false);
   await page.getByRole('button', { name: 'Preview funding' }).click();
   await expect(page.getByRole('alert')).toContainText('Tick the pay you received');
   await expect(page.getByRole('region', { name: 'Funding preview' })).toHaveCount(0);
 
   // With no bills or rules there is nothing to fund: the screen says why Apply is off
-  await newest.check();
+  await setToggle(newest);
   await page.getByRole('button', { name: 'Preview funding' }).click();
   const preview = page.getByRole('region', { name: 'Funding preview' });
   await expect(preview).toContainText('Nothing to fund before your next payday on');
@@ -180,7 +194,7 @@ test('an applied payday can be undone, previewed again and applied again', async
   await page.getByRole('button', { name: 'Until next payday' }).click();
   const deposit = page.getByRole('checkbox', { name: /Undo employer/ });
   const preview = page.getByRole('region', { name: 'Funding preview' });
-  await deposit.check();
+  await setToggle(deposit);
   await page.getByRole('button', { name: 'Preview funding' }).click();
   const first = await preview.innerText();
   await page.getByRole('button', { name: 'Apply funding' }).click();
@@ -194,7 +208,7 @@ test('an applied payday can be undone, previewed again and applied again', async
   await expect(page.getByText('This payday has already been funded.')).toHaveCount(0);
 
   // The same pay previews to the same plan again, and the history keeps the undone entry
-  await page.getByRole('checkbox', { name: /Undo employer/ }).check();
+  await setToggle(page.getByRole('checkbox', { name: /Undo employer/ }));
   await page.getByRole('button', { name: 'Preview funding' }).click();
   expect(await preview.innerText()).toBe(first);
   await page.getByText('Funding history (1)', { exact: true }).click();
