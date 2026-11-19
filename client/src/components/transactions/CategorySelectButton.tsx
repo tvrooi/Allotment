@@ -4,7 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import { useCategories } from '../../hooks/useCategories';
 import { usePreferencesStore } from '../../store/preferencesStore';
 import { CategoryPicker } from './CategoryPicker';
-import { selectorInputClass } from './MerchantSelect';
+import { fieldBase, fieldHeights, fieldStates } from '../ui/fieldClasses';
 import type { CategoryGroup } from '../../types';
 
 interface Props {
@@ -52,7 +52,7 @@ export function CategorySelectButton({
         onClick={() => setOpen(!open)}
         aria-label={`Category: ${entry?.name ?? placeholder}`}
         aria-expanded={open}
-        className={`${selectorInputClass} text-left flex items-center justify-between cursor-pointer`}
+        className={`${fieldBase} ${fieldHeights.md} ${fieldStates} w-full text-left flex items-center justify-between cursor-pointer`}
       >
         <span className="flex items-center gap-2 truncate">
           {entry ? (

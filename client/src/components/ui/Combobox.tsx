@@ -25,9 +25,14 @@ import { Label } from './Label';
 import { listItems } from './listItems';
 import type { SelectGroup, SelectOption } from './Select';
 
+/** One choice in a Combobox: Select's option shape, with optional leading icon and trailing info */
+export type ComboboxOption = SelectOption & { icon?: ReactNode; trailing?: ReactNode };
+/** A headed group of Combobox choices */
+export type ComboboxGroup = { label: string; options: ComboboxOption[] };
+
 type Props = LabelNames & {
   /** Flat options, headed groups, or both, in the order given (the Select's option shapes) */
-  items: readonly (SelectOption | SelectGroup)[];
+  items: readonly (ComboboxOption | ComboboxGroup | SelectGroup)[];
   /** The chosen option's value, or '' for none */
   value: string;
   /** An option's own value, or '' when the field is emptied */
@@ -62,6 +67,11 @@ type Props = LabelNames & {
   fieldClassName?: string;
   /** Added to the popover, for a wrapper that fixes its width */
   popoverClassName?: string;
+  /**
+   * Where the popover is drawn instead of the end of the page: an element in the caller's own
+   * markup, so the list and footer stay inside the dialog or form it opened from
+   */
+  portalContainer?: Element;
   placeholder?: string;
   description?: ReactNode;
   errorMessage?: ReactNode;
@@ -122,6 +132,7 @@ export function Combobox(props: Props) {
     inputClassName = '',
     fieldClassName,
     popoverClassName = '',
+    portalContainer,
     placeholder,
     description,
     errorMessage,
@@ -226,7 +237,11 @@ export function Combobox(props: Props) {
       </Group>
       {present(description) && <FieldDescription>{description}</FieldDescription>}
       {present(error) && <FieldErrorText>{error}</FieldErrorText>}
-      <Popover offset={4} className={`${popoverClass} ${popoverClassName}`}>
+      <Popover
+        offset={4}
+        UNSTABLE_portalContainer={portalContainer}
+        className={`${popoverClass} ${popoverClassName}`}
+      >
         <ListBox
           className={listClass}
           renderEmptyState={() => (emptyState === undefined ? <NoMatches /> : emptyState)}

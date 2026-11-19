@@ -79,9 +79,9 @@ test.describe('recurring', () => {
     await account.selectOption({ label: 'Savings' });
 
     // A brand-new payee (creating it refreshes the payee list)
-    await dialog.getByRole('textbox', { name: 'Payee' }).fill('Iron Temple Gym');
+    await dialog.getByRole('combobox', { name: 'Payee' }).fill('Iron Temple Gym');
     await dialog.getByRole('button', { name: /Create new payee/ }).click();
-    await expect(dialog.getByRole('textbox', { name: 'Payee' })).toHaveValue('Iron Temple Gym');
+    await expect(dialog.getByRole('combobox', { name: 'Payee' })).toHaveValue('Iron Temple Gym');
     await expect(name).toHaveValue('Gym membership');
     await expect(account).toHaveValue(/.+/);
     await expect(account.locator('option:checked')).toHaveText('Savings');
@@ -95,7 +95,7 @@ test.describe('recurring', () => {
     await expect(dialog).toBeVisible();
     await expect(name).toHaveValue('Gym membership');
     await expect(account.locator('option:checked')).toHaveText('Savings');
-    await expect(dialog.getByRole('textbox', { name: 'Payee' })).toHaveValue('Iron Temple Gym');
+    await expect(dialog.getByRole('combobox', { name: 'Payee' })).toHaveValue('Iron Temple Gym');
 
     await dialog.getByRole('button', { name: 'Add recurring' }).click();
     await expect(dialog).toBeHidden();
