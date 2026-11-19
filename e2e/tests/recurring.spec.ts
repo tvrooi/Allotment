@@ -311,9 +311,17 @@ test.describe('recurring', () => {
     const flex = dialog.getByRole('textbox', { name: 'Date flexibility' });
     const save = dialog.getByRole('button', { name: 'Add recurring' });
 
-    await flex.fill('15');
+    // Type '15' key by key: '1' commits 1, then '15' is invalid; collapsing Advanced must keep Save disabled
+    await flex.fill('');
+    await flex.pressSequentially('15');
     await expect(dialog.getByText('Enter a whole number from 0 to 14.')).toBeVisible();
     await expect(save).toBeDisabled();
+
+    await dialog.getByRole('button', { name: /Advanced/ }).click();
+    await expect(save).toBeDisabled();
+    await dialog.getByRole('button', { name: /Advanced/ }).click();
+    await expect(flex).toHaveValue('15');
+    await expect(dialog.getByText('Enter a whole number from 0 to 14.')).toBeVisible();
 
     await flex.fill('-1');
     await expect(dialog.getByText('Enter a whole number from 0 to 14.')).toBeVisible();

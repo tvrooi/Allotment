@@ -426,7 +426,8 @@ export default function RecurringFormModal({ isOpen, onClose, onSave, editItem, 
             is enabled. Closed accounts never auto-create transactions.
           </p>
 
-          {/* Advanced settings */}
+          {/* Advanced settings — kept mounted while collapsed so an invalid Date flexibility
+              continues reporting to AmountFields and keeps Save disabled */}
           <div>
             <button
               type="button"
@@ -435,29 +436,30 @@ export default function RecurringFormModal({ isOpen, onClose, onSave, editItem, 
             >
               {showAdvanced ? '▾ Advanced' : '▸ Advanced'}
             </button>
-            {showAdvanced && (
-              <div className="mt-2 space-y-3 pl-2 border-l-2 border-border-light">
-                {showWeekendAdjust && (
-                  <Select
-                    label="Weekend adjustment"
-                    value={weekendAdjust}
-                    onChange={(v) => setWeekendAdjust(v as WeekendAdjust)}
-                    options={WEEKEND_ADJUST_OPTIONS}
-                  />
-                )}
-                <NumberField
-                  label="Date flexibility"
-                  description="± days for matching"
-                  value={dateFlexibility}
-                  onChange={(v) => {
-                    if (v !== null) setDateFlexibility(v);
-                  }}
-                  min={0}
-                  max={14}
-                  resetKey={resets}
+            <div
+              hidden={!showAdvanced}
+              className="mt-2 space-y-3 pl-2 border-l-2 border-border-light"
+            >
+              {showWeekendAdjust && (
+                <Select
+                  label="Weekend adjustment"
+                  value={weekendAdjust}
+                  onChange={(v) => setWeekendAdjust(v as WeekendAdjust)}
+                  options={WEEKEND_ADJUST_OPTIONS}
                 />
-              </div>
-            )}
+              )}
+              <NumberField
+                label="Date flexibility"
+                description="± days for matching"
+                value={dateFlexibility}
+                onChange={(v) => {
+                  if (v !== null) setDateFlexibility(v);
+                }}
+                min={0}
+                max={14}
+                resetKey={resets}
+              />
+            </div>
           </div>
 
           <SavingPausedHint className="text-right" />
