@@ -207,7 +207,14 @@ function Editor({
                 onChange={(e) => setMerchant(e.target.value)}
               />
             </label>
-            <DatePicker label="Date" value={date} onChange={setDate} optional />
+            {/* The fieldset disables native fields only; React Aria's segments need it said */}
+            <DatePicker
+              label="Date"
+              value={date}
+              onChange={setDate}
+              optional
+              isDisabled={reading}
+            />
             <label className="text-xs font-medium text-text-secondary space-y-1">
               <span className="block">Amount (total paid)</span>
               <CurrencyInput aria-label="Amount" value={total} onChange={setTotal} />

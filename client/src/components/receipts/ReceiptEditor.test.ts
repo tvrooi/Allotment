@@ -1,0 +1,90 @@
+import { createElement, type ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ReceiptDetail } from '../../api/tax';
+
+const { state, mutation } = vi.hoisted(() => ({
+  state: { receipt: null, canSave: true } as { receipt: ReceiptDetail | null; canSave: boolean },
+  mutation: () => ({ mutateAsync: () => Promise.resolve(), isPending: false }),
+}));
+
+vi.mock('../ui/Modal', () => ({
+  Modal: ({ isOpen, children }: { isOpen: boolean; children: ReactNode }) =>
+    isOpen ? createElement('div', { role: 'dialog' }, children) : null,
+}));
+vi.mock('../../api/tax', () => ({ receiptFileUrl: (id: string) => `/receipts/${id}/file` }));
+vi.mock('../../hooks/useTax', () => ({
+  useReceipt: () => ({ data: state.receipt }),
+  useReaderSettings: () => ({ data: { enabled: true, model: 'qwen3-vl' } }),
+  useRefreshAll: () => () => {},
+  useReceiptSearch: () => ({ data: [], isFetching: false }),
+  useCreateTransactionFromReceipt: mutation,
+  useDeleteReceipt: mutation,
+  useReadReceipt: mutation,
+  useSplitByItems: mutation,
+  useUpdateReceipt: mutation,
+}));
+vi.mock('../../hooks/useAccounts', () => ({ useAccounts: () => ({ data: [] }) }));
+vi.mock('../../hooks/useCategories', () => ({
+  useCategories: () => ({ data: [] }),
+  useCreateCategory: () => ({}),
+}));
+vi.mock('../../hooks/useConnection', () => ({ useCanSave: () => state.canSave }));
+vi.mock('../../hooks/useOffline', () => ({
+  useCanAddTransaction: () => ({ allowed: state.canSave, onDevice: false }),
+}));
+vi.mock('../../hooks/useIsPhone', () => ({ useIsPhone: () => false }));
+
+import { ReceiptEditor } from './ReceiptEditor';
+
+function receipt(change: Partial<ReceiptDetail> = {}): ReceiptDetail {
+  return {
+    id: 'rc-1',
+    transactionId: null,
+    fileId: 'f-1',
+    fileName: 'coles.png',
+    mimeType: 'image/png',
+    size: 10,
+    merchant: 'Coles',
+    receiptDate: '2026-11-02',
+    total: 5_800,
+    subtotal: null,
+    tax: null,
+    tip: null,
+    matchedBy: null,
+    notes: null,
+    readStatus: null,
+    readError: null,
+    readAt: null,
+    createdAt: '2026-11-02T00:00:00.000Z',
+    updatedAt: '2026-11-02T00:00:00.000Z',
+    hasFile: true,
+    transaction: null,
+    lineItems: [],
+    ...change,
+  };
+}
+
+function render(r: ReceiptDetail) {
+  state.receipt = r;
+  return renderToStaticMarkup(createElement(ReceiptEditor, { id: r.id, onClose: () => {} }));
+}
+
+afterEach(() => {
+  state.receipt = null;
+  state.canSave = true;
+});
+
+describe('ReceiptEditor', () => {
+  it('disables the date with the rest of the form while the model reads the receipt (CR-01)', () => {
+    // A disabled fieldset reaches native controls only, not React Aria's editable segments
+    const dateGroup = (html: string) => html.match(/<[^>]*role="group"[^>]*>/g) ?? [];
+    const reading = dateGroup(render(receipt({ readStatus: 'pending' })));
+    expect(reading).toHaveLength(1);
+    expect(reading[0]).toMatch(/ data-disabled="true"/);
+
+    const idle = dateGroup(render(receipt()));
+    expect(idle).toHaveLength(1);
+    expect(idle[0]).not.toMatch(/ data-disabled=/);
+  });
+});
