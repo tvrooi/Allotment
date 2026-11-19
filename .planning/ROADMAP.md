@@ -130,7 +130,7 @@ for them.
   4. The desktop, phone, demo and server-mode browser suites pass, and every changed test selector has its reason in the PR.
 **Plans**: TBD (#267 ships G2 and G3 as separate PRs, in that order)
 - [x] 03-01-PLAN.md
-- [ ] 03-02-PLAN.md
+- [x] 03-02-PLAN.md
 - [ ] 03-03-PLAN.md
 - [x] 03-04-PLAN.md
 - [ ] 03-05-PLAN.md
@@ -192,5 +192,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Settings split and good moments | 9/9 | Complete    | 2026-11-16 |
 | 2. Shared form controls | 20/20 | In Progress | - |
-| 3. Screens on shared controls | 3/25 | In Progress | - |
+| 3. Screens on shared controls | 4/25 | In Progress | - |
 | 4. Remaining screens and the guard | 0/TBD | Not started | - |
