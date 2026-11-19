@@ -15,13 +15,13 @@ provides:
 affects: [03-05, 03-07, 03-08, 03-09, 03-10, 03-12, 03-13, 03-14, 03-15, 03-20, 03-24]
 
 plan_head_before: e8baa2cda6f37a7bc4501e4a90070142c19493b0
-plan_head_after: 12099a465e22d67858c12767fd0cf8d5fbbe6def
-commits: 3
+plan_head_after: eb18265dc33c67297d53497595b88fbae7e1d9a6
+commits: 8
 
 actuals:
-  tokens: 26713
+  tokens: 28036
   tasks: 3
-  commits: 3
+  commits: 8
 
 tech-stack:
   added: []
@@ -194,9 +194,9 @@ Every image was produced in Playwright's `mcr.microsoft.com/playwright:v1.64.0-n
 | `text-fields.spec.ts/money-field-card-390-dark.png` | New (Task 1) | Same "Money field" gallery card at 390 px phone dark |
 | `matrix.spec.ts/gallery-1280-light.png` | Updated (Task 1) | Full-page gallery includes new "Number field" card and expanded "Money field" card |
 | `matrix.spec.ts/gallery-1280-dark.png` | Updated (Task 1) | Same full-page gallery update in dark theme |
-| `matrix.spec.ts/gallery-390-light.png` | Updated (Tasks 1 & 3) | Task 1 added "Number field" and expanded "Money field"; Task 3 changed only the MonthRangePicker card (y-range 8535..9059 of 15424 px) to show unclipped `'Jun 2026'` / `'Nov 2026'` short month labels with calendar icons |
+| `matrix.spec.ts/gallery-390-light.png` | Updated (Tasks 1 & 3) | Task 1 added "Number field" and expanded "Money field"; Task 3 changed only the MonthRangePicker card (y ~11378–12076 of 15424 px; old y ~10556–11254) to show unclipped `'Jun 2026'` / `'Nov 2026'` short month labels with calendar icons |
 | `matrix.spec.ts/gallery-390-dark.png` | Updated (Tasks 1 & 3) | Same full-page 390 px update in dark theme |
-| `overlays.spec.ts/open-combobox-390-light.png` | Updated (Task 1) | Same 342×386 dimensions; adding "Number field" above Combobox shifted Combobox's scroll offset so the top-left rounded corner of the open popover overlaps the underlying `"Text:"` readout by 1 subpixel (verified identical visually and passes `CI=1`) |
+| `overlays.spec.ts/open-combobox-390-light.png` | Updated (Task 1) | Same 342×386 dimensions; adding "Number field" above Combobox shifted scroll-offset rounding so the whole crop moved up by ~1 px (2950 changed pixels across x 7–334, y 12–382); benign, no control looks different, passes `CI=1` |
 
 Task 2 remade **zero** baseline images (116/116 passed `CI=1` against Task 1's baselines).
 Task 3 remade **only** `gallery-390-light.png` and `gallery-390-dark.png` (zero desktop, focus, or overlay baselines changed).
@@ -250,19 +250,30 @@ Task 3 remade **only** `gallery-390-light.png` and `gallery-390-dark.png` (zero 
 
 ## Verification Results
 
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test` — PASS (97 files, 916/916 tests)
-- `(cd client && PATH=/opt/homebrew/opt/node@24/bin:$PATH npx tsc --noEmit)` — PASS (0 errors)
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client run build` — PASS (built in 1.04s)
-- `(cd e2e && PATH=/opt/homebrew/opt/node@24/bin:$PATH npx tsc --noEmit)` — PASS (0 errors)
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix lint test && npm --prefix lint run lint` — PASS (0 errors, 126 warnings; cap 128; 0 new warnings)
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH E2E_GALLERY_ONLY=1 npm --prefix e2e test -- --project=gallery` (macOS) — PASS (155 passed, 50 Linux-only pixel tests skipped)
-- Linux Docker `mcr.microsoft.com/playwright:v1.64.0-noble` (`linux/amd64`, `CI=1`, `--retries=0`) over `matrix`, `overlays`, `switch`, `text-fields`, `month-range` — PASS (121/121, all 54 baselines matched with zero tolerance)
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix e2e test -- --project=desktop tests/gallery-absent.spec.ts` — PASS (1/1)
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix e2e test -- --project=phone tests/phone/phone-native.spec.ts` — PASS (20/20)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test` (`cd client && npx vitest run`) — PASS (97 files, 917/917 tests, re-run after WR-01..WR-04)
+- `(cd client && PATH=/opt/homebrew/opt/node@24/bin:$PATH npx tsc --noEmit)` — PASS (0 errors, re-run after WR-01..WR-04)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client run build` — PASS (built in 1.04s, pre-review)
+- `(cd e2e && PATH=/opt/homebrew/opt/node@24/bin:$PATH npx tsc --noEmit)` — PASS (0 errors, re-run after WR-01..WR-04)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix lint test && npm --prefix lint run lint` — PASS (0 errors, 126 warnings; cap 128; 0 new warnings; lint re-run after WR-01..WR-04)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH E2E_GALLERY_ONLY=1 npm --prefix e2e test -- --project=gallery` (macOS, pre-review) — PASS (155 passed, 50 Linux-only pixel tests skipped)
+- Linux Docker `mcr.microsoft.com/playwright:v1.64.0-noble` (`linux/amd64`, `CI=1`, `--retries=0`, pre-review) over `matrix`, `overlays`, `switch`, `text-fields`, `month-range` — PASS (121/121, all 54 baselines matched with zero tolerance)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix e2e test -- --project=desktop tests/gallery-absent.spec.ts` (pre-review) — PASS (1/1)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix e2e test -- --project=phone tests/phone/phone-native.spec.ts` (pre-review) — PASS (20/20)
 - `grep -c 'setTheme' client/src/pages/DevControlsGallery.tsx` — `0`
 - `grep -c "pickerGroupClass.split" client/src/components/ui/MonthRangePicker.tsx` — `0`
 - `grep -c "FieldError" client/src/components/ui/Select.test.ts` — `0`
 - `git diff --check e8baa2cda6f37a7bc4501e4a90070142c19493b0..HEAD -- client/ e2e/` — PASS
+- *(Post-review note: Playwright and the Docker baseline container were intentionally not re-run after WR-01..WR-04 because another executor holds the fixed e2e ports; the orchestrator will run the gallery specs and regenerate baselines if needed. Resting phone pixels are unchanged by WR-03 because `opacity-0` applies until `:focus-visible`.)*
+
+## Review fixes
+
+Addressed all 4 warnings (`WR-01`..`WR-04`) and `IN-01` from `03-03-REVIEW.md`, one commit per fix:
+
+- **WR-01** (`257405ee`, `test(03-03): WR-01 cover enabled bound-relax commit before disabled sequence`): Added a `Reset probe` remount button to `ProbeBoundRelaxAndDisabled` in `TextFieldCards.tsx` and added the enabled raise-max sequence (`fill('61')`, `Set max 100` while enabled -> `calls=1`, `saved=61`, `valid=true`; `Set max 50` -> `valid=false`) in `text-fields.spec.ts` before resetting and running the disabled sequence.
+- **WR-02** (`5de58d9d`, `test(03-03): WR-02 restore exact UNREADABLE_AMOUNT and aria-invalid checks in CurrencyInput probes`): Asserted exact `UNREADABLE_AMOUNT` `validationMessage` before blur, after blur, and after refocus in the CR-01 probe, and asserted `not.toHaveAttribute('aria-invalid', 'true')` after `Set 2000` and `Set 3500` focused resets (and after blur) in the R2-CR-01 probe.
+- **WR-03** (`4f96ed8d`, `fix(03-03): WR-03 reveal phone MonthRangePicker input on keyboard focus`): Applied option (a) in `MonthRangePicker.tsx` — placed `<input type="month">` first with `peer z-10 opacity-0 focus-visible:opacity-100` and hid both the display span and decorative `CalendarRange` icon via `peer-focus-visible:invisible` when keyboard-focused; added unit assertion in `MonthRangePicker.test.ts` and a 767 px keyboard Tab/type/blur test in `e2e/tests/gallery/month-range.spec.ts`.
+- **WR-04** (`eb18265d`, `refactor(03-03): WR-04 remove impossible typeof window guard in DevControlsGallery`): Removed the redundant `typeof window !== 'undefined'` check in `DevControlsGallery.tsx`.
+- **IN-01** (this summary commit): Corrected the `open-combobox-390-light.png` (~1 px scroll-offset rounding shift across 2950 pixels) and `gallery-390-*.png` MonthRangePicker card y-coordinates (~11378–12076) descriptions in the baseline table above.
 
 ## Threat Flags
 
@@ -274,16 +285,16 @@ None - no external service configuration required.
 
 ## Next Phase Readiness
 
-- Gallery specimens, Linux baselines, picker class parts in `fieldClasses.ts`, and phone short-month `MonthRangePicker` are complete and ready for Wave G2 screen migrations (`03-05` through `03-24`).
+- Gallery specimens, Linux baselines, picker class parts in `fieldClasses.ts`, and phone short-month `MonthRangePicker` (with keyboard-focus editing visibility) are complete and ready for Wave G2 screen migrations (`03-05` through `03-24`).
 - `STATE.md` and `ROADMAP.md` were left untouched for the orchestrator's post-wave update.
 - Note from `03-01-SUMMARY.md` Binding 2 still applies for `03-07`: `DatePicker` does not yet carry a `fieldSize` prop, though `pickerGroupBase` and `pickerGroupHeight` are now factored out in `fieldClasses.ts` ready for it.
 
 ## Self-Check: PASSED
 
 - All 8 created baseline PNGs under `e2e/tests/gallery/__screenshots__/text-fields.spec.ts/` exist on disk; `client/src/components/ui/hookTestHarness.ts` is deleted.
-- All 3 task commits (`f688db99`, `ece4d52d`, `12099a46`) are ancestors of `HEAD` on `worktree-agent-p0303-a1`.
+- All 3 task commits (`f688db99`, `ece4d52d`, `12099a46`) and 4 review-fix commits (`257405ee`, `5de58d9d`, `4f96ed8d`, `eb18265d`) are ancestors of `HEAD` on `worktree-agent-p0303-a1`.
 - Zero changes to `.planning/STATE.md` or `.planning/ROADMAP.md`.
-- All unit, build, typecheck, lint, gallery, Linux pixel baseline, `gallery-absent`, and `phone-native` checks passed.
+- Client Vitest (97 files, 917/917), client `tsc --noEmit`, e2e `tsc --noEmit`, and ESLint (0 errors, 126 warnings) all passed after WR-01..WR-04; orchestrator will run Playwright gallery specs once e2e ports are free.
 
 ---
 *Phase: 03-screens-on-shared-controls*
