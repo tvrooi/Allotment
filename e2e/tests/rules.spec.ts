@@ -1,5 +1,15 @@
 import type { Page } from '@playwright/test';
-import { test, expect, open, isoDay, categoryOption, setToggle, type Api } from './fixtures';
+import {
+  test,
+  expect,
+  open,
+  isoDay,
+  categoryOption,
+  chooseOption,
+  fillDate,
+  setToggle,
+  type Api,
+} from './fixtures';
 
 // Rules: build one in the editor, preview and apply it to existing transactions, and
 // check it runs on new ones.
@@ -30,9 +40,9 @@ async function seedCoffee(api: Api) {
 async function buildCoffeeRule(page: Page, expectedMatches: number) {
   await page.getByRole('main').getByRole('button', { name: 'Add rule' }).click();
   const dialog = page.getByRole('dialog', { name: 'New rule' });
-  await dialog.getByRole('combobox', { name: 'Field' }).selectOption({ label: 'Payee name' });
-  await dialog.getByRole('combobox', { name: 'Operator' }).selectOption({ label: 'contains' });
-  await dialog.getByRole('textbox', { name: 'Text…' }).fill('coffee');
+  await chooseOption(dialog.getByRole('button', { name: /Field$/ }), 'Payee name');
+  await chooseOption(dialog.getByRole('button', { name: /Operator$/ }), 'contains');
+  await dialog.getByRole('textbox', { name: 'Match value' }).fill('coffee');
   // Live preview of what the conditions match
   await expect(dialog).toContainText(
     expectedMatches
@@ -50,9 +60,10 @@ test.describe('rules', () => {
     await seedCoffee(api);
     await open(page, '/rules');
     const dialog = await buildCoffeeRule(page, 3);
-    await dialog
-      .getByRole('checkbox', { name: 'Apply to existing transactions after saving' })
-      .check();
+    await setToggle(
+      dialog.getByRole('checkbox', { name: 'Apply to existing transactions after saving' }),
+      true,
+    );
     await dialog.getByRole('button', { name: 'Save rule' }).click();
 
     const apply = page.getByRole('dialog', { name: 'Apply rule to existing transactions' });
@@ -147,10 +158,8 @@ test.describe('rules', () => {
     await open(page, '/rules');
     await page.getByRole('main').getByRole('button', { name: 'Add rule' }).click();
     const dialog = page.getByRole('dialog', { name: 'New rule' });
-    await dialog.getByRole('textbox', { name: 'Text…' }).fill('split-test');
-    await dialog
-      .getByRole('combobox', { name: 'Action' })
-      .selectOption({ label: 'Split transaction' });
+    await dialog.getByRole('textbox', { name: 'Match value' }).fill('split-test');
+    await chooseOption(dialog.getByRole('button', { name: /Action$/ }), 'Split transaction');
 
     const percent = dialog.getByRole('textbox', { name: 'Split percentage' });
     const save = dialog.getByRole('button', { name: 'Save rule' });
@@ -184,10 +193,8 @@ test.describe('rules', () => {
     await open(page, '/rules');
     await page.getByRole('main').getByRole('button', { name: 'Add rule' }).click();
     const dialog = page.getByRole('dialog', { name: 'New rule' });
-    await dialog.getByRole('textbox', { name: 'Text…' }).fill('clear-test');
-    await dialog
-      .getByRole('combobox', { name: 'Action' })
-      .selectOption({ label: 'Split transaction' });
+    await dialog.getByRole('textbox', { name: 'Match value' }).fill('clear-test');
+    await chooseOption(dialog.getByRole('button', { name: /Action$/ }), 'Split transaction');
 
     const percent = dialog.getByRole('textbox', { name: 'Split percentage' });
     const save = dialog.getByRole('button', { name: 'Save rule' });
@@ -196,5 +203,114 @@ test.describe('rules', () => {
     await page.keyboard.press('Backspace');
     await expect(percent).toHaveValue('');
     await expect(save).toBeDisabled();
+  });
+
+  test('rule editor shared controls: named fields, date, pickers and tag-list save intact', async ({
+    page,
+    api,
+  }) => {
+    const checking = await api.createAccount('Checking', 100_000);
+    const savings = await api.createAccount('Savings', 50_000);
+    const groceries = await api.category('Groceries');
+    await api.call('POST', '/tags', { name: 'Work' });
+
+    await open(page, '/rules');
+    await page.getByRole('main').getByRole('button', { name: 'Add rule' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New rule' });
+
+    // Combine conditions with 'any'
+    await chooseOption(dialog.getByRole('button', { name: /How conditions combine$/ }), 'any');
+
+    // Condition 1: Payee name contains (Match value)
+    await dialog.getByRole('textbox', { name: 'Match value' }).fill('supermarket');
+
+    // Condition 2: Direction (new accessible name 'Direction')
+    await dialog.getByRole('button', { name: 'Add condition' }).click();
+    await chooseOption(dialog.getByRole('button', { name: /Field$/ }).nth(1), 'Inflow / outflow');
+    await chooseOption(dialog.getByRole('button', { name: /Direction$/ }), 'Is an inflow');
+
+    // Condition 3: Date via shared DatePicker (fillDate)
+    await dialog.getByRole('button', { name: 'Add condition' }).click();
+    await chooseOption(dialog.getByRole('button', { name: /Field$/ }).nth(2), 'Date');
+    await fillDate(dialog, 'Date', '2026-11-15');
+
+    // Condition 4: Single-value Account via shared Combobox
+    await dialog.getByRole('button', { name: 'Add condition' }).click();
+    await chooseOption(dialog.getByRole('button', { name: /Field$/ }).nth(3), 'Account');
+    const accountBox = dialog.getByRole('combobox', { name: 'Account' });
+    await accountBox.fill('Check');
+    await page.getByRole('listbox').getByRole('option', { name: 'Checking', exact: true }).click();
+
+    // Condition 5: Multi-value Account via OptionPicker (shared Input + Checkbox)
+    await dialog.getByRole('button', { name: 'Add condition' }).click();
+    await chooseOption(dialog.getByRole('button', { name: /Field$/ }).nth(4), 'Account');
+    await chooseOption(dialog.getByRole('button', { name: /Operator$/ }).nth(3), 'is one of');
+    await dialog.getByRole('button', { name: 'Account: Choose one or more…' }).click();
+    await dialog.getByRole('textbox', { name: 'Search options' }).fill('Sav');
+    await setToggle(dialog.getByRole('checkbox', { name: 'Savings' }), true);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+
+    // Condition 6: Single-value Category via CategorySelectButton
+    await dialog.getByRole('button', { name: 'Add condition' }).click();
+    await chooseOption(dialog.getByRole('button', { name: /Field$/ }).nth(5), 'Category');
+    await dialog.getByRole('button', { name: 'Category: Choose…' }).click();
+    await page.getByPlaceholder('Search categories...').fill('Groc');
+    await categoryOption(page, /Groceries/).click();
+
+    // Condition 7: Free-text list TagInput (shared Input, Enter adds)
+    await dialog.getByRole('button', { name: 'Add condition' }).click();
+    await chooseOption(dialog.getByRole('button', { name: /Operator$/ }).nth(5), 'is one of');
+    const tagList = dialog.getByRole('textbox', { name: 'Match values' });
+    await tagList.fill('Aldi');
+    await tagList.press('Enter');
+    await tagList.fill('Coles');
+    await tagList.press('Enter');
+
+    // Action 1: Set notes (new accessible name 'Notes text')
+    await chooseOption(dialog.getByRole('button', { name: /Action$/ }).first(), 'Set notes');
+    await dialog.getByRole('textbox', { name: 'Notes text' }).fill('weekly shop');
+
+    // Action 2: Split transaction (Split percentage + new accessible name 'Split notes')
+    await dialog.getByRole('button', { name: 'Add action' }).click();
+    await chooseOption(dialog.getByRole('button', { name: /Action$/ }).nth(1), 'Split transaction');
+    await dialog.getByRole('textbox', { name: 'Split percentage' }).fill('60');
+    await dialog.getByRole('textbox', { name: 'Split notes' }).first().fill('food part');
+
+    // Action 3: Add tag via shared Combobox
+    await dialog.getByRole('button', { name: 'Add action' }).click();
+    await chooseOption(dialog.getByRole('button', { name: /Action$/ }).nth(2), 'Add tag');
+    const tagBox = dialog.getByRole('combobox', { name: 'Tag' });
+    await tagBox.fill('Work');
+    await page.getByRole('listbox').getByRole('option', { name: 'Work', exact: true }).click();
+
+    await dialog.getByRole('button', { name: 'Save rule' }).click();
+    await expect(dialog).toBeHidden();
+
+    const rules = await api.call<any[]>('GET', '/rules');
+    expect(rules).toHaveLength(1);
+    expect(rules[0]).toMatchObject({
+      conditionsOp: 'or',
+      conditions: [
+        { field: 'payee_name', op: 'contains', value: 'supermarket' },
+        { field: 'direction', op: 'is', value: 'inflow' },
+        { field: 'date', op: 'is', value: '2026-11-15' },
+        { field: 'account', op: 'is', value: checking.id },
+        { field: 'account', op: 'one_of', value: [savings.id] },
+        { field: 'category', op: 'is', value: groceries.id },
+        { field: 'payee_name', op: 'one_of', value: ['Aldi', 'Coles'] },
+      ],
+      actions: [
+        { type: 'set_notes', value: 'weekly shop' },
+        {
+          type: 'split',
+          parts: [
+            expect.objectContaining({ kind: 'percent', value: 60, notes: 'food part' }),
+            expect.objectContaining({ kind: 'remainder' }),
+          ],
+        },
+        { type: 'add_tag', value: expect.any(String) },
+      ],
+    });
   });
 });
