@@ -36,6 +36,27 @@ type NumberFieldProps = {
 };
 
 const toDraft = (value: number | null) => (value === null ? '' : String(value));
+const MAX_IN_FLIGHT = 32;
+
+/**
+ * True when `incoming` equals `emitted`, or (for decimals) equals `emitted` rounded to a
+ * decimal precision the caller stores (e.g. basis points: 3.146 -> 3.15).
+ */
+function roundsTo(
+  emitted: number | null,
+  incoming: number | null,
+  allowDecimal: boolean,
+): boolean {
+  if (emitted === incoming) return true;
+  if (!allowDecimal || emitted === null || incoming === null) return false;
+  for (let places = 1; places <= 6; places++) {
+    const scale = 10 ** places;
+    const scaledIncoming = incoming * scale;
+    if (Math.abs(scaledIncoming - Math.round(scaledIncoming)) > 1e-7) continue;
+    if (Math.abs(emitted * scale - Math.round(scaledIncoming)) <= 0.5 + 1e-9) return true;
+  }
+  return false;
+}
 
 function parseDraft(
   text: string,
@@ -88,29 +109,39 @@ export function NumberField({
     text: toDraft(value),
     lastValue: value,
     lastResetKey: resetKey,
-    pendingEdit: false,
+    inFlight: [] as Array<number | null>,
     committed: true,
   }));
-  // Keep the typed string across both synchronous and deferred (startTransition) caller rounding;
-  // consume pendingEdit only once the caller's updated value arrives (or on blur), while an
-  // explicit resetKey change or unprompted prop change replaces the draft.
+  // Keep the typed draft only when an incoming value matches an in-flight edit or the current
+  // typed value (exact or rounded to the caller's precision); any other value change or an
+  // explicit resetKey change replaces the draft.
   if (resetKey !== draft.lastResetKey) {
     setDraft({
       text: toDraft(value),
       lastValue: value,
       lastResetKey: resetKey,
-      pendingEdit: false,
+      inFlight: [],
       committed: true,
     });
   } else if (value !== draft.lastValue) {
-    if (draft.pendingEdit) {
-      setDraft((prev) => ({ ...prev, lastValue: value, pendingEdit: false }));
+    const currentParsed = parseDraft(draft.text, min, max, allowDecimal, optional);
+    const ackIndex = draft.inFlight.findIndex((emitted) =>
+      roundsTo(emitted, value, allowDecimal),
+    );
+    if (ackIndex !== -1) {
+      setDraft((prev) => ({
+        ...prev,
+        lastValue: value,
+        inFlight: prev.inFlight.slice(ackIndex + 1),
+      }));
+    } else if (currentParsed.valid && roundsTo(currentParsed.value, value, allowDecimal)) {
+      setDraft((prev) => ({ ...prev, lastValue: value, inFlight: [] }));
     } else {
       setDraft({
         text: toDraft(value),
         lastValue: value,
         lastResetKey: resetKey,
-        pendingEdit: false,
+        inFlight: [],
         committed: true,
       });
     }
@@ -136,7 +167,13 @@ export function NumberField({
   useEffect(() => {
     if (!needsCommit) return;
     setDraft((prev) =>
-      prev.committed ? prev : { ...prev, committed: true, pendingEdit: true },
+      prev.committed
+        ? prev
+        : {
+            ...prev,
+            committed: true,
+            inFlight: [...prev.inFlight.slice(-(MAX_IN_FLIGHT - 1)), pendingValue],
+          },
     );
     onChangeRef.current(pendingValue);
   }, [needsCommit, pendingValue]);
@@ -155,8 +192,8 @@ export function NumberField({
       fieldSize={fieldSize}
       value={draft.text}
       onBlur={() => {
-        if (draft.pendingEdit) {
-          setDraft((prev) => (prev.pendingEdit ? { ...prev, pendingEdit: false } : prev));
+        if (draft.inFlight.length > 0) {
+          setDraft((prev) => (prev.inFlight.length > 0 ? { ...prev, inFlight: [] } : prev));
         }
       }}
       onChange={(e) => {
@@ -167,7 +204,7 @@ export function NumberField({
           setDraft((prev) => ({
             ...prev,
             text: nextText,
-            pendingEdit: true,
+            inFlight: [...prev.inFlight.slice(-(MAX_IN_FLIGHT - 1)), next.value],
             committed: true,
           }));
           onChange(next.value);
@@ -175,7 +212,7 @@ export function NumberField({
           setDraft((prev) => ({
             ...prev,
             text: nextText,
-            pendingEdit: false,
+            inFlight: [],
             committed: false,
           }));
         }

@@ -276,6 +276,79 @@ describe('NumberField', () => {
     mounted.unmount();
   });
 
+  it('replaces the draft on an external value change after an edit that left value unchanged (R3-CR-01)', () => {
+    let saved: number | null = 5;
+    const mounted = mountNumberField({
+      label: 'Repeats every (months)',
+      value: saved,
+      onChange: (next) => {
+        saved = next;
+        mounted.rerender({ value: saved });
+      },
+      min: 1,
+      max: 60,
+    });
+
+    // '05' parses as 5 (unchanged); an external reset to 7 without blur must replace '05'
+    mounted.type('05');
+    expect(saved).toBe(5);
+    expect(mounted.input.props.value).toBe('05');
+
+    saved = 7;
+    mounted.rerender({ value: 7 });
+    expect(mounted.input.props.value).toBe('7');
+    expect(mounted.allValid).toBe(true);
+    expect(mounted.field.isInvalid).toBe(false);
+    mounted.unmount();
+
+    // Unfocused bound-relax variant when caller ignores emitted 61 and later sets 20
+    const unfocused = mountNumberField({
+      label: 'Rows above the header',
+      value: 12,
+      onChange: vi.fn(),
+      min: 1,
+      max: 60,
+    });
+    unfocused.type('61');
+    unfocused.blur();
+    unfocused.rerender({ max: 100 });
+    unfocused.rerender({ value: 20 });
+    expect(unfocused.input.props.value).toBe('20');
+    unfocused.unmount();
+  });
+
+  it('keeps the draft across multiple in-order asynchronous acknowledgements (R3-WR-01)', () => {
+    const emitted: Array<number | null> = [];
+    const mounted = mountNumberField({
+      label: 'Goal growth % a year',
+      value: 3,
+      onChange: (next) => {
+        emitted.push(next);
+      },
+      min: -100,
+      max: 50,
+      allowDecimal: true,
+    });
+
+    mounted.type('3.1');
+    mounted.type('3.14');
+    mounted.type('3.146');
+    expect(emitted).toEqual([3.1, 3.14, 3.146]);
+
+    // Deliver acknowledgements in order (last one rounded to basis points): draft stays '3.146'
+    mounted.rerender({ value: 3.1 });
+    expect(mounted.input.props.value).toBe('3.146');
+    mounted.rerender({ value: 3.14 });
+    expect(mounted.input.props.value).toBe('3.146');
+    mounted.rerender({ value: 3.15 });
+    expect(mounted.input.props.value).toBe('3.146');
+
+    // A later inconsistent external value replaces the draft
+    mounted.rerender({ value: 6.5 });
+    expect(mounted.input.props.value).toBe('6.5');
+    mounted.unmount();
+  });
+
   it('commits a newly valid retained draft before enabling Save when bounds relax (CR-03)', () => {
     let saved: number | null = 12;
     const mounted = mountNumberField({
