@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { Header, ListBoxItem, ListBoxSection } from 'react-aria-components';
 import { optionClass } from './fieldClasses';
-import type { SelectGroup, SelectOption } from './Select';
+import type { SelectOption } from './Select';
 
 /** An option in a Select or Combobox list, with optional leading icon and trailing metadata */
 export type ListOption = SelectOption & { icon?: ReactNode; trailing?: ReactNode };
