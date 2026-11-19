@@ -15,13 +15,13 @@ provides:
 affects: [03-03, 03-05, 03-07, 03-08, 03-09, 03-10, 03-12, 03-13, 03-14, 03-24]
 
 plan_head_before: 808984250e319d11d39d25bca6aeb6592c7a35f9
-plan_head_after: 2874c88d0a28ea785309af60e0ee574f37ea9a19
-commits: 26
+plan_head_after: 81531787c4eda3e80e7581bdbad4a69679753226
+commits: 28
 
 actuals:
   tokens: 17842
   tasks: 3
-  commits: 26
+  commits: 28
 
 tech-stack:
   added: []
@@ -159,14 +159,14 @@ Each task was committed atomically on `worktree-agent-p0302-a1`:
 
 1. **`client/src/components/ui/hookTestHarness.ts` (outside `files_modified`, within `client/src/components/ui/`):** Added during iteration-2 review (`R2-WR-01`, `75a997e3`) as a single test-only hook/effect/ref harness shared by `NumberField.test.ts` and `CurrencyInput.test.ts`, replacing duplicated inline runners, and hardened in iteration 3 (`R3-WR-03`, `8bee1c55`) to throw on render or effect pass limits. Never imported by app code; mounted Playwright interaction tests are carried to plan `03-03`.
 2. **`NumberField` public prop `resetKey?: string | number`:** Added during iteration-2/3 review (`R2-CR-02`, `f77f2fc5`; retained in `R3-CR-01`, `53115884`) as an opt-in prop so callers can explicitly reset a visible draft from `value` even when the controlled number itself did not change (for example normalising `'6.501'` back to `'6.5'` on a form reset). Defaults to `undefined`, so callers that omit it are unaffected.
-3. **`NumberField` public prop `precision?: number`:** Added during iteration-4 review (`R4-CR-01`, `c85184b9`) to replace the open-ended decimal rounding heuristic. Callers that store rounded values (such as `2` decimal places for basis points) pass `precision={2}` so in-flight acknowledgements match via `Number(emitted.toFixed(precision)) === incoming`; callers that omit it use exact equality.
+3. **`NumberField` public prop `precision?: number`:** Added during iteration-4 review (`R4-CR-01`, `c85184b9`) and refined in iteration-5 review (`R5-WR-01`, `81531787`) to replace the open-ended decimal rounding heuristic. Callers that store rounded values (such as `2` decimal places for basis points) pass `precision={2}` so in-flight acknowledgements match on the `10^-precision` grid within half a step (handling both `Math.round` and `toFixed`); callers that omit it use exact equality.
 
 *(Environment note: `npm --prefix client ci --prefer-offline` and `npm --prefix lint ci --prefer-offline` were run in the fresh worktree from the existing lockfiles with `ignore-scripts=true` intact so Vitest, TypeScript and ESLint binaries were available; no package or lockfile changed.)*
 
 ## Verification Results
 
 - `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/numberText.test.ts src/components/ui/fieldMessages.test.ts` — PASS (2 files, 27/27 tests)
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/NumberField.test.ts` — PASS (1 file, 19/19 tests)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/NumberField.test.ts` — PASS (1 file, 20/20 tests; all 19 UI files 273/273 tests)
 - `grep -c 'type="number"' client/src/components/ui/NumberField.tsx` — `0`
 - `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/CurrencyInput.test.ts` — PASS (1 file, 11/11 tests)
 - `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test` — PASS (95 files, 904/904 tests)
@@ -276,6 +276,7 @@ Addressed all 3 findings from `03-02-REVIEW-4.md` (each with a recorded failing-
 - **R4-WR-02** (`2874c88d`, `fix(03-02): R4-WR-02 test disabled error suppression for in-range controlled value`):
   - **RED (mutation check):** Reverting `showInvalid` to `!valid` failed the new assertion between `rerender({ isDisabled: true })` and `rerender({ max: 100 })` (`expected true to be false` on `mounted.field.isInvalid`).
   - **Fix:** Asserted that disabling a field holding an out-of-range draft `'61'` over an in-range controlled value `12` hides `isInvalid` and `errorMessage` while showing `'12'` and reporting `allValid: true`, and that re-enabling while `max` is still `60` restores the error.
+- **R5-WR-01** (`81531787`, `fix(03-02): R5-WR-01 match precision on rounding grid instead of toFixed`): Replaced `toFixed` in `matchesStored` with the `10^precision` grid-tolerance check (`1e-7` grid, `0.5 + 1e-9` half-step) with a failing-first test (`expected '2.68' to be '2.675'`) covering `2.675` and `0.015` under `Math.round(next * 100) / 100`.
 
 ## Self-Check: PASSED
 
