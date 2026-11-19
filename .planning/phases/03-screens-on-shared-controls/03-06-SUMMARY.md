@@ -12,7 +12,7 @@ provides:
   - "Rules page search (`Rules.tsx`) and `ApplyRulesModal.tsx` checkboxes on shared `Input` and `Checkbox` (with `useCanSave` / `SavingPausedHint`)"
   - "Shared e2e `toggleTarget` and `setToggle` helpers in `e2e/tests/fixtures.ts` for React Aria `Checkbox`, `Radio`, and `Switch`"
   - "Passing `payees.spec.ts`, `review-payees.spec.ts`, `rules.spec.ts`, `first-run.spec.ts`, `connection.spec.ts`, and phone `phone-native.spec.ts` Payees merge test"
-affects: [03-07, 03-15]
+affects: [03-07, 03-13, 03-15]
 
 plan_head_before: dd7f34829533a4b1b092d8ad88472b207748ce22
 plan_head_after: 93d5eb69434b2b0eece19bae6f08af8553f7e588
@@ -100,7 +100,7 @@ status: complete
 
 ## Performance
 
-- **Duration:** 38 min (including independent review fixes CR-01 and WR-01..WR-08)
+- **Duration:** about 4.5 h wall clock, 02:26–06:59 UTC (including independent review fixes CR-01 and WR-01..WR-08)
 - **Started:** 2026-11-19T02:26:47Z
 - **Completed:** 2026-11-19T06:59:03Z
 - **Tasks:** 2 (plus 5 atomic review-fix commits)
@@ -163,7 +163,9 @@ All shared React Aria `Checkbox`, `Radio`, and `Switch` controls hide their 1 px
 
 - `e2e/tests/rules.spec.ts:61` (now line 68) was updated in `b21d1051` per the orchestrator's review fix directive and now passes with the shared `setToggle` helper from `e2e/tests/fixtures.ts`. Plan 03-07 can reuse `setToggle` from `e2e/tests/fixtures.ts` for `RuleEditorModal`'s `Apply to existing transactions after saving` checkbox (`rules.spec.ts:54`) once 03-07 migrates `RuleEditorModal.tsx`.
 
-## Owner suggestions (D-15 findings raised instead of shipped)
+## Owner suggestions and shipped behaviour changes
+
+Items 1–2 were raised, not shipped. Items 3–4 shipped, along with the indeterminate select-all dash on Payees and on Apply rules (base had no indeterminate state on either).
 
 Per D-15 ("a screen move changes only which component draws the field ... Anything else that would change is a finding to raise, not a change to make"):
 
@@ -220,10 +222,16 @@ Addressed all findings from independent review (`03-06-REVIEW.md`, CR-01 and WR-
 - **Fix:** Added shared `toggleTarget`/`setToggle` in `e2e/tests/fixtures.ts` and updated all affected specs per orchestrator instructions.
 - **Committed in:** `b21d1051`, `74f6e39a`, `bbe57f85`, `93d5eb69`
 
+**3. [D-15 supersedes plan text] Must-haves 2 ("select-on-focus") and 3 ("clear button") not shipped**
+- **Found during:** Independent review (`03-06-REVIEW.md` WR-02..WR-04; `03-06-REVIEW-2.md` WR-01)
+- **Issue:** Both must-haves rest on a false premise. Base `dd7f3482` had neither: `git show dd7f3482:client/src/pages/Payees.tsx | grep -c "select()"` prints 0, and `Rules.tsx` at base has no clear button. D-15 (03-CONTEXT.md) forbids adding behaviour the old screen lacked in a control swap.
+- **Resolution:** Inline rename keeps autoFocus, Enter, Escape and save on blur at the sm size, without select-on-focus. Rules search is the shared Input with its search icon, without a clear button. Both are raised as owner suggestions (below), not shipped. Do not "restore" them to satisfy the must-have text; phase verification (03-15) should treat must-haves 2 and 3 as superseded by D-15.
+- **Committed in:** `477239e6`
+
 ---
 
-**Total deviations:** 2 (1 Rule 2 auto-fix, 1 orchestrator review directive)
-**Impact on plan:** All must-haves (1–5) are now green on desktop and phone with zero unverified claims.
+**Total deviations:** 3 (1 Rule 2 auto-fix, 1 orchestrator review directive, 1 D-15 supersession)
+**Impact on plan:** Must-haves 1, 4 and 5 are green on desktop and phone; 2 and 3 hold except the select-on-focus and clear-button clauses, which D-15 supersedes (deviation 3).
 
 ## Issues Encountered
 
