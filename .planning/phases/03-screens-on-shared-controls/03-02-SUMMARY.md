@@ -15,13 +15,13 @@ provides:
 affects: [03-03, 03-05, 03-07, 03-08, 03-09, 03-10, 03-12, 03-13, 03-14, 03-24]
 
 plan_head_before: 808984250e319d11d39d25bca6aeb6592c7a35f9
-plan_head_after: c1697be73ef933a63c0e411abbe3f7e8b4619e24
-commits: 17
+plan_head_after: d1a823768f6f687332ce14c727cf6431892f023e
+commits: 22
 
 actuals:
-  tokens: 15648
+  tokens: 17015
   tasks: 3
-  commits: 17
+  commits: 22
 
 tech-stack:
   added: []
@@ -155,21 +155,26 @@ Each task was committed atomically on `worktree-agent-p0302-a1`:
 
 ## Deviations from Plan
 
-None - plan executed as written. (Note: `npm --prefix client ci --prefer-offline` and `npm --prefix lint ci --prefer-offline` were run in the fresh worktree from the existing lockfiles with `ignore-scripts=true` intact so Vitest, TypeScript and ESLint binaries were available; no package or lockfile changed.)
+### Unplanned Additions Driven by Code Review (IN-04)
+
+1. **`client/src/components/ui/hookTestHarness.ts` (outside `files_modified`, within `client/src/components/ui/`):** Added during iteration-2 review (`R2-WR-01`, `75a997e3`) as a single test-only hook/effect/ref harness shared by `NumberField.test.ts` and `CurrencyInput.test.ts`, replacing duplicated inline runners, and hardened in iteration 3 (`R3-WR-03`, `8bee1c55`) to throw on render or effect pass limits. Never imported by app code; mounted Playwright interaction tests are carried to plan `03-03`.
+2. **`NumberField` public prop `resetKey?: string | number`:** Added during iteration-2/3 review (`R2-CR-02`, `f77f2fc5`; retained in `R3-CR-01`, `53115884`) as an opt-in prop so callers can explicitly reset a visible draft from `value` even when the controlled number itself did not change (for example normalising `'6.501'` back to `'6.5'` on a form reset). Defaults to `undefined`, so callers that omit it are unaffected.
+
+*(Environment note: `npm --prefix client ci --prefer-offline` and `npm --prefix lint ci --prefer-offline` were run in the fresh worktree from the existing lockfiles with `ignore-scripts=true` intact so Vitest, TypeScript and ESLint binaries were available; no package or lockfile changed.)*
 
 ## Verification Results
 
 - `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/numberText.test.ts src/components/ui/fieldMessages.test.ts` — PASS (2 files, 27/27 tests)
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/NumberField.test.ts` — PASS (1 file, 14/14 tests)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/NumberField.test.ts` — PASS (1 file, 17/17 tests)
 - `grep -c 'type="number"' client/src/components/ui/NumberField.tsx` — `0`
 - `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test -- src/components/ui/CurrencyInput.test.ts` — PASS (1 file, 11/11 tests)
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test` — PASS (95 files, 899/899 tests)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix client test` — PASS (95 files, 902/902 tests)
 - `(cd client && PATH=/opt/homebrew/opt/node@24/bin:$PATH npx tsc --noEmit)` — PASS (0 errors)
 - `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix lint test` — PASS (86/86 tests)
-- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix lint run lint` — PASS (0 errors, 126 warnings; cap 128; 0 warnings on all touched files under `client/src/components/ui/`)
+- `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm --prefix lint run lint` — PASS (0 errors, 126 warnings; cap 128; 0 warnings on all 9 touched files under `client/src/components/ui/`)
 - `git diff --check 808984250e319d11d39d25bca6aeb6592c7a35f9..HEAD -- client/` — PASS
 - `git diff --name-only b16a7144^..b16a7144` — lists only `client/src/components/ui/CurrencyInput.test.ts` and `client/src/components/ui/CurrencyInput.tsx`
-- `git diff --name-only 808984250e319d11d39d25bca6aeb6592c7a35f9..c1697be7 -- client/` — lists only files under `client/src/components/ui/`
+- `git diff --name-only 808984250e319d11d39d25bca6aeb6592c7a35f9..d1a82376 -- client/` — lists only the 9 files under `client/src/components/ui/`
 
 ## Threat Flags
 
@@ -186,7 +191,8 @@ None - no external service configuration required.
 
 ## Next Phase Readiness
 
-- `NumberField`, `numberText`, numeric `fieldMessages`, and the extended `CurrencyInput` are ready for `03-03` (gallery specimens) and the G2/G3 screen migration plans (`03-05` through `03-24`).
+- `NumberField`, `numberText`, numeric `fieldMessages`, and the extended `CurrencyInput` are ready for `03-03` (gallery specimens and mounted Playwright interaction tests) and the G2/G3 screen migration plans (`03-05` through `03-24`).
+- Callers of `NumberField` that need an explicit draft reset even when the controlled `value` has not changed (e.g. "Use default" or reopening a form after a same-value rounded edit) can bump the optional `resetKey` prop.
 - The mounted Chromium check in `03-02-REVIEW.md` confirmed that a custom `id` on `NumberField` resolves its label association properly after mounting.
 
 ## Review fixes
@@ -234,12 +240,30 @@ Addressed all 4 critical findings and 1 warning from `03-02-REVIEW-2.md` (each t
   - **RED:** Resetting `value` from `1200` to `2000` while an explicit-commit `CurrencyInput` was focused with `'100+50'` failed with `expected '100+50' to be '20.00'`.
   - **Fix:** Treated any `value` prop change in explicit-commit mode (`!commitOnBlur`) as an authoritative external reset even while focused, resetting `raw`, `dirty`, `invalid` and `readable` together for both valid and invalid drafts.
 
+## Review fixes (iteration 3)
+
+Addressed the targeted findings from `03-02-REVIEW-3.md` (each code fix backed by a failing-first test recorded below):
+
+- **R3-CR-01 & R3-WR-01** (`53115884`, `fix(03-02): R3-CR-01 match incoming values against typed text and in-flight edits`):
+  - **RED:** Typing `'05'` over `5` then rerendering `{ value: 7 }` without blur failed with `expected '05' to be '7'`; delivering in-order async acknowledgements `3.1`, `3.14`, `3.15` after typing `'3.146'` failed with `expected '3.14' to be '3.146'`.
+  - **Fix:** Replaced `pendingEdit` with `roundsTo` consistency matching against a bounded `inFlight` queue and the current parsed text in `client/src/components/ui/NumberField.tsx`, keeping the draft only for consistent values and replacing it on any other prop change or `resetKey` change.
+- **R3-WR-02** (`c122b0ee`, `fix(03-02): R3-WR-02 report disabled NumberField valid with controlled value`):
+  - **RED:** Extending the R2-CR-04 test between disable+relax and re-enable failed with `expected '61' to be '12'` (with `allValid` still `false`).
+  - **Fix:** While `isDisabled` is true, `NumberField.tsx` displays the controlled value (`toDraft(value)`), reports valid to `AmountFields`, and suppresses invalid/alert state until re-enabled.
+- **R3-WR-03** (`8bee1c55`, `fix(03-02): R3-WR-03 throw on render and effect pass limits in hookTestHarness`):
+  - **RED:** Mounting an infinite render-loop component in `hookTestHarness` did not throw (`expected [Function] to throw an error`).
+  - **Fix:** Made `client/src/components/ui/hookTestHarness.ts` throw explicit errors when `MAX_RENDER_PASSES` (10) or `MAX_EFFECT_PASSES` (5) is exceeded, resetting `state.rendering` in `finally`; added tests covering both loops. Mounted Playwright interaction tests are carried to plan `03-03`.
+- **R3-IN-03** (`d1a82376`, `fix(03-02): R3-IN-03 remove unreachable isDisabled guard in NumberField onChange`):
+  - Removed the dead `if (isDisabled) return;` guard inside `NumberField`'s `<Input onChange>` handler (reconciliation remains gated on `!isDisabled`).
+- **R3-IN-04** (this summary commit):
+  - Documented `hookTestHarness.ts` and `NumberField`'s `resetKey` prop under `## Deviations from Plan` and `## Next Phase Readiness`.
+
 ## Self-Check: PASSED
 
-- All created/modified files exist under `client/src/components/ui/`.
-- All 3 task commits (`1447577a`, `fc38d142`, `b16a7144`), 7 iteration-1 review commits (`f18a0810`, `75628091`, `c7128a83`, `d96c25f3`, `4580121c`, `bf47d1bb`, `bff044f9`), and 5 iteration-2 review commits (`75a997e3`, `f77f2fc5`, `845f81d5`, `c0c14c0a`, `c1697be7`) are ancestors of `HEAD` on `worktree-agent-p0302-a1`.
+- All 9 created/modified client files exist under `client/src/components/ui/`.
+- All 3 task commits (`1447577a`, `fc38d142`, `b16a7144`), 7 iteration-1 commits (`f18a0810`, `75628091`, `c7128a83`, `d96c25f3`, `4580121c`, `bf47d1bb`, `bff044f9`), 5 iteration-2 commits (`75a997e3`, `f77f2fc5`, `845f81d5`, `c0c14c0a`, `c1697be7`), and 4 iteration-3 code commits (`53115884`, `c122b0ee`, `8bee1c55`, `d1a82376`) are ancestors of `HEAD` on `worktree-agent-p0302-a1`.
 - Zero changes to `STATE.md`, `ROADMAP.md`, or any file outside `client/src/components/ui/` and `.planning/phases/03-screens-on-shared-controls/03-02-*.md`.
-- All plan verification commands, full client unit suite (899 tests), `tsc --noEmit`, and `lint` (0 errors, 0 new warnings) passed.
+- All plan verification commands, full client unit suite (902 tests), `tsc --noEmit`, and `lint` (0 errors, 0 new warnings) passed.
 
 ---
 *Phase: 03-screens-on-shared-controls*
