@@ -16,13 +16,13 @@ provides:
 affects: [03-05, 03-07, 03-08, 03-10, 03-11, 03-12, 03-17, 03-22, 03-25]
 
 plan_head_before: dd7f34829533a4b1b092d8ad88472b207748ce22
-plan_head_after: 627f031a66699f168f31c5f23cc520aa8ca09ad6
-commits: 11
+plan_head_after: ed49bb79b480625a49b4827d536240bcaf5ea895
+commits: 14
 
 actuals:
-  tokens: 21185
+  tokens: 27551
   tasks: 3
-  commits: 11
+  commits: 14
 
 tech-stack:
   added: []
@@ -137,6 +137,9 @@ Each task and review fix was committed atomically:
 9. **Review fix WR-04: restore `CurrencyDifference` hidden categories and opt out of inline creation; gate `CreateCategoryForm` on `useCanSave`** - `8fb4f62c` (fix)
 10. **Review fix WR-05: test `CategorySelectButton` `groups` forwarding to `CategoryPicker`** - `849678fa` (fix)
 11. **Review fix IN-04: scope rate-form `Currency` locator and verify `CurrencySelect` accessible label** - `627f031a` (fix)
+12. **Record iteration-1 review report and fixes** - `e9909251` (docs)
+13. **Review fix R2-WR-01: stop restating `CategoryPicker` defaults in `categoryButtonPickerProps`** - `82178fad` (fix)
+14. **Review fix R2-IN-02: assert rate-form `Currency` by role and accessible name, not `aria-label` attribute** - `ed49bb79` (fix)
 
 ## Files Created/Modified
 
@@ -206,6 +209,17 @@ Addressed all findings from `.planning/phases/03-screens-on-shared-controls/03-0
   - *Fix:* Scoped `currencies.spec.ts`'s Add rate currency picker to the rate `<form>` with case-insensitive `/Currency/i`, asserted `aria-haspopup="listbox"` and `aria-label="Currency"`, and added desktop + phone `aria-label`/`id` unit tests in `CurrencySelect.test.ts`.
   - *GREEN:* `CurrencySelect.test.ts` (6/6) and `currencies.spec.ts` (11/11) passed.
 
+Addressed all findings from `.planning/phases/03-screens-on-shared-controls/03-04-REVIEW-2.md` (`R2-WR-01` and `R2-IN-02`):
+
+- **R2-WR-01 (`82178fad`) — Stop restating `CategoryPicker` defaults in `categoryButtonPickerProps`:**
+  - *RED:* Added assertions in `CategoryPicker.test.ts` that `categoryButtonPickerProps({ value: null }, GROUPS)` leaves `allowNone`, `noneLabel`, `allowCreate`, `includeHidden`, and `transferAccounts` `undefined` -> 1/29 failed (`expected true to be undefined`).
+  - *Fix:* Updated `categoryButtonPickerProps` to pass through caller-supplied optional props unchanged (`{ ...props, groups: props.groups ?? fetchedGroups }`), exported `DEFAULT_NONE_LABEL` from `CategoryPicker.tsx`, and had `CategorySelectButton`'s `entry` memo read `picker.allowNone` / `picker.noneLabel ?? DEFAULT_NONE_LABEL`.
+  - *GREEN:* `CategoryPicker.test.ts` (29/29) and `client tsc --noEmit` passed.
+- **R2-IN-02 (`ed49bb79`) — Assert rate-form `Currency` by role and accessible name, not `aria-label` attribute:**
+  - *RED:* `grep -c "toHaveAttribute('aria-label'" e2e/tests/currencies.spec.ts` printed `1` (pinning an implementation detail).
+  - *Fix:* Removed `toHaveAttribute('aria-label', 'Currency')` in `e2e/tests/currencies.spec.ts` and asserted visibility and `aria-haspopup="listbox"` directly on `rateForm.getByRole('button', { name: /Currency/i })`.
+  - *GREEN:* `grep` count `0`; all 66 desktop Playwright tests (`cash.spec.ts`, `recurring.spec.ts`, `transactions.spec.ts`, `currencies.spec.ts`) passed.
+
 ## Decisions Made
 
 - Preserved `MerchantSelect` as a distinct confirmed-payee wrapper over `Combobox` (never merged into `PayeeCombobox`, per Pitfall 5).
@@ -268,10 +282,10 @@ None - no external service configuration required.
 
 ## Self-Check: PASSED
 
-- Created files exist on disk (`client/src/components/transactions/MerchantSelect.test.ts`, `client/src/components/currency/CurrencySelect.test.ts`, `.planning/phases/03-screens-on-shared-controls/03-04-SUMMARY.md`, `.planning/phases/03-screens-on-shared-controls/03-04-REVIEW.md`).
-- Commits `192cf16d`, `5ade40ce`, `0aff7e67`, `a26a9792`, `a7ff8184`, `23eb60c5`, `76264761`, `80e2cc5e`, `8fb4f62c`, `849678fa`, `627f031a` are ancestors of `HEAD` on `worktree-agent-p0304-a1`.
+- Created files exist on disk (`client/src/components/transactions/MerchantSelect.test.ts`, `client/src/components/currency/CurrencySelect.test.ts`, `.planning/phases/03-screens-on-shared-controls/03-04-SUMMARY.md`, `.planning/phases/03-screens-on-shared-controls/03-04-REVIEW.md`, `.planning/phases/03-screens-on-shared-controls/03-04-REVIEW-2.md`).
+- Commits `192cf16d`, `5ade40ce`, `0aff7e67`, `a26a9792`, `a7ff8184`, `23eb60c5`, `76264761`, `80e2cc5e`, `8fb4f62c`, `849678fa`, `627f031a`, `e9909251`, `82178fad`, `ed49bb79` are ancestors of `HEAD` on `worktree-agent-p0304-a1`.
 - `STATE.md` and `ROADMAP.md` have zero modifications.
-- All plan verification commands passed after the review fixes.
+- All plan verification commands passed after the iteration-2 review fixes (95/95 unit tests, 66/66 desktop Playwright tests, client tsc/build, e2e tsc, 86/86 lint tests, 0 lint errors).
 
 ---
 *Phase: 03-screens-on-shared-controls*
