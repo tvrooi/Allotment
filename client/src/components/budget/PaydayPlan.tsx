@@ -139,7 +139,7 @@ function PlanEditor({
             <CurrencyInput
               id={`${fieldId}-income`}
               aria-label="Expected take-home pay"
-              // Signed, so a typed negative meets the positive-amount check instead of becoming positive
+              // Signed, so a typed negative reaches the server's nonnegative check, never saved as positive
               allowNegative
               value={config.expectedIncome}
               onChange={(expectedIncome) => setConfig({ ...config, expectedIncome })}
@@ -225,7 +225,7 @@ function PlanEditor({
                   <CurrencyInput
                     id={`${fieldId}-amount-${index}`}
                     aria-label={`Rule amount ${index + 1}`}
-                    // Signed, so a typed negative meets the positive-amount check instead of becoming positive
+                    // Signed, so a typed negative reaches the server's nonnegative check, never saved as positive
                     allowNegative
                     value={rule.amount}
                     onChange={(amount) => update(index, { amount })}
