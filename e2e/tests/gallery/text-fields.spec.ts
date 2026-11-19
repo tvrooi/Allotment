@@ -663,19 +663,31 @@ test('mounted CurrencyInput: read-only emits nothing on focus and blur, explicit
   await ecInput.focus();
   await expect(ecInput).toHaveValue('100+50');
 
+  // Mirrors UNREADABLE_AMOUNT in client/src/utils/currency.ts
+  const UNREADABLE_AMOUNT = "That isn't an amount. Type it like 12.50 or 12,50.";
+
   await ecInput.fill('abc');
   await expect(ec.getByTestId('text')).toHaveText('null');
   await expect(ec.getByTestId('valid')).toHaveText('false');
-  expect(await ecInput.evaluate((el) => (el as HTMLInputElement).validationMessage)).not.toBe('');
+  expect(await ecInput.evaluate((el) => (el as HTMLInputElement).validationMessage)).toBe(
+    UNREADABLE_AMOUNT,
+  );
 
   await ecInput.blur();
   await expect(ecInput).toHaveValue('abc');
   await expect(ecInput).toHaveAttribute('aria-invalid', 'true');
   await expect(ec.getByTestId('valid')).toHaveText('false');
+  expect(await ecInput.evaluate((el) => (el as HTMLInputElement).validationMessage)).toBe(
+    UNREADABLE_AMOUNT,
+  );
 
   await ecInput.focus();
   await expect(ecInput).toHaveValue('abc');
   await expect(ecInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(ec.getByTestId('valid')).toHaveText('false');
+  expect(await ecInput.evaluate((el) => (el as HTMLInputElement).validationMessage)).toBe(
+    UNREADABLE_AMOUNT,
+  );
 
   // Unmounting clears invalidity from AmountFields
   await ec.getByRole('button', { name: 'Toggle mount' }).click();
@@ -689,21 +701,29 @@ test('mounted CurrencyInput: read-only emits nothing on focus and blur, explicit
   await reset.getByRole('button', { name: 'Set 2000' }).click();
   await expect(resetInput).toBeFocused();
   await expect(resetInput).toHaveValue('20.00');
+  await expect(resetInput).not.toHaveAttribute('aria-invalid', 'true');
   await resetInput.blur();
   await expect(resetInput).toHaveValue('$20');
+  await expect(resetInput).not.toHaveAttribute('aria-invalid', 'true');
   await expect(reset.getByTestId('valid')).toHaveText('true');
 
   await resetInput.focus();
   await expect(resetInput).toHaveValue('20.00');
   await resetInput.fill('abc');
   await expect(reset.getByTestId('valid')).toHaveText('false');
+  expect(await resetInput.evaluate((el) => (el as HTMLInputElement).validationMessage)).toBe(
+    UNREADABLE_AMOUNT,
+  );
   await reset.getByRole('button', { name: 'Set 3500' }).click();
   await expect(resetInput).toBeFocused();
   await expect(resetInput).toHaveValue('35.00');
+  await expect(resetInput).not.toHaveAttribute('aria-invalid', 'true');
   await expect(reset.getByTestId('valid')).toHaveText('true');
   expect(await resetInput.evaluate((el) => (el as HTMLInputElement).validationMessage)).toBe('');
   await resetInput.blur();
   await expect(resetInput).toHaveValue('$35');
+  await expect(resetInput).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(reset.getByTestId('valid')).toHaveText('true');
 
   // React 19 callback ref cleanup, classic callback ref null-detach, object ref (WR-02)
   const refs = page.getByTestId('probe-wr-02');
