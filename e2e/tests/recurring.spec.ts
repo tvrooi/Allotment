@@ -8,6 +8,7 @@ import {
   categoryOption,
   chooseOption,
   fillDate,
+  toggleTarget,
   type Api,
 } from './fixtures';
 
@@ -207,6 +208,45 @@ test.describe('recurring', () => {
       amount: -1_299,
       source: 'detected',
     });
+  });
+
+  test('"Find recurring" Shift+clicking a row checkbox selects the range', async ({
+    page,
+    api,
+  }) => {
+    const checking = await api.createAccount('Checking', 500_000);
+    const now = new Date();
+    const series = [
+      { payeeName: 'Alpha Stream', day: 5, amount: -1_000 },
+      { payeeName: 'Beta Cloud', day: 10, amount: -2_000 },
+      { payeeName: 'Gamma News', day: 15, amount: -3_000 },
+    ];
+    for (const s of series) {
+      for (let i = 4; i >= 1; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, s.day);
+        const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(s.day).padStart(2, '0')}`;
+        await api.createTransaction({
+          accountId: checking.id,
+          date,
+          amount: s.amount,
+          payeeName: s.payeeName,
+        });
+      }
+    }
+
+    await open(page, '/recurring');
+    await page.getByRole('main').getByRole('button', { name: 'Find recurring' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Search for recurring transactions' });
+    const boxes = dialog.getByRole('checkbox', { name: /^Track / });
+    await expect(boxes).toHaveCount(3);
+
+    await toggleTarget(boxes.nth(0)).click();
+    await expect(boxes.nth(0)).toBeChecked();
+    await toggleTarget(boxes.nth(2)).click({ modifiers: ['Shift'] });
+    await expect(boxes.nth(0)).toBeChecked();
+    await expect(boxes.nth(1)).toBeChecked();
+    await expect(boxes.nth(2)).toBeChecked();
+    await expect(dialog.getByRole('button', { name: 'Create 3 recurring' })).toBeVisible();
   });
   test('shows which bills need a category and lets the owner choose one inline', async ({
     page,

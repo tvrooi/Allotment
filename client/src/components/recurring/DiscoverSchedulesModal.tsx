@@ -134,11 +134,12 @@ export default function DiscoverSchedulesModal({ isOpen, onClose, onAddAnyway }:
               return (
                 <div
                   key={item.id}
-                  onPointerDown={(e) => {
-                    if ((e.target as HTMLElement).closest('label')) shiftRef.current = e.shiftKey;
+                  onPointerDownCapture={(e) => {
+                    shiftRef.current = e.shiftKey;
                   }}
                   onClick={(e) => {
                     if ((e.target as HTMLElement).closest('label')) return;
+                    shiftRef.current = false;
                     toggle(idx, e.shiftKey);
                   }}
                   className={`${cols} px-3 py-2.5 border-b border-border-light last:border-b-0 cursor-pointer select-none transition-colors ${
