@@ -384,6 +384,11 @@ test('a half-typed date keeps its form unavailable until it is whole again', asy
     await day.press('Backspace');
   await expect(day).toHaveAttribute('data-placeholder', 'true');
   await expect(save).toHaveText('unavailable');
+  // The form re-rendered to say so; the half-typed segments stay as typed, not the last whole day
+  await expect(day).toHaveAttribute('data-placeholder', 'true');
+  await expect(row.getByRole('group', { name: 'Pay date', exact: true })).not.toContainText(
+    '01/11/2026',
+  );
   // The caller still holds the last whole day (16, then 1 after the first Backspace); the form
   // is what knows the field no longer shows one
   await expect(row.locator('output').first()).toHaveText('1 Nov 2026');

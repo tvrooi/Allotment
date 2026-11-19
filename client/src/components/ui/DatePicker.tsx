@@ -1,6 +1,6 @@
 import { parseDate, type CalendarDate } from '@internationalized/date';
 import { ChevronLeft, ChevronRight, CalendarDays, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Button as AriaButton,
   Calendar,
@@ -157,7 +157,9 @@ export function DatePicker(props: Props) {
   const subject = fieldSubject({ errorLabel, label });
   const min = toCalendarDate(minValue);
   const max = toCalendarDate(maxValue);
-  const day = toCalendarDate(value);
+  // One CalendarDate per value: React Aria compares it by identity, and a new one on every render
+  // reads as a new value, putting back the last whole date over segments being typed
+  const day = useMemo(() => toCalendarDate(value), [value]);
   const incomplete = halfTyped && isRequired && !isPhone;
   const outOfRange = day !== null && outside(day, min, max);
   // A caller's message always wins; then the half-typed line, the range line, the required line
@@ -190,7 +192,7 @@ export function DatePicker(props: Props) {
     <I18nProvider locale={segmentLocale(format)}>
       <AriaDatePicker
         id={id}
-        value={toCalendarDate(value)}
+        value={day}
         // A CalendarDate writes itself as a real YYYY-MM-DD day; a cleared one is null
         onChange={(d) => {
           if (d) {
