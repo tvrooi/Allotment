@@ -169,6 +169,8 @@ test.describe('budget keyboard and inspector', () => {
     await expect(total).toContainText('$1,900');
     await expect(inspector.locator('dd').nth(1)).toHaveText('$1,900');
     const monthNote = inspector.getByRole('textbox', { name: 'Note for this month' });
+    // Two rows tall, as before the move to the shared Textarea (no 80 px floor; D-15)
+    expect((await monthNote.boundingBox())!.height).toBeLessThanOrEqual(60);
     await monthNote.fill('Bonus lands mid-month 🎉');
     await monthNote.blur();
     await expect(inspector.getByText('Note saved.')).toBeVisible();
