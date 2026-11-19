@@ -367,3 +367,27 @@ for (const width of [1280, 390] as const)
     await fillMonth(specimen(page, 'MonthPicker', 'Default'), 'Budget month', '2025-07');
     await expect(monthShown(page, 'Default')).toHaveText('2025-07');
   });
+
+// A half-typed date holds no day: the caller keeps its last whole one, so the field tells an
+// enclosing form (AmountFields) as each segment is edited, and again once it is whole
+test('a half-typed date keeps its form unavailable until it is whole again', async ({ page }) => {
+  await openGallery(page);
+  const row = specimen(page, 'DatePicker', 'Half-typed in a form');
+  const save = row.getByTestId('save-state');
+  const day = row
+    .getByRole('group', { name: 'Pay date', exact: true })
+    .locator('[data-type="day"]');
+  await expect(save).toHaveText('available');
+  await day.click();
+  await expect(day).toBeFocused();
+  for (let i = 0; i < 4 && (await day.getAttribute('data-placeholder')) === null; i++)
+    await day.press('Backspace');
+  await expect(day).toHaveAttribute('data-placeholder', 'true');
+  await expect(save).toHaveText('unavailable');
+  // The caller still holds the last whole day (16, then 1 after the first Backspace); the form
+  // is what knows the field no longer shows one
+  await expect(row.locator('output').first()).toHaveText('1 Nov 2026');
+  await page.keyboard.type('20');
+  await expect(save).toHaveText('available');
+  await expect(row.locator('output').first()).toHaveText('20 Nov 2026');
+});

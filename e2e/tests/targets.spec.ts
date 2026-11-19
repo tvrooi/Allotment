@@ -124,3 +124,29 @@ test('a negative target amount is refused', async ({ page, api }) => {
   await expect(form.getByRole('alert')).toHaveText('Enter a target amount above zero.');
   expect(await savedAmount()).toBe(80000);
 });
+
+// A due date with one segment cleared is not a date: Save target waits, and never sends the old one
+test('a half-cleared due date keeps Save target unavailable', async ({ page, api }) => {
+  const bill = await api.category('Rent / Mortgage');
+  await api.call('PUT', `/budget/category/${bill.id}/target`, {
+    type: 'by-date',
+    amount: 60000,
+    dueDate: isoDay(30),
+  });
+  await open(page, `/budget/category/${bill.id}`);
+  const form = page.getByRole('form', { name: 'Category target' });
+  const save = form.getByRole('button', { name: 'Save target' });
+  await expect(save).toBeEnabled();
+  const day = form
+    .getByRole('group', { name: 'Due date', exact: true })
+    .locator('[data-type="day"]');
+  await day.click();
+  await expect(day).toBeFocused();
+  for (let i = 0; i < 4 && (await day.getAttribute('data-placeholder')) === null; i++)
+    await day.press('Backspace');
+  await expect(day).toHaveAttribute('data-placeholder', 'true');
+  // Unavailable while the segment is being edited, and after leaving the field
+  await expect(save).toBeDisabled();
+  await form.getByRole('heading', { name: 'Target' }).click();
+  await expect(save).toBeDisabled();
+});

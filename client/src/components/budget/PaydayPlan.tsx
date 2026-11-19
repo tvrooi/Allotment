@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import * as api from '../../api/payday';
@@ -404,6 +404,12 @@ function FundingPanel({ plan, onEdit }: { plan: api.PaydayPlan; onEdit: () => vo
   const [needDeposit, setNeedDeposit] = useState(false);
   // The funding just applied, so Undo sits next to the confirmation
   const [justApplied, setJustApplied] = useState<string | null>(null);
+  // Whether the actual payday is a whole date: a half-typed one holds no day (the request would
+  // still carry the last whole one), so no preview is made or kept for it
+  const { allValid: actualWhole, report: reportActual } = useAmountValidity();
+  useEffect(() => {
+    if (!actualWhole) setPreview(null);
+  }, [actualWhole]);
   const data = context.data;
   const incomeIds = picked ?? (data?.suggestion ? [data.suggestion.id] : []);
   const setIncomeIds = (ids: string[]) => {
@@ -509,14 +515,16 @@ function FundingPanel({ plan, onEdit }: { plan: api.PaydayPlan; onEdit: () => vo
               (data!.history.some((e) => e.scheduledDate === p.scheduledDate) ? ' · applied' : ''),
           }))}
         />
-        <DatePicker
-          label="Actual or adjusted payday"
-          value={request.actualPayDate}
-          onChange={(value) => {
-            setActualDate(value);
-            setPreview(null);
-          }}
-        />
+        <AmountFields report={reportActual}>
+          <DatePicker
+            label="Actual or adjusted payday"
+            value={request.actualPayDate}
+            onChange={(value) => {
+              setActualDate(value);
+              setPreview(null);
+            }}
+          />
+        </AmountFields>
       </div>
       {alreadyApplied ? (
         <p role="status">
@@ -598,7 +606,7 @@ function FundingPanel({ plan, onEdit }: { plan: api.PaydayPlan; onEdit: () => vo
           </fieldset>
           <Button
             variant="secondary"
-            disabled={!canSave || !pay || refresh.isPending || apply.isPending}
+            disabled={!canSave || !pay || !actualWhole || refresh.isPending || apply.isPending}
             onClick={() => {
               setPreview(null);
               if (!incomeIds.length) return setNeedDeposit(true);

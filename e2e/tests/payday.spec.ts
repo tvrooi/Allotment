@@ -5,6 +5,7 @@ import {
   isoDay,
   thisMonth,
   categoryOption,
+  chooseOption,
   fillDate,
   setToggle,
   typeAmount,
@@ -275,3 +276,92 @@ for (const field of ['Expected take-home pay', 'Rule amount 1'])
     await expect(page.getByRole('alert')).toBeVisible();
     expect(await api.call('GET', '/payday')).toEqual([]);
   });
+
+/** Clears one date segment of the date group `name` in `scope`, leaving the rest typed */
+async function clearDay(scope: import('@playwright/test').Page, name: string) {
+  const day = scope.getByRole('group', { name, exact: true }).locator('[data-type="day"]');
+  await day.click();
+  await expect(day).toBeFocused();
+  for (let i = 0; i < 4 && (await day.getAttribute('data-placeholder')) === null; i++)
+    await day.press('Backspace');
+  await expect(day).toHaveAttribute('data-placeholder', 'true');
+}
+
+// A date with one segment cleared is not a date: no preview is made or kept for it, and the plan
+// is not saved with the last whole anchor
+test('a half-cleared payday date retires the preview and keeps saving unavailable', async ({
+  page,
+  api,
+}) => {
+  const account = await api.createAccount('Checking');
+  const salary = await api.category('Paychecks');
+  const food = await api.category('Groceries');
+  await api.createTransaction({
+    accountId: account.id,
+    date: isoDay(),
+    amount: 100000,
+    categoryId: salary.id,
+    payeeName: 'Employer',
+  });
+  await api.call('POST', '/payday', {
+    name: 'My pay',
+    anchorDate: isoDay(),
+    expectedIncome: 100000,
+    weekendAdjust: 'none',
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    rules: [{ categoryId: food.id, method: 'fixed', amount: 40000 }],
+  });
+  await open(page, '/budget');
+  await page.getByRole('button', { name: 'Until next payday' }).click();
+  await setToggle(page.getByRole('checkbox', { name: /Employer/ }));
+  const previewButton = page.getByRole('button', { name: 'Preview funding' });
+  await previewButton.click();
+  const preview = page.getByRole('region', { name: 'Funding preview' });
+  await expect(preview).toBeVisible();
+  await clearDay(page, 'Actual or adjusted payday');
+  await expect(preview).toHaveCount(0);
+  await expect(previewButton).toBeDisabled();
+  // A payday on a one-digit day: clearing it reaches half-typed with no other whole date between,
+  // so the field itself has to retire the preview made for it
+  const plan = (await api.call('GET', '/payday'))[0];
+  const { paydays } = await api.call<{ paydays: { expectedDate: string }[] }>(
+    'GET',
+    `/payday/${plan.id}/context`,
+  );
+  const single = paydays.find((p) => Number(p.expectedDate.slice(8)) <= 9)!;
+  const [y, m, d] = single.expectedDate.split('-').map(Number);
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  await chooseOption(page.getByRole('button', { name: /Payday$/ }), `${d} ${months[m - 1]} ${y}`);
+  const employer = page.getByRole('checkbox', { name: /Employer/ });
+  if (!(await employer.isVisible()))
+    await page.getByRole('button', { name: 'Choose another deposit' }).click();
+  await setToggle(employer);
+  await expect(previewButton).toBeEnabled();
+  await previewButton.click();
+  await expect(preview).toBeVisible();
+  // Backspace on a shown '04' takes the 4 away and leaves the day at 4, then clears it
+  await clearDay(page, 'Actual or adjusted payday');
+  await expect(preview).toHaveCount(0);
+  await expect(previewButton).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Edit plan' }).click();
+  const save = page.getByRole('button', { name: 'Save payday plan' });
+  await expect(save).toBeEnabled();
+  await clearDay(page, 'Anchor payday');
+  await expect(save).toBeDisabled();
+  await page.getByRole('heading', { name: 'Payday plan' }).click();
+  await expect(save).toBeDisabled();
+});
