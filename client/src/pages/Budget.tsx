@@ -97,10 +97,9 @@ function AmountInput({
   const [raw, setRaw] = useState(assignmentToInput(cents));
   const [invalid, setInvalid] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  // Focus and select on mount without JSX autoFocus (0 jsx-a11y/no-autofocus warnings)
+  // Move focus into the inline editor when it opens (BUD-05); onFocus selects the text
   useEffect(() => {
     input.current?.focus();
-    input.current?.select();
   }, []);
   useEffect(() => {
     if (picked) {
