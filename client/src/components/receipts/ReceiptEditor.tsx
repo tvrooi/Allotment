@@ -45,6 +45,35 @@ export function outcomeText(o: AttachOutcome | null | undefined): string | null 
   return o.skipped ? `${said} ${o.skipped}.` : said;
 }
 
+/** A line item row in the editor, with a key of its own (not its place in the list) */
+export type ItemRow = LineItem & { key: string };
+
+/**
+ * The editor's rows for a receipt's saved items, keyed by each item's id, so removing a row never
+ * hands its draft amount or open category picker to the row after it
+ */
+export const itemRows = (items: ReceiptDetail['lineItems']): ItemRow[] =>
+  items.map(({ id, description, amount, categoryId }) => ({
+    key: id,
+    description,
+    amount,
+    categoryId,
+  }));
+
+/** A new empty row, with a fresh key */
+export const blankItemRow = (): ItemRow => ({
+  key: newClientId(),
+  description: '',
+  amount: 0,
+  categoryId: null,
+});
+
+/** What is saved: rows with a description, without their keys */
+export const savedItems = (rows: readonly ItemRow[]): LineItem[] =>
+  rows
+    .filter((i) => i.description.trim())
+    .map(({ description, amount, categoryId }) => ({ description, amount, categoryId }));
+
 const HOW: Record<string, string> = {
   auto: 'matched automatically',
   manual: 'matched by you',
@@ -129,15 +158,7 @@ function Editor({
   const [tax, setTax] = useState(receipt.tax ?? 0);
   const [tip, setTip] = useState(receipt.tip ?? 0);
   const [notes, setNotes] = useState(receipt.notes ?? '');
-  // Each row keeps its own key, so removing one never hands its draft or open picker to the next
-  const [items, setItems] = useState<(LineItem & { key: string })[]>(
-    receipt.lineItems.map(({ id, description, amount, categoryId }) => ({
-      key: id,
-      description,
-      amount,
-      categoryId,
-    })),
-  );
+  const [items, setItems] = useState(() => itemRows(receipt.lineItems));
   const [error, setError] = useState<string | null>(null);
 
   const itemsTotal = items.reduce((s, i) => s + i.amount, 0);
@@ -149,9 +170,7 @@ function Editor({
     tax: tax || null,
     tip: tip || null,
     notes: notes.trim() || null,
-    lineItems: items
-      .filter((i) => i.description.trim())
-      .map(({ description, amount, categoryId }) => ({ description, amount, categoryId })),
+    lineItems: savedItems(items),
   };
 
   async function save(extra: Parameters<typeof update.mutateAsync>[0]['change'] = {}) {
@@ -288,16 +307,7 @@ function Editor({
                 </button>
               </div>
             ))}
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() =>
-                setItems([
-                  ...items,
-                  { key: newClientId(), description: '', amount: 0, categoryId: null },
-                ])
-              }
-            >
+            <Button size="sm" variant="ghost" onClick={() => setItems([...items, blankItemRow()])}>
               <Plus size={13} /> Add item
             </Button>
             <p className="text-xs text-text-tertiary">

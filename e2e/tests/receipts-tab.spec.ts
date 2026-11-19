@@ -99,6 +99,27 @@ test('receipts are matched automatically and split by category, found, or made i
   await dialog.getByLabel('Merchant').fill('Farmers market');
   await fillDate(dialog, 'Date', isoDay());
   await dialog.getByLabel('Amount', { exact: true }).fill('12.00');
+  // Removing an item moves the next one up with its own description, amount and category
+  for (const [i, [name, amount]] of (
+    [
+      ['Apples', '4.00'],
+      ['Pears', '8.00'],
+    ] as const
+  ).entries()) {
+    await dialog.getByRole('button', { name: 'Add item' }).click();
+    await dialog.getByLabel(`Item ${i + 1}`, { exact: true }).fill(name);
+    await dialog.getByLabel(`Item ${i + 1} amount`).fill(amount);
+  }
+  await dialog.getByRole('button', { name: 'Item 2 category', exact: true }).click();
+  await categoryOption(dialog, home.name, { exact: true }).click();
+  await dialog.getByRole('button', { name: 'Remove item 1' }).click();
+  await expect(dialog.getByLabel('Item 1', { exact: true })).toHaveValue('Pears');
+  await expect(dialog.getByLabel('Item 1 amount')).toHaveValue('$8');
+  await expect(dialog.getByRole('button', { name: 'Item 1 category', exact: true })).toHaveText(
+    home.name,
+  );
+  await expect(dialog.getByLabel('Item 2', { exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole('listbox')).toHaveCount(0);
   // Not saved yet: Create transaction saves what was typed first
   await dialog.getByRole('button', { name: 'Add transaction' }).click();
   // The account is a Combobox over the open accounts: type to filter, then pick

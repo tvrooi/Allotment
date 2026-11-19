@@ -35,7 +35,7 @@ vi.mock('../../hooks/useOffline', () => ({
 }));
 vi.mock('../../hooks/useIsPhone', () => ({ useIsPhone: () => false }));
 
-import { ReceiptEditor } from './ReceiptEditor';
+import { ReceiptEditor, blankItemRow, itemRows, savedItems } from './ReceiptEditor';
 
 function receipt(change: Partial<ReceiptDetail> = {}): ReceiptDetail {
   return {
@@ -128,5 +128,26 @@ describe('ReceiptEditor', () => {
     const live = render(matched);
     for (const name of writers) expect(button(live, name), name).not.toMatch(/ disabled=""/);
     expect(live).not.toContain('Saving is paused');
+  });
+
+  it('keys item rows by item, not by place, and saves them without the keys (WR-04)', () => {
+    const rows = itemRows([
+      { id: 'li-1', position: 0, description: 'Milk', amount: 300, categoryId: 'groceries' },
+      { id: 'li-2', position: 1, description: 'Soap', amount: 500, categoryId: 'home' },
+      { id: 'li-3', position: 2, description: 'Bread', amount: 400, categoryId: null },
+    ]);
+    expect(rows.map((r) => r.key)).toEqual(['li-1', 'li-2', 'li-3']);
+    // Removing the first row: the rows after it keep their own keys, so React keeps their state
+    expect(rows.filter((_, j) => j !== 0).map((r) => r.key)).toEqual(['li-2', 'li-3']);
+
+    const added = [blankItemRow(), blankItemRow()];
+    expect(new Set([...rows, ...added].map((r) => r.key)).size).toBe(5);
+    expect(added[0]).toMatchObject({ description: '', amount: 0, categoryId: null });
+
+    expect(savedItems([...rows, ...added])).toEqual([
+      { description: 'Milk', amount: 300, categoryId: 'groceries' },
+      { description: 'Soap', amount: 500, categoryId: 'home' },
+      { description: 'Bread', amount: 400, categoryId: null },
+    ]);
   });
 });

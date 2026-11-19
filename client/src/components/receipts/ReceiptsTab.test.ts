@@ -12,10 +12,10 @@ describe('the local model field (WR-02)', () => {
   it('offers "Choose a model…" first, as the old select did, then the models with their notes', () => {
     expect(
       localModelItems([
-        { name: 'qwen3-vl:4b-instruct', vision: true },
-        { name: 'qwen2.5:3b', vision: false },
-        { name: 'llava', vision: null },
-      ] as Parameters<typeof localModelItems>[0]),
+        { name: 'qwen3-vl:4b-instruct', size: null, parameters: null, vision: true },
+        { name: 'qwen2.5:3b', size: null, parameters: null, vision: false },
+        { name: 'llava', size: null, parameters: null, vision: null },
+      ]),
     ).toEqual([
       { value: NO_MODEL, label: 'Choose a model…' },
       { value: 'qwen3-vl:4b-instruct', label: 'qwen3-vl:4b-instruct (reads images)' },
