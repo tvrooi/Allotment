@@ -198,7 +198,6 @@ export function NumberField({
         }
       }}
       onChange={(e) => {
-        if (isDisabled) return;
         const nextText = e.target.value;
         const next = parseDraft(nextText, min, max, allowDecimal, optional);
         if (next.valid) {
