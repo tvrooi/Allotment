@@ -4,6 +4,7 @@ import { Field } from './Field';
 import type { fieldHeights } from './fieldClasses';
 import {
   percentRangeMessage,
+  present,
   wholeNumberMinMessage,
   wholeNumberRangeMessage,
 } from './fieldMessages';
@@ -137,12 +138,16 @@ export function NumberField({
     />
   );
 
+  const resolvedError = errorMessage ?? defaultError;
+
   return (
     <Field
       label={label}
       description={description}
       isInvalid={!valid}
-      errorMessage={valid ? undefined : (errorMessage ?? defaultError)}
+      errorMessage={
+        valid || !present(resolvedError) ? undefined : <span role="alert">{resolvedError}</span>
+      }
       isDisabled={isDisabled}
       className={className}
     >

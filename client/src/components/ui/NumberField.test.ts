@@ -233,7 +233,9 @@ describe('NumberField', () => {
     expect(attr(input, 'aria-invalid')).toBe('true');
     expect(attr(input, 'value')).toBe('61');
     expect(html).toContain('Enter a whole number from 1 to 60.');
-    const errorId = html.match(/id="([^"]*)"[^>]*>Enter a whole number from 1 to 60\./)?.[1];
+    const errorId = html.match(
+      /id="([^"]*)"[^>]*><span role="alert">Enter a whole number from 1 to 60\.<\/span>/,
+    )?.[1];
     expect(errorId).toBeTruthy();
     expect(attr(input, 'aria-describedby')?.split(' ')).toContain(errorId);
   });
@@ -380,6 +382,45 @@ describe('NumberField', () => {
     mounted.rerender({ max: 50 });
     expect(saved).toBe(61);
     expect(mounted.allValid).toBe(false);
+    mounted.unmount();
+  });
+
+  it('announces range errors with role="alert" while keeping aria-describedby linkage (WR-01)', () => {
+    const validHtml = render({ value: 12, min: 1, max: 60 });
+    expect(validHtml).not.toContain('role="alert"');
+
+    const invalidHtml = render({ value: 61, min: 1, max: 60 });
+    const input = inputTag(invalidHtml);
+    const describedBy = attr(input, 'aria-describedby')?.split(' ') ?? [];
+    const errorSpan = invalidHtml.match(
+      /<span[^>]*id="([^"]*)"[^>]*><span role="alert">Enter a whole number from 1 to 60\.<\/span><\/span>/,
+    );
+    expect(errorSpan).toBeTruthy();
+    expect(describedBy).toContain(errorSpan?.[1]);
+
+    // Interactive bound crossing: valid -> out of bounds (alert shown) -> back in bounds (cleared)
+    let saved: number | null = 12;
+    const mounted = mountNumberField({
+      label: 'Repeats every (months)',
+      value: saved,
+      onChange: (next) => {
+        saved = next;
+        mounted.rerender({ value: saved });
+      },
+      min: 1,
+      max: 60,
+    });
+    expect(mounted.field.isInvalid).toBe(false);
+    expect(mounted.field.errorMessage).toBeUndefined();
+
+    mounted.type('61');
+    expect(mounted.field.isInvalid).toBe(true);
+    const alertHtml = renderToStaticMarkup(createElement('div', null, mounted.field.errorMessage));
+    expect(alertHtml).toContain('<span role="alert">Enter a whole number from 1 to 60.</span>');
+
+    mounted.type('60');
+    expect(mounted.field.isInvalid).toBe(false);
+    expect(mounted.field.errorMessage).toBeUndefined();
     mounted.unmount();
   });
 });
