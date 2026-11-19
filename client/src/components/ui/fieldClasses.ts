@@ -80,9 +80,14 @@ export const optionClass =
 
 // Pickers (DatePicker, MonthPicker, MonthRangePicker; Combobox also uses pickerIconButton).
 
+const pickerIconButtonBase =
+  'flex shrink-0 items-center justify-center rounded-md text-text-tertiary hover:text-text hover:bg-hover outline-none focus-visible:ring-2 focus-visible:ring-brand-600 disabled:text-text-disabled disabled:hover:bg-transparent disabled:cursor-not-allowed';
+
 /** A picker's icon button: Clear, the calendar button and the steppers (32 px, 2 px ring) */
-export const pickerIconButton =
-  'flex size-8 shrink-0 items-center justify-center rounded-md text-text-tertiary hover:text-text hover:bg-hover outline-none focus-visible:ring-2 focus-visible:ring-brand-600 disabled:text-text-disabled disabled:hover:bg-transparent disabled:cursor-not-allowed';
+export const pickerIconButton = `${pickerIconButtonBase} size-8`;
+
+/** The same icon button in a small (fieldSize sm) picker: 28 px */
+export const pickerIconButtonSm = `${pickerIconButtonBase} size-7`;
 
 /**
  * Shared parts of a picker trigger group (02-REVIEW IN-01): base chrome, default width, height,
