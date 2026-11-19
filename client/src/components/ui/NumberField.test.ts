@@ -461,7 +461,7 @@ describe('NumberField', () => {
     mounted.unmount();
   });
 
-  it('reports valid with the controlled value while isDisabled, and reconciles once re-enabled (R2-CR-04, R3-WR-02)', () => {
+  it('reports valid with the controlled value while isDisabled, and reconciles once re-enabled (R2-CR-04, R3-WR-02, R4-WR-02)', () => {
     let saved: number | null = 12;
     const onChange = vi.fn((next: number | null) => {
       saved = next;
@@ -480,6 +480,21 @@ describe('NumberField', () => {
     expect(saved).toBe(12);
     expect(mounted.allValid).toBe(false);
     expect(mounted.field.isInvalid).toBe(true);
+    expect(mounted.field.errorMessage).toBeDefined();
+
+    // While disabled with max still 60, controlled value 12 is in range so error must stay hidden
+    mounted.rerender({ isDisabled: true });
+    expect(mounted.input.props.value).toBe('12');
+    expect(mounted.allValid).toBe(true);
+    expect(mounted.field.isInvalid).toBe(false);
+    expect(mounted.field.errorMessage).toBeUndefined();
+
+    // Re-enabling while max is still 60 brings the retained out-of-range draft and its error back
+    mounted.rerender({ isDisabled: false });
+    expect(mounted.input.props.value).toBe('61');
+    expect(mounted.allValid).toBe(false);
+    expect(mounted.field.isInvalid).toBe(true);
+    expect(mounted.field.errorMessage).toBeDefined();
 
     // Disable field and relax max: emit zero callbacks, show controlled value and report valid
     mounted.rerender({ isDisabled: true });
@@ -489,6 +504,7 @@ describe('NumberField', () => {
     expect(mounted.input.props.value).toBe('12');
     expect(mounted.allValid).toBe(true);
     expect(mounted.field.isInvalid).toBe(false);
+    expect(mounted.field.errorMessage).toBeUndefined();
 
     // Re-enabling reconciles the newly valid retained draft to the caller
     mounted.rerender({ isDisabled: false });
