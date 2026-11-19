@@ -205,6 +205,39 @@ test.describe('rules', () => {
     await expect(save).toBeDisabled();
   });
 
+  test('removing an invalid split row leaves the next percent row clean and Save enabled (WR-01)', async ({
+    page,
+    api,
+  }) => {
+    await api.createAccount('Checking', 100_000);
+    await open(page, '/rules');
+    await page.getByRole('main').getByRole('button', { name: 'Add rule' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New rule' });
+    await dialog.getByRole('textbox', { name: 'Match value' }).fill('remove-split-test');
+    await chooseOption(dialog.getByRole('button', { name: /Action$/ }), 'Split transaction');
+    // Switch the second split part from Remainder to Percent (both now hold 50)
+    await chooseOption(
+      dialog.getByRole('button', { name: /Split amount type$/ }).nth(1),
+      'Percent',
+    );
+
+    const percents = dialog.getByRole('textbox', { name: 'Split percentage' });
+    const save = dialog.getByRole('button', { name: 'Save rule' });
+    await expect(percents).toHaveCount(2);
+
+    // Clear row 0's percent (invalid draft '') then remove row 0
+    await percents.first().click();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.press('Backspace');
+    await expect(save).toBeDisabled();
+
+    await dialog.getByRole('button', { name: 'Remove split' }).first().click();
+    await expect(percents).toHaveCount(1);
+    await expect(percents.first()).toHaveValue('50');
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+    await expect(save).toBeEnabled();
+  });
+
   test('rule editor shared controls: named fields, date, pickers and tag-list save intact', async ({
     page,
     api,

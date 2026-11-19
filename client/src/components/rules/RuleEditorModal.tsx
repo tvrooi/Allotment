@@ -555,13 +555,21 @@ function ActionRow({
   );
 }
 
-function SplitEditor({
+const newRowKey = () => crypto.randomUUID();
+
+export function SplitEditor({
   parts,
   onChange,
 }: {
   parts: RuleSplitPart[];
   onChange: (p: RuleSplitPart[]) => void;
 }) {
+  const [keys, setKeys] = useState<string[]>(() => parts.map(newRowKey));
+  if (keys.length < parts.length) {
+    setKeys([...keys, ...Array.from({ length: parts.length - keys.length }, newRowKey)]);
+  } else if (keys.length > parts.length) {
+    setKeys(keys.slice(0, parts.length));
+  }
   const set = (i: number, patch: Partial<RuleSplitPart>) =>
     onChange(parts.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   const pctTotal = parts.filter((p) => p.kind === 'percent').reduce((s, p) => s + p.value, 0);
@@ -570,7 +578,7 @@ function SplitEditor({
   return (
     <div className="mt-2 ml-2 pl-4 border-l-2 border-border-light space-y-2">
       {parts.map((p, i) => (
-        <div key={i} className="flex flex-wrap items-start gap-2">
+        <div key={keys[i] ?? i} className="flex flex-wrap items-start gap-2">
           <Select
             aria-label="Split amount type"
             fieldSize="sm"
@@ -631,7 +639,10 @@ function SplitEditor({
           </Field>
           <button
             type="button"
-            onClick={() => onChange(parts.filter((_, j) => j !== i))}
+            onClick={() => {
+              setKeys((ks) => ks.filter((_, j) => j !== i));
+              onChange(parts.filter((_, j) => j !== i));
+            }}
             disabled={parts.length === 1}
             className="p-1.5 text-text-tertiary hover:text-negative disabled:opacity-30 transition-colors cursor-pointer"
             aria-label="Remove split"
@@ -643,7 +654,10 @@ function SplitEditor({
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          onClick={() => onChange([...parts, newSplitPart(hasRemainder ? 'fixed' : 'remainder')])}
+          onClick={() => {
+            setKeys((ks) => [...ks, newRowKey()]);
+            onChange([...parts, newSplitPart(hasRemainder ? 'fixed' : 'remainder')]);
+          }}
           className="flex items-center gap-1 text-xs font-medium text-brand-600 hover:text-brand-700 cursor-pointer"
         >
           <Plus size={12} /> Add split
