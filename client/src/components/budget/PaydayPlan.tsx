@@ -18,6 +18,7 @@ import { CategorySelectButton } from '../transactions/CategorySelectButton';
 import { GuideLink } from '../guide/GuideLink';
 import { HelpTip } from '../ui/HelpTip';
 import { useCanSave } from '../../hooks/useConnection';
+import { newClientId } from '../../utils/offline';
 import { useCategories } from '../../hooks/useCategories';
 import { useTransactions, useUpdateTransaction } from '../../hooks/useTransactions';
 import { useSalaryGuess } from '../../hooks/useReports';
@@ -82,6 +83,9 @@ function PlanEditor({
       rules: [],
     },
   );
+  // Each rule row's own key, moved, removed and added with its rule, so a field's typed text
+  // stays with the rule it was typed for. Kept beside the rules, never in what is saved.
+  const [ruleKeys, setRuleKeys] = useState(() => config.rules.map(() => newClientId()));
   const save = useMutation({
     mutationFn: () => api.savePlan(config, plan?.id),
     onSuccess: (saved) => {
@@ -189,7 +193,7 @@ function PlanEditor({
           remainder runs last.
         </p>
         {config.rules.map((rule, index) => (
-          <fieldset key={index} className="border border-border rounded-md p-3 space-y-2">
+          <fieldset key={ruleKeys[index]} className="border border-border rounded-md p-3 space-y-2">
             <legend className="px-1 text-sm">Priority {index + 1}</legend>
             <div className="grid sm:grid-cols-2 gap-3">
               <div className={field}>
@@ -272,6 +276,9 @@ function PlanEditor({
                   const rules = [...config.rules];
                   [rules[index - 1], rules[index]] = [rules[index], rules[index - 1]];
                   setConfig({ ...config, rules });
+                  const keys = [...ruleKeys];
+                  [keys[index - 1], keys[index]] = [keys[index], keys[index - 1]];
+                  setRuleKeys(keys);
                 }}
               >
                 Move up
@@ -279,9 +286,10 @@ function PlanEditor({
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() =>
-                  setConfig({ ...config, rules: config.rules.filter((_, i) => i !== index) })
-                }
+                onClick={() => {
+                  setConfig({ ...config, rules: config.rules.filter((_, i) => i !== index) });
+                  setRuleKeys(ruleKeys.filter((_, i) => i !== index));
+                }}
               >
                 Remove rule
               </Button>
@@ -291,15 +299,16 @@ function PlanEditor({
         <Button
           variant="secondary"
           disabled={config.rules.length >= 100}
-          onClick={() =>
+          onClick={() => {
             setConfig({
               ...config,
               rules: [
                 ...config.rules,
                 { categoryId: '', method: 'fixed', amount: 0, dueDate: null, percent: 0 },
               ],
-            })
-          }
+            });
+            setRuleKeys([...ruleKeys, newClientId()]);
+          }}
         >
           Add funding rule
         </Button>

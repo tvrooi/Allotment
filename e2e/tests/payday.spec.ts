@@ -365,3 +365,48 @@ test('a half-cleared payday date retires the preview and keeps saving unavailabl
   await page.getByRole('heading', { name: 'Payday plan' }).click();
   await expect(save).toBeDisabled();
 });
+
+// Each rule keeps its own typed text: removing a rule never hands its draft to the next one
+test('removing a rule keeps the next rule its own percent', async ({ page, api }) => {
+  const food = await api.category('Groceries');
+  const rent = await api.category('Rent / Mortgage');
+  await api.call('POST', '/payday', {
+    name: 'Two percents',
+    anchorDate: isoDay(),
+    expectedIncome: 100000,
+    weekendAdjust: 'none',
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    rules: [
+      { categoryId: food.id, method: 'percentage', percent: 10 },
+      { categoryId: rent.id, method: 'percentage', percent: 10 },
+    ],
+  });
+  await open(page, '/budget');
+  await page.getByRole('button', { name: 'Until next payday' }).click();
+  await page.getByRole('button', { name: 'Edit plan' }).click();
+  const percents = page.getByLabel('Percent', { exact: true });
+  const range = page.getByText('Enter a whole number from 0 to 100.');
+  const save = page.getByRole('button', { name: 'Save payday plan' });
+  await percents.first().fill('101');
+  await expect(range).toBeVisible();
+  await page.getByRole('button', { name: 'Remove rule' }).first().click();
+  await expect(percents).toHaveCount(1);
+  await expect(percents).toHaveValue('10');
+  await expect(range).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Category 1: / })).toHaveAccessibleName(
+    'Category 1: Rent / Mortgage',
+  );
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect
+    .poll(async () => (await api.call('GET', '/payday'))[0].rules)
+    .toEqual([expect.objectContaining({ categoryId: rent.id, percent: 10 })]);
+  // The editor's own keys stay in the browser
+  expect(Object.keys((await api.call('GET', '/payday'))[0].rules[0]).sort()).toEqual([
+    'amount',
+    'categoryId',
+    'dueDate',
+    'method',
+    'percent',
+  ]);
+});
