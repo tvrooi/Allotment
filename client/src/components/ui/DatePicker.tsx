@@ -80,6 +80,8 @@ interface Props {
   label: string;
   /** Clearing is offered when the date is optional */
   optional?: boolean;
+  /** Shows a muted "(optional)" hint beside the label without changing the accessible name */
+  optionalHint?: boolean;
   /** Earliest allowed day, YYYY-MM-DD, itself allowed */
   minValue?: string;
   /** Latest allowed day, YYYY-MM-DD, itself allowed */
@@ -111,6 +113,7 @@ export function DatePicker(props: Props) {
     onChange,
     label,
     optional,
+    optionalHint = false,
     minValue,
     maxValue,
     id,
@@ -186,6 +189,11 @@ export function DatePicker(props: Props) {
       >
         <Label elementType="span" isRequired={isRequired}>
           {label}
+          {optionalHint && !isRequired && (
+            <span aria-hidden="true" className="ml-1 font-normal text-text-tertiary">
+              (optional)
+            </span>
+          )}
         </Label>
         <Group
           ref={groupRef}
@@ -285,6 +293,7 @@ type NativeProps = Pick<
   | 'value'
   | 'onChange'
   | 'label'
+  | 'optionalHint'
   | 'minValue'
   | 'maxValue'
   | 'id'
@@ -320,6 +329,7 @@ export function NativePicker({
   value,
   onChange,
   label,
+  optionalHint = false,
   minValue,
   maxValue,
   id,
@@ -337,6 +347,11 @@ export function NativePicker({
       <label className="flex flex-col gap-1">
         <Label elementType="span" isRequired={isRequired}>
           {label}
+          {optionalHint && !isRequired && (
+            <span aria-hidden="true" className="ml-1 font-normal text-text-tertiary">
+              (optional)
+            </span>
+          )}
         </Label>
         <input
           type={type}

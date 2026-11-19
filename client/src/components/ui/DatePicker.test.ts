@@ -109,6 +109,18 @@ describe('DatePicker on desktop', () => {
     expect(render()).not.toMatch(/>\*</);
   });
 
+  it('optionalHint shows a muted "(optional)" hint kept out of the accessible name (WR-05)', () => {
+    const html = render({ label: 'End date', optional: true, optionalHint: true });
+    expect(html).toMatch(
+      />End date<span aria-hidden="true" class="ml-1 font-normal text-text-tertiary">\(optional\)<\/span><\/span>/,
+    );
+    expect(html).toContain('aria-label="Clear End date"');
+    expect(render({ label: 'End date', optional: true })).not.toContain('(optional)');
+    expect(render({ label: 'End date', isRequired: true, optionalHint: true })).not.toContain(
+      '(optional)',
+    );
+  });
+
   it('a required, invalid one names its subject in the default line; a message wins', () => {
     expect(render({ isRequired: true, isInvalid: true, value: '' })).toContain(
       'Select Paid on to continue',
@@ -159,6 +171,13 @@ describe('DatePicker on phones', () => {
     const errorId = html.match(/id="([^"]*)"[^>]*>Select Paid on to continue/)?.[1];
     expect(errorId).toBeTruthy();
     expect(tag).toMatch(new RegExp(` aria-describedby="[^"]*${errorId}`));
+  });
+
+  it('optionalHint shows a muted "(optional)" hint excluded from the native label name (WR-05)', () => {
+    const html = phone({ label: 'End date', optional: true, optionalHint: true });
+    expect(html).toMatch(
+      /<label[^>]*><span[^>]*>End date<span aria-hidden="true" class="ml-1 font-normal text-text-tertiary">\(optional\)<\/span><\/span><input[^>]*type="date"/,
+    );
   });
 });
 

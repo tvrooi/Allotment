@@ -80,7 +80,7 @@ describe('RecurringFormModal', () => {
     expect(html).toContain('aria-required="true"');
   });
 
-  it('shows the visible "(optional)" hint on the End date DatePicker (WR-04)', () => {
+  it('keeps End date accessible name as "End date" while showing a muted "(optional)" hint (WR-05)', () => {
     const html = renderToStaticMarkup(
       createElement(RecurringFormModal, {
         isOpen: true,
@@ -89,6 +89,14 @@ describe('RecurringFormModal', () => {
       }),
     );
 
-    expect(html).toContain('>End date (optional)</span>');
+    const labelMatch = html.match(
+      /<span[^>]*id="([^"]+)"[^>]*>End date<span aria-hidden="true" class="ml-1 font-normal text-text-tertiary">\(optional\)<\/span><\/span>/,
+    );
+    expect(labelMatch).not.toBeNull();
+    const labelId = labelMatch![1];
+    // Group references the label id, whose accessible name (ignoring aria-hidden) is strictly "End date"
+    const groupTag = html.match(new RegExp(`<div[^>]*aria-labelledby="${labelId}"[^>]*>`))?.[0];
+    expect(groupTag).toContain('role="group"');
+    expect(html).not.toContain('>End date (optional)</span>');
   });
 });
