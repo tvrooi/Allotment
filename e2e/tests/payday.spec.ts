@@ -210,3 +210,35 @@ test('an applied payday can be undone, previewed again and applied again', async
   await expect(page.getByText(/Funding undone/)).toBeVisible();
   expect((await api.call('GET', `/budget/${thisMonth()}/summary`)).totalBudgeted).toBe(0);
 });
+
+// D-14: a percentage rule's Percent is a bounded whole number, named when it is not one
+test('a percentage rule takes a whole percent from 0 to 100', async ({ page, api }) => {
+  const food = await api.category('Groceries');
+  await api.call('POST', '/payday', {
+    name: 'Percent pay',
+    anchorDate: isoDay(),
+    expectedIncome: 100000,
+    weekendAdjust: 'none',
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    rules: [{ categoryId: food.id, method: 'percentage', percent: 10 }],
+  });
+  await open(page, '/budget');
+  await page.getByRole('button', { name: 'Until next payday' }).click();
+  await page.getByRole('button', { name: 'Edit plan' }).click();
+  const percent = page.getByLabel('Percent', { exact: true });
+  const save = page.getByRole('button', { name: 'Save payday plan' });
+  const range = page.getByText('Enter a whole number from 0 to 100.');
+  await expect(percent).toHaveValue('10');
+  for (const bad of ['12.5', '101']) {
+    await percent.fill(bad);
+    await expect(range).toBeVisible();
+    await expect(save).toBeDisabled();
+  }
+  await percent.fill('25');
+  await expect(range).toHaveCount(0);
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect.poll(async () => (await api.call('GET', '/payday'))[0].rules[0].percent).toBe(25);
+  await page.getByRole('button', { name: 'Edit plan' }).click();
+  await expect(page.getByLabel('Percent', { exact: true })).toHaveValue('25');
+});
