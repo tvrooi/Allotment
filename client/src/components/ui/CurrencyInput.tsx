@@ -75,6 +75,9 @@ export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function Curren
 ) {
   const [focused, setFocused] = useState(false);
   const [raw, setRaw] = useState('');
+  // Explicit-commit (commitOnBlur={false}) drafts stay visible and editable across blur/refocus
+  // until the caller unmounts or resets value (e.g. Budget cell on window blur vs click-away).
+  const [dirty, setDirty] = useState(false);
   // Text that isn't an amount stays in the field, marked, instead of quietly becoming 0
   const [invalid, setInvalid] = useState(false);
   // Whether what's in the field now is an amount: checked as it's typed, so a form can't be
@@ -102,6 +105,7 @@ export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function Curren
     if (!focused) {
       setInvalid(false);
       setReadable(true);
+      setDirty(false);
     }
   }
   useEffect(() => {
@@ -114,19 +118,24 @@ export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function Curren
     if (autoFocus) inputRef.current?.focus();
   }, [autoFocus]);
 
+  const hasDraft = !commitOnBlur && dirty;
+
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const text = e.target.value;
     setRaw(text);
+    if (!commitOnBlur) setDirty(true);
     const cents = readMoneyText(text, style, expression);
     const ok = cents !== null;
     setReadable(ok);
+    if (ok) setInvalid(false);
     // The browser then refuses to submit a form holding this field, and says why
     e.target.setCustomValidity(ok ? '' : UNREADABLE_AMOUNT);
     onTextChange?.(cents === null ? null : allowNegative ? cents : Math.abs(cents));
   }
 
   function handleFocus(e: React.FocusEvent<HTMLInputElement>) {
-    const initial = invalid ? raw : (value < 0 ? '-' : '') + amountToInput(value, style);
+    const initial =
+      invalid || hasDraft ? raw : (value < 0 ? '-' : '') + amountToInput(value, style);
     setFocused(true);
     setRaw(initial);
     // Select the amount once it's shown for editing, so typing replaces it. Only if nothing
@@ -147,13 +156,16 @@ export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function Curren
       if (cents !== null) {
         onChange(allowNegative ? cents : Math.abs(cents));
       }
+    } else {
+      setInvalid(!readable);
     }
     onBlur?.(e);
   }
 
   const describedBy =
     [invalid ? hintId : '', ariaDescribedBy].filter(Boolean).join(' ') || undefined;
-  const shown = focused || invalid ? raw : value === 0 ? '' : formatAmount(value, style);
+  const shown =
+    focused || invalid || hasDraft ? raw : value === 0 ? '' : formatAmount(value, style);
   return (
     <>
       <input
