@@ -534,19 +534,22 @@ describe('WAVG-08: no money input uses type="number"', () => {
 | A2 | Phase 3 (G2 and G3) will migrate `components/settings/CategoryManager.tsx`, `DeleteCategoryModal.tsx`, `EditCategoryModal.tsx` (mounted by `/budget/categories`), plus cross-boundary transaction callers (`ShareWithHousehold.tsx`, `TaxClaimSection.tsx`, `ReceiptsSection.tsx`, `CurrencySelect.tsx` if touched by Accounts), and the 9 Phase 3 `type="number"` occurrences. | Architecture Patterns §§1, 4 | If Phase 3 leaves any of those files unmoved, `WAVG-09` (`no-raw-form-control`) will fail lint in G5 until `04-01` (`D-16` Task 1) catches and assigns them to G4. |
 | A3 | `e2e/tests/server-mode/auth.spec.ts:94-96,351-353` (`getByRole('textbox', { name: 'Current password' })`) continues matching React Aria `<Input type="password">` in Chromium. | E2E Impact Matrix | Low risk — React Aria `Input` renders a native `<input type="password">`, same as incumbent `<input type="password">`. Verify in `server-mode` e2e run. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Will `CurrencySelect.tsx` (`~150` currencies) and `ConnectEnableBankingModal.tsx:357` (`Country`) be classified as `Combobox` (searchable) or `Select` (fixed list) in the WAVG-01 audit?**
+1. **(RESOLVED) Will `CurrencySelect.tsx` (`~150` currencies) and `ConnectEnableBankingModal.tsx:357` (`Country`) be classified as `Combobox` (searchable) or `Select` (fixed list) in the WAVG-01 audit?**
    - What we know: `D-06` says `"Lists the user grows ... are a searchable Combobox. Fixed lists ... are a plain Select. The audit classifies each list as one or the other."` Both currencies and EEA countries are fixed lists, though ~150 currencies benefit from search.
    - Recommendation: Follow the WAVG-01 audit classification verbatim at `04-01-PLAN.md` Task 1 (`D-16`).
+   - RESOLVED: the audit is binding (D-06). 04-01 Task 1 item (3a) records the audit's class for Enable Banking's Country (04-18 plans Select) and checks CurrencySelect.tsx under item (3) (Phase 3, 03-04); a plan that differs from the audit makes the record `G4 reconcile: revise` and halts G4 until the plan follows the audit.
 
-2. **Should `Housekeeping.tsx:191` (`Category for ${s.name}`) and `CurrencyDifference.tsx:83` (`Category`) use `CategoryPicker` (`D-05`) or `Select` (`D-09`)?**
+2. **(RESOLVED) Should `Housekeeping.tsx:191` (`Category for ${s.name}`) and `CurrencyDifference.tsx:83` (`Category`) use `CategoryPicker` (`D-05`) or `Select` (`D-09`)?**
    - What we know: Both choose from budget categories; `CurrencyDifference.tsx` filters to income vs spending groups and allows `"No category (net worth only)"`, while `Housekeeping.tsx` maps all categories as `"Group: Name"`.
    - Recommendation: Use `CategoryPicker` (`D-05` picker rule) unless the WAVG-01 audit explicitly marks them `Select`. Verify in `04-01` Task 1 (`D-16`).
+   - RESOLVED: 04-08 Task 1 makes Housekeeping's saver category CategorySelectButton over CategoryPicker (D-05); CurrencyDifference.tsx belongs to Phase 3 (03-04). 04-01 Task 1 item (3a) records the audit's class for both and halts G4 with `G4 reconcile: revise` if the audit says Select.
 
-3. **What happens to `docs/ui/WAVES.md` at G5 close?**
+3. **(RESOLVED) What happens to `docs/ui/WAVES.md` at G5 close?**
    - What we know: `docs/ui/WAVES.md:5-6` says `"delete this file when Wave G has merged (owner, 15 November 2026)"`, while `04-CONTEXT.md` Claude's Discretion says `"docs/ui/WAVES.md gets Wave G's record if that is how earlier waves were closed."`
    - Recommendation: Update `docs/ui/WAVES.md` with Wave G's G0–G5 status during G4/G5, and ask the owner at G5 PR merge whether to delete `docs/ui/WAVES.md` then or in a follow-up chore.
+   - RESOLVED (the plan differs from this recommendation): 04-01 Task 2 asks the owner before G4 starts, recommending `delete-in-g5` because the file carries the owner's own 15 November note to delete it when Wave G merges, and 04-15 needs the answer before it opens the G5 PR. The answer is recorded as `WAVES.md at Wave G close: delete-in-g5` or `keep`; 04-15 Task 2 deletes the file (moving the traps still true to HANDOVER-UI.md) or records Wave G done in it.
 
 ## Environment Availability
 
