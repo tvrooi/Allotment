@@ -546,6 +546,11 @@ function ProbeUntouchedAndEditedDecimals() {
 }
 
 function ProbeBoundRelaxAndDisabled() {
+  const [instance, setInstance] = useState(0);
+  return <ProbeBoundRelaxCase key={instance} onReset={() => setInstance((n) => n + 1)} />;
+}
+
+function ProbeBoundRelaxCase({ onReset }: { onReset: () => void }) {
   const [value, setValue] = useState<number | null>(12);
   const [max, setMax] = useState(60);
   const [isDisabled, setIsDisabled] = useState(false);
@@ -575,6 +580,9 @@ function ProbeBoundRelaxAndDisabled() {
         </Button>
         <Button size="sm" onClick={() => setMax(50)}>
           Set max 50
+        </Button>
+        <Button size="sm" onClick={onReset}>
+          Reset probe
         </Button>
         <output data-testid="calls">{calls}</output>
         <output data-testid="saved">{String(value)}</output>

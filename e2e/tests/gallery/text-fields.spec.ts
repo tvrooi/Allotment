@@ -542,6 +542,26 @@ test('mounted NumberField: raising max with retained out-of-range text commits o
   const section = page.getByTestId('probe-bound-disabled');
   const input = section.getByRole('textbox');
 
+  // Enabled bound relax (CR-03): raising max while enabled commits retained '61' before Save enables
+  await input.fill('61');
+  await expect(section.getByTestId('calls')).toHaveText('0');
+  await expect(section.getByTestId('saved')).toHaveText('12');
+  await expect(section.getByTestId('valid')).toHaveText('false');
+  await section.getByRole('button', { name: 'Set max 100' }).click();
+  await expect(section.getByTestId('calls')).toHaveText('1');
+  await expect(section.getByTestId('saved')).toHaveText('61');
+  await expect(input).toHaveValue('61');
+  await expect(section.getByTestId('valid')).toHaveText('true');
+  await section.getByRole('button', { name: 'Set max 50' }).click();
+  await expect(section.getByTestId('saved')).toHaveText('61');
+  await expect(section.getByTestId('valid')).toHaveText('false');
+
+  // Reset probe for the disabled-reconciliation sequence
+  await section.getByRole('button', { name: 'Reset probe' }).click();
+  await expect(section.getByTestId('calls')).toHaveText('0');
+  await expect(section.getByTestId('saved')).toHaveText('12');
+  await expect(input).toHaveValue('12');
+
   await input.fill('61');
   await expect(section.getByTestId('calls')).toHaveText('0');
   await expect(section.getByTestId('saved')).toHaveText('12');
