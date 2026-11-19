@@ -79,4 +79,16 @@ describe('RecurringFormModal', () => {
     expect(html).toMatch(/>Start date<span aria-hidden="true"[^>]*>\*<\/span><\/span>/);
     expect(html).toContain('aria-required="true"');
   });
+
+  it('shows the visible "(optional)" hint on the End date DatePicker (WR-04)', () => {
+    const html = renderToStaticMarkup(
+      createElement(RecurringFormModal, {
+        isOpen: true,
+        onClose: () => {},
+        onSave: () => {},
+      }),
+    );
+
+    expect(html).toContain('>End date (optional)</span>');
+  });
 });
