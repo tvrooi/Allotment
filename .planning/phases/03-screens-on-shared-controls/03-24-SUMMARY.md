@@ -109,14 +109,23 @@ status: complete
 | `phase9.spec.ts:41`                 | `getByRole('checkbox', { name: 'Holiday' }).check()`                                   | `setToggle(…)`                                                                                                                                                                              | Same (the Tags filter list)                                                                                                                                   |
 | `phase9.spec.ts:72`                 | `getByRole('checkbox', { name: /Hide from reports/ }).check()`                         | `setToggle(…)`                                                                                                                                                                              | Same (the marks checkbox)                                                                                                                                     |
 
-No role or accessible name changed. "At least" keeps `getByLabel('At least')`, and the find boxes keep `getByRole('searchbox', …)`.
+No accessible name changed; From and To are now a group of date segments on desktop (D-07), not a native date input. "At least" keeps `getByLabel('At least')`, and the find boxes keep `getByRole('searchbox', …)`.
 
 ## Behaviour changes
 
-- **Typed 0 as an amount bound clears the bound.** CurrencyInput reads empty text as 0 and shows 0 as empty, so 0 and "no bound" are the same value here. The old field already showed a 0 bound as empty and cleared it on blur. The only difference is explicitly typing "0" (or "0.00"): it used to set a bound of 0, and now it clears the bound. "At least 0" matched everything anyway. "At most 0" (only zero-amount rows) can no longer be typed. A link carrying `max_amount=0` still applies until the field is focused and left.
+- **A typed 0 is still a bound (review WR-01).** The first version cleared a typed 0, so "At most 0" could not be typed. CurrencyInput now has an opt-in `nullable` mode: empty is no bound, a typed 0 is a bound of 0 and shows as `$0`, as `max_amount=0` did before. The amount bounds use it, with no placeholder, as before.
 - **An unreadable amount now shows CurrencyInput's error line** (`UNREADABLE_AMOUNT`, "That isn't an amount. Type it like 12.50 or 12,50.", `role="alert"`) under the field, instead of only a tooltip and a red border. It is still kept and not applied. Checked by `transaction-filters.spec.ts` (`aria-invalid="true"` after leaving "oops").
 - **From and To offer a Clear button** ("Clear From", "Clear To") on desktop when they hold a day. On desktop a From after To (or To before From) now shows the DatePicker's range line. Before, the native field only limited its own picker.
+- Looks: Hide transfers is shorter on desktop (the shared Checkbox has its 44 px height on phones only). With Safe mode on, a bound shows hidden when the field is not focused, as other amounts do.
 - Looks: the search box is the shared 32 px field with a rounded-md corner (it was rounded-lg), and the checkboxes are the shared 20 px box.
+
+## Review (03-24-REVIEW-opus.md), the one round, fixed by the orchestrator
+
+- WR-01: `nullable` CurrencyInput, above. Tests: `transaction-filters.spec.ts` 'At most 0 lists only zero-amount rows, and emptying it lifts the bound' (fails with the first version), and a CurrencyInput unit test for 0 versus empty.
+- WR-02: Reviewed and Hide from reports had lost their 12 px gap, because `space-y-3` does not reach the Checkbox's `display: contents` wrapper. The wrapper is now `flex flex-col gap-3`.
+- WR-03: the desktop 'empty custom date range' test now presses Clear From and checks that `from` leaves the link while Custom stays chosen.
+- IN-01, for a shared-control change later (it would move every CurrencyInput's gallery look): CurrencyInput lacks `bg-surface` and `max-md:text-base`, so the filters pass them as caller classes, and other callers get 14 px text on phones.
+- IN-02, IN-03: recorded above. IN-04: 03-13 is making the `transactions.spec.ts:459` change below, so 03-24 merges with or after 03-13 and 03-15 has nothing to apply.
 
 ## For 03-15
 

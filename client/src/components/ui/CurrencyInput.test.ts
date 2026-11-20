@@ -29,12 +29,20 @@ const render = (props: Partial<Props> = {}) =>
       onChange: () => {},
       'aria-label': 'Amount',
       ...props,
-    }),
+    } as Props),
   );
 const input = (html: string) => html.match(/<input([^>]*)>/)?.[1] ?? '';
 const classes = (html: string) => (input(html).match(/class="([^"]*)"/)?.[1] ?? '').split(' ');
 
 describe('CurrencyInput', () => {
+  it('shows 0 as empty by default, but as an amount of its own when nullable (03-24 WR-01)', () => {
+    const value = (html: string) => input(html).match(/ value="([^"]*)"/)?.[1];
+    expect(value(render({ value: 0 }))).toBe('');
+    expect(value(render({ nullable: true, value: 0, onChange: () => {} }))).toBe('$0');
+    expect(value(render({ nullable: true, value: null, onChange: () => {} }))).toBe('');
+    expect(value(render({ nullable: true, value: 1250, onChange: () => {} }))).toBe('$12.50');
+  });
+
   it('draws its placeholder in the tertiary text colour, which meets 4.5:1 (WAVG-02)', () => {
     const cls = classes(render());
     expect(cls).toContain('placeholder:text-text-tertiary');

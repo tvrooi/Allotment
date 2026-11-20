@@ -243,8 +243,11 @@ function AmountBound({
       <CurrencyInput
         id={id}
         fieldSize="sm"
-        value={value ?? 0}
-        onChange={(cents) => onChange(cents === 0 ? null : cents)}
+        // 0 is a bound of its own ("At most 0" lists only zero-amount rows); empty is none
+        nullable
+        value={value}
+        onChange={onChange}
+        placeholder=""
         onKeyDown={(e) => {
           if (e.key === 'Enter') e.currentTarget.blur();
         }}

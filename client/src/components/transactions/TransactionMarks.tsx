@@ -225,7 +225,7 @@ export function TransactionMarks({ tx }: { tx: Transaction }) {
     );
   };
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-3">
       <div>
         <span className="text-xs font-medium text-text-secondary mb-1.5 flex items-center gap-1">
           <TagIcon size={12} aria-hidden /> Tags
