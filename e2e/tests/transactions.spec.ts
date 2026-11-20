@@ -489,8 +489,8 @@ test('the Add transaction dialog makes transfers too', async ({ page, api }) => 
 
   await dialog.getByRole('button', { name: 'Credit' }).click();
   await typeAmount(dialog.getByLabel('Amount', { exact: true }), '300');
-  await dialog.getByRole('button', { name: /Select account/ }).click();
-  await dialog.getByRole('button', { name: /Everyday Checking/ }).click();
+  await dialog.getByRole('combobox', { name: 'Account' }).click();
+  await dialog.getByRole('option', { name: /Everyday Checking/ }).click();
   await dialog.getByRole('button', { name: /^Category:/ }).click();
   await categoryOption(dialog, 'Transfer: Rainy Day Savings').click();
 
@@ -521,9 +521,10 @@ test('the Add transaction dialog lists transfers before an account is chosen (#8
 
   // A debit transfer asks where the money comes from, and can't come from the same account
   await expect(dialog.getByText('From account *')).toBeVisible();
-  await dialog.getByRole('button', { name: /Select account/ }).click();
-  await expect(dialog.getByRole('button', { name: /Rainy Day Savings/ })).toHaveCount(1);
-  await dialog.getByRole('button', { name: /Everyday Checking/ }).click();
+  await dialog.getByRole('combobox', { name: 'From account' }).click();
+  await expect(dialog.getByRole('option', { name: /Everyday Checking/ })).toBeVisible();
+  await expect(dialog.getByRole('option', { name: /Rainy Day Savings/ })).toHaveCount(0);
+  await dialog.getByRole('option', { name: /Everyday Checking/ }).click();
   await dialog.getByRole('button', { name: 'Add transaction' }).click();
   await expect(dialog).toBeHidden();
 
@@ -799,7 +800,9 @@ test.describe('Add transaction from any page (#222, #223)', () => {
     await open(page, `/accounts/${savings.id}`);
     await sidebarAdd(page).click();
     await expect(amount).toBeFocused();
-    await expect(dialog.getByRole('button', { name: /Rainy Day Savings/ })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: 'Account' })).toHaveValue(
+      'Rainy Day Savings',
+    );
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 
@@ -810,8 +813,8 @@ test.describe('Add transaction from any page (#222, #223)', () => {
     await page.keyboard.type('12.50');
     await dialog.getByPlaceholder('Search payees...').fill('Corner cafe');
     await dialog.getByRole('button', { name: /Create new payee/ }).click();
-    await dialog.getByRole('button', { name: /Select account/ }).click();
-    await dialog.getByRole('button', { name: /Everyday Checking/ }).click();
+    await dialog.getByRole('combobox', { name: 'Account' }).click();
+    await dialog.getByRole('option', { name: /Everyday Checking/ }).click();
     await dialog.getByRole('button', { name: 'Add transaction' }).click();
     await expect(dialog).toBeHidden();
     await expect.poll(() => api.balance(checking.id)).toBe(100_000 - 1_250);
@@ -823,7 +826,9 @@ test.describe('Add transaction from any page (#222, #223)', () => {
     await expect(amount).toBeFocused();
     // A fresh form: not the amount typed last time
     await expect(amount).toHaveValue('');
-    await expect(dialog.getByRole('button', { name: /Everyday Checking/ })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: 'Account' })).toHaveValue(
+      'Everyday Checking',
+    );
   });
 
   test('a closed account is never chosen for you', async ({ page, api }) => {
@@ -834,7 +839,7 @@ test.describe('Add transaction from any page (#222, #223)', () => {
     await open(page, `/accounts/${old.id}`);
     await sidebarAdd(page).click();
     const dialog = page.getByRole('dialog', { name: 'Add transaction' });
-    await expect(dialog.getByRole('button', { name: /Select account/ })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: 'Account' })).toHaveValue('');
   });
 });
 

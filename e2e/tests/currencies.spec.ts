@@ -89,8 +89,8 @@ test('money moved between currencies keeps both amounts and the budget unchanged
   await open(page, '/transactions?add=1');
   const dialog = page.getByRole('dialog', { name: 'Add transaction' });
   await typeAmount(dialog.getByLabel('Amount', { exact: true }), '100');
-  await dialog.getByRole('button', { name: /Select account/ }).click();
-  await dialog.getByRole('button', { name: /Girokonto/ }).click();
+  await dialog.getByRole('combobox', { name: 'Account' }).click();
+  await dialog.getByRole('option', { name: /Girokonto/ }).click();
   await dialog.getByRole('button', { name: /^Category:/ }).click();
   await categoryOption(dialog, 'Transfer: US checking').click();
 
