@@ -186,6 +186,8 @@ function AddLink({ doc, onDone }: { doc: StoredDocument; onDone: () => void }) {
           onChange={(id) => id && void add(id)}
           groups={groups}
           categoryIds={categoryIds}
+          // A link needs a category: an "Uncategorised" row would do nothing
+          allowNone={false}
           allowCreate={false}
           includeHidden
         />

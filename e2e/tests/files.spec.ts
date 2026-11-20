@@ -205,6 +205,9 @@ test("a file's details save, and its links go by kind: a category through the ca
   await dialog.getByRole('button', { name: 'Link', exact: true }).click();
   await linkTo.getByRole('button', { name: 'Category', exact: true }).click();
   await dialog.getByRole('button', { name: 'Category: Choose a category…', exact: true }).click();
+  // No "Uncategorised" row: a link needs a category, so it would do nothing
+  await expect(categoryOption(page, 'Groceries', { exact: true })).toBeVisible();
+  await expect(categoryOption(page, 'Uncategorised')).toHaveCount(0);
   await categoryOption(page, 'Groceries', { exact: true }).click();
   await expect(linked).toContainText('Groceries');
 
