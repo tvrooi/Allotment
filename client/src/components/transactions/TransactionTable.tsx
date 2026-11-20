@@ -32,6 +32,7 @@ import { useIsPhone } from '../../hooks/useIsPhone';
 import { TransactionDetailPanel } from './TransactionDetailPanel';
 import { ImportModal } from './ImportModal';
 import { Button, ButtonLink } from '../ui/Button';
+import { Checkbox } from '../ui/Checkbox';
 import { EmptyState } from '../ui/EmptyState';
 import { useOpenFromLink } from '../../hooks/useOpenFromLink';
 import { useScrollMemory } from '../../hooks/useScrollMemory';
@@ -349,16 +350,14 @@ export function TransactionTable({
   const withPick = (tx: (typeof transactions)[number], row: React.ReactNode) =>
     picked ? (
       <div key={tx.id} className="flex items-stretch">
-        <label className="flex items-center pl-3 border-b border-border-light bg-surface">
-          <input
-            type="checkbox"
-            className="h-4 w-4"
+        <div className="flex items-center pl-3 border-b border-border-light bg-surface">
+          <Checkbox
             aria-label={`Pick ${tx.payeeName ?? 'payment'} ${formatCurrency(Math.abs(tx.amount))}`}
             disabled={!shareable(tx)}
             checked={picked.has(tx.id)}
-            onChange={() => togglePick(tx.id)}
+            onCheckedChange={() => togglePick(tx.id)}
           />
-        </label>
+        </div>
         <div className="flex-1 min-w-0">{row}</div>
       </div>
     ) : (
