@@ -1,4 +1,4 @@
-import { test, expect, open, isoDay, chooseOption, fillDate } from './fixtures';
+import { test, expect, open, isoDay, chooseOption, fillDate, categoryOption } from './fixtures';
 
 // Files (docs/FILES.md). Made-up files and mock data only.
 
@@ -128,6 +128,94 @@ test('the Files filters: the search clears, Kind narrows by kind, and From and T
   await page.getByRole('button', { name: 'Clear To', exact: true }).click();
   await expect(warranty).toBeVisible();
   await expect(serials).toBeVisible();
+});
+
+test("a file's details save, and its links go by kind: a category through the category picker, an account through a search", async ({
+  page,
+  api,
+}) => {
+  const everyday = await api.createAccount('Everyday', 0);
+  await api.createAccount('Savings', 0);
+  const groceries = await api.category('Groceries');
+
+  await open(page, '/files');
+  await page.getByLabel('Add files: choose files').setInputFiles([pdf('warranty.pdf')]);
+  await page.getByRole('button', { name: 'Open warranty.pdf' }).click();
+  const dialog = page.getByRole('dialog');
+
+  // The name (shared Input) and description (shared Textarea) save on leaving them; the date
+  // (shared DatePicker, D-07: fillDate) saves as it changes
+  const name = dialog.getByRole('textbox', { name: 'Name', exact: true });
+  await name.fill('fridge warranty.pdf');
+  await name.blur();
+  await fillDate(dialog, 'Date', '2026-03-14');
+  const description = dialog.getByRole('textbox', { name: 'Description', exact: true });
+  await description.fill('Five years, parts and labour');
+  await description.blur();
+  type Listed = {
+    documents: {
+      fileName: string;
+      documentDate: string | null;
+      description: string | null;
+      links: { kind: string; id: string }[];
+    }[];
+  };
+  const stored = async () => (await api.call<Listed>('GET', '/files')).documents[0];
+  await expect
+    .poll(async () => {
+      const { fileName, documentDate, description } = await stored();
+      return { fileName, documentDate, description };
+    })
+    .toEqual({
+      fileName: 'fridge warranty.pdf',
+      documentDate: '2026-03-14',
+      description: 'Five years, parts and labour',
+    });
+
+  const linkTo = dialog.getByRole('group', { name: 'Link to' });
+  const linked = dialog.getByRole('region', { name: 'Linked to' });
+
+  // A category is chosen in the category picker, the one every category choice uses
+  await dialog.getByRole('button', { name: 'Link', exact: true }).click();
+  await linkTo.getByRole('button', { name: 'Category', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Category: Choose a category…', exact: true }).click();
+  await categoryOption(page, 'Groceries', { exact: true }).click();
+  await expect(linked).toContainText('Groceries');
+
+  // An account is searched for in the shared Combobox; picking one links it and closes the picker
+  await dialog.getByRole('button', { name: 'Link', exact: true }).click();
+  await linkTo.getByRole('button', { name: 'Account', exact: true }).click();
+  const account = dialog.getByRole('combobox', { name: 'Choose a account' });
+  await account.fill('Every');
+  await expect(page.getByRole('option', { name: 'Savings' })).toHaveCount(0);
+  await page.getByRole('option', { name: 'Everyday', exact: true }).click();
+  await expect(linked).toContainText('Everyday');
+  await expect(account).toHaveCount(0);
+
+  // Each link went to its own kind (T-03-30): the category as a category, the account as an account
+  await expect
+    .poll(async () => (await stored()).links.map(({ kind, id }) => ({ kind, id })))
+    .toEqual(
+      expect.arrayContaining([
+        { kind: 'category', id: groceries.id },
+        { kind: 'account', id: everyday.id },
+      ]),
+    );
+
+  // A linked category is left out of the picker; a linked account is listed but cannot be chosen
+  await dialog.getByRole('button', { name: 'Link', exact: true }).click();
+  await linkTo.getByRole('button', { name: 'Category', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Category: Choose a category…', exact: true }).click();
+  await expect(categoryOption(page, 'Rent / Mortgage', { exact: true })).toBeVisible();
+  await expect(categoryOption(page, 'Groceries', { exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  await linkTo.getByRole('button', { name: 'Account', exact: true }).click();
+  await dialog.getByRole('combobox', { name: 'Choose a account' }).fill('Every');
+  await expect(page.getByRole('option', { name: 'Everyday', exact: true })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
 });
 
 test('a backup with files brings a deleted file back, contents and all (audit I-6)', async ({
