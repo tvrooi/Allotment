@@ -1,4 +1,4 @@
-import { test, expect, open, isoDay } from './fixtures';
+import { test, expect, open, isoDay, fillDate } from './fixtures';
 
 for (const width of [1400, 390]) {
   test(`advanced filters keep the ledger visible at ${width}px`, async ({ page, api }) => {
@@ -76,10 +76,16 @@ for (const width of [1400, 390]) {
     const custom = page.getByRole('button', { name: 'Custom', exact: true });
     await custom.click();
     await expect(custom).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByLabel('From', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('To', { exact: true })).toBeVisible();
-    await page.getByLabel('From', { exact: true }).fill('2026-11-01');
-    await expect(page.getByLabel('From', { exact: true })).toHaveValue('2026-11-01');
+    // The shared DatePicker: typed segments in a group on desktop, the native date input on
+    // phones, so the field is found by its group or its label and its day read from the URL
+    const field = (name: string) =>
+      width < 768
+        ? page.getByLabel(name, { exact: true })
+        : page.getByRole('group', { name, exact: true });
+    await expect(field('From')).toBeVisible();
+    await expect(field('To')).toBeVisible();
+    await fillDate(page, 'From', '2026-11-01');
+    await expect(page).toHaveURL(/[?&]from=2026-11-01(&|$)/);
     await expect(custom).toHaveAttribute('aria-pressed', 'true');
   });
 }

@@ -1,4 +1,4 @@
-import { test, expect, open, isoDay, thisMonth, categoryOption } from './fixtures';
+import { test, expect, open, isoDay, thisMonth, categoryOption, setToggle } from './fixtures';
 import { UP_TEST_TOKEN } from '../mockUp';
 import { UP_MOCK_PORT } from '../ports';
 import { freshUpWindow } from './upWindow';
@@ -47,7 +47,7 @@ test.describe('not categorised yet', () => {
     await expect(categories.getByRole('checkbox').first()).toHaveAccessibleName(
       'Not categorised yet',
     );
-    await categories.getByRole('checkbox', { name: 'Not categorised yet' }).check();
+    await setToggle(categories.getByRole('checkbox', { name: 'Not categorised yet' }));
 
     const summary = await api.call<{
       uncategorisedSpendingCount: number;
@@ -62,7 +62,7 @@ test.describe('not categorised yet', () => {
     await page.reload();
     await expect(page.getByText('4 transactions', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Filters' }).click();
-    await page.getByRole('checkbox', { name: 'Groceries' }).check();
+    await setToggle(page.getByRole('checkbox', { name: 'Groceries' }));
     await expect(page.getByText('1 transaction', { exact: true })).toBeVisible();
   });
 
