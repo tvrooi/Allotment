@@ -189,9 +189,9 @@ test.describe('register', () => {
     await expect(outflow).toHaveAttribute('inputmode', 'decimal');
     await outflow.fill('100');
     await form.getByRole('button', { name: 'Split transaction' }).click();
-    await form
-      .getByRole('combobox', { name: 'Split 1 category' })
-      .selectOption({ label: 'Groceries' });
+    // Categories open the CategoryPicker on phones too (D-05), not a native list
+    await form.getByRole('button', { name: /^Split 1 category:/ }).click();
+    await categoryOption(form, 'Groceries', { exact: true }).click();
     await form.getByRole('textbox', { name: 'Split 1 amount' }).fill('60,50');
     await form.getByRole('textbox', { name: 'Split 2 amount' }).fill('39.50');
     await expect(form.getByText('Balanced')).toBeVisible();

@@ -41,7 +41,9 @@ async function fillNewTransaction(
     await payee.press('Tab');
   }
   if (fields.category) {
-    await form.getByRole('combobox', { name: 'Category' }).selectOption({ label: fields.category });
+    // The category button opens the searchable picker (D-05)
+    await form.getByRole('button', { name: /^Category:/ }).click();
+    await categoryOption(form, fields.category, { exact: true }).click();
   }
   if (fields.notes) await form.getByRole('textbox', { name: 'Notes' }).fill(fields.notes);
   if (fields.outflow) await form.getByRole('textbox', { name: 'Outflow' }).fill(fields.outflow);
@@ -118,7 +120,8 @@ test.describe('account register', () => {
     const form = newForm(page);
     await form.getByRole('textbox', { name: 'Outflow' }).press('Tab');
     await expect(form.getByRole('textbox', { name: 'Inflow' })).toBeFocused();
-    await expect(form.getByRole('textbox', { name: 'Outflow' })).toHaveValue('12.34');
+    // The shared CurrencyInput formats an amount once it is left
+    await expect(form.getByRole('textbox', { name: 'Outflow' })).toHaveValue('$12.34');
     // Typing an inflow still replaces the outflow
     await page.keyboard.type('5');
     await expect(form.getByRole('textbox', { name: 'Outflow' })).toHaveValue('');
@@ -134,14 +137,12 @@ test.describe('account register', () => {
     await fillNewTransaction(page, { payee: 'Big Box Store', outflow: '100' });
     const form = newForm(page);
     await form.getByRole('button', { name: 'Split transaction' }).click();
-    await form
-      .getByRole('combobox', { name: 'Split 1 category' })
-      .selectOption({ label: 'Groceries' });
+    await form.getByRole('button', { name: /^Split 1 category:/ }).click();
+    await categoryOption(form, 'Groceries', { exact: true }).click();
     await form.getByRole('textbox', { name: 'Split 1 amount' }).fill('60');
     await expect(form.getByText('$40 remaining')).toBeVisible();
-    await form
-      .getByRole('combobox', { name: 'Split 2 category' })
-      .selectOption({ label: 'Rent / Mortgage' });
+    await form.getByRole('button', { name: /^Split 2 category:/ }).click();
+    await categoryOption(form, 'Rent / Mortgage', { exact: true }).click();
     await form.getByRole('textbox', { name: 'Split 2 amount' }).fill('40');
     await expect(form.getByText('Balanced')).toBeVisible();
     await newForm(page).getByRole('button', { name: 'Save' }).click();
