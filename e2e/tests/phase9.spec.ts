@@ -69,7 +69,7 @@ test('hiding a transaction changes reports, not balances', async ({ page, api })
 
   await open(page, '/transactions');
   const panel = await openDetails(page, 'Mock laptop');
-  await panel.getByRole('checkbox', { name: /Hide from reports/ }).check();
+  await setToggle(panel.getByRole('checkbox', { name: /Hide from reports/ }));
   await expect(
     row(page, 'Mock laptop').getByRole('img', { name: 'Hidden from reports' }),
   ).toBeVisible();
