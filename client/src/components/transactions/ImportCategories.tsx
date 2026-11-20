@@ -139,7 +139,8 @@ export function ImportCategories({ uses, groups, choices, onChange }: Props) {
             );
             return (
               <tr key={use.key} className="border-t border-border-light align-top">
-                <td className="px-2 py-1.5 text-xs text-text">
+                {/* A third of a fixed table: a long one-word name wraps instead of running on */}
+                <td className="px-2 py-1.5 text-xs text-text [overflow-wrap:anywhere]">
                   {label}
                   <span className="text-text-tertiary"> · {use.count}</span>
                 </td>
