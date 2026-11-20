@@ -386,6 +386,35 @@ describe('CategorySelectButton', () => {
   });
 });
 
+describe('categoryButtonPickerProps categoryIds (03-10 WR-01)', () => {
+  it('keeps only the given categories, in their groups and order, and drops emptied groups', () => {
+    const picker = categoryButtonPickerProps(
+      { value: null, categoryIds: ['power', 'old', 'groceries'] },
+      GROUPS,
+    );
+    expect(picker.groups.map((g) => [g.name, g.categories.map((c) => c.id)])).toEqual([
+      ['Everyday', ['groceries', 'old']],
+      ['Bills', ['power']],
+    ]);
+    // A screen's own subset is not a picker prop
+    expect('categoryIds' in picker).toBe(false);
+  });
+
+  it('filters the groups prop too, and drops a group with none left', () => {
+    const picker = categoryButtonPickerProps(
+      { value: null, groups: GROUPS, categoryIds: ['rent'] },
+      [],
+    );
+    expect(picker.groups.map((g) => [g.name, g.categories.map((c) => c.id)])).toEqual([
+      ['Bills', ['rent']],
+    ]);
+  });
+
+  it('offers nothing for an empty subset', () => {
+    expect(categoryButtonPickerProps({ value: null, categoryIds: [] }, GROUPS).groups).toEqual([]);
+  });
+});
+
 describe('CreateCategoryForm paused saving (WR-04)', () => {
   const renderForm = (onCreate?: Parameters<typeof CreateCategoryForm>[0]['onCreate']) =>
     renderToStaticMarkup(

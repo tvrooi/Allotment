@@ -1,6 +1,6 @@
 import { parseDate, type CalendarDate } from '@internationalized/date';
 import { ChevronLeft, ChevronRight, CalendarDays, X } from 'lucide-react';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   Button as AriaButton,
   Calendar,
@@ -22,6 +22,7 @@ import { useIsPhone } from '../../hooks/useIsPhone';
 import { usePreferencesStore } from '../../store/preferencesStore';
 import { isIsoDay, todayIso } from '../../utils/calendarDay';
 import { isMonth } from '../../utils/dateRange';
+import { useReportAmountValidity } from './amountValidity';
 import { dateExample, segmentLocale } from './dateSegments';
 import { describedByIds, FieldDescription, FieldErrorText, FieldLines } from './Field';
 import {
@@ -141,13 +142,37 @@ export function DatePicker(props: Props) {
   const isPhone = useIsPhone();
   const format = usePreferencesStore((s) => s.dateFormat);
   const groupRef = useRef<HTMLDivElement>(null);
-  // Set when a required field is left half-typed; a complete date or the next blur re-checks it
+  // Set when the field is left half-typed; a complete date or the next blur re-checks it
   const [halfTyped, setHalfTyped] = useState(false);
+  // The same check as each segment is edited. React Aria gives no value for a half-typed date,
+  // so the caller still holds the last whole one; an enclosing AmountFields learns the field holds
+  // no date and keeps its save unavailable until the date is whole or empty again. The line
+  // above still waits for the field to be left.
+  const [draftHalf, setDraftHalf] = useState(false);
+  const recheckDraft = () => setDraftHalf(isHalfTyped(groupRef.current));
+  // A caller-driven change (Clear, a reset, another payday) re-checks both, so a line named for
+  // a half-typed date does not outlive it
+  useEffect(() => {
+    const half = isHalfTyped(groupRef.current);
+    setDraftHalf(half);
+    if (!half) setHalfTyped(false);
+  }, [value]);
+  useReportAmountValidity(isPhone || !draftHalf);
   const subject = fieldSubject({ errorLabel, label });
   const min = toCalendarDate(minValue);
   const max = toCalendarDate(maxValue);
-  const day = toCalendarDate(value);
-  const incomplete = halfTyped && isRequired && !isPhone;
+  // One CalendarDate per value: React Aria compares it by identity, and a new one on every render
+  // reads as a new value, putting back the last whole date over segments being typed. A pick
+  // (calendar or Today) sets a fresh one, so picking the day already held still refills the
+  // segments when the caller's value does not change. It is keyed on the value string it was made
+  // for, not its own toString(): a stored day that does not round-trip (year 0000 reads as 0001)
+  // would otherwise never match and re-render forever.
+  const [held, setHeld] = useState(() => ({ value, day: toCalendarDate(value) }));
+  if (held.value !== value) setHeld({ value, day: toCalendarDate(value) });
+  const day = held.value === value ? held.day : toCalendarDate(value);
+  const hold = (iso: string) => setHeld({ value: iso, day: toCalendarDate(iso) });
+  // Named whether required or not: a half-typed date holds an enclosing form up either way
+  const incomplete = halfTyped && !isPhone;
   const outOfRange = day !== null && outside(day, min, max);
   // A caller's message always wins; then the half-typed line, the range line, the required line
   const error = errorLine(errorMessage, {
@@ -179,15 +204,22 @@ export function DatePicker(props: Props) {
     <I18nProvider locale={segmentLocale(format)}>
       <AriaDatePicker
         id={id}
-        value={toCalendarDate(value)}
+        value={day}
         // A CalendarDate writes itself as a real YYYY-MM-DD day; a cleared one is null
         onChange={(d) => {
-          if (d) setHalfTyped(false);
+          if (d) {
+            setHalfTyped(false);
+            setDraftHalf(false);
+            hold(d.toString());
+          }
           onChange(d ? d.toString() : '');
         }}
         // Leaving the field is when a half-typed date is named (the "partial" state)
         onFocusChange={(focused) => {
-          if (!focused) setHalfTyped(isHalfTyped(groupRef.current));
+          if (!focused) {
+            setHalfTyped(isHalfTyped(groupRef.current));
+            recheckDraft();
+          }
         }}
         minValue={min ?? undefined}
         maxValue={max ?? undefined}
@@ -209,6 +241,8 @@ export function DatePicker(props: Props) {
         </Label>
         <Group
           ref={groupRef}
+          // A typed or cleared segment has reached the DOM by key-up
+          onKeyUp={recheckDraft}
           isDisabled={isDisabled}
           isReadOnly={isReadOnly}
           className={`${pickerGroupBase} ${pickerGroupWidth} ${fieldSize === 'sm' ? fieldHeights.sm : pickerGroupHeight} ${pickerGroupPadding} ${pickerGroupText}`}
@@ -285,6 +319,8 @@ export function DatePicker(props: Props) {
                     isDisabled={!todayAllowed}
                     onPress={() => {
                       setHalfTyped(false);
+                      setDraftHalf(false);
+                      hold(todayIso());
                       onChange(todayIso());
                       close();
                     }}
