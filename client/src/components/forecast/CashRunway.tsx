@@ -190,13 +190,24 @@ function ScenarioEditor({
   today: string;
   goals: { id: string; name: string }[];
   otherNames: string[];
-  /** The slot bar, told whether every field in this editor holds a value it can save */
-  footer?: (allValid: boolean) => ReactNode;
+  /**
+   * The slot bar, told whether every field in this editor holds a value it can save, and whether
+   * an amount is being typed
+   */
+  footer?: (allValid: boolean, drafting: boolean) => ReactNode;
   onChange: (s: api.ForecastScenarioInput) => void;
 }) {
   // Scenario edits apply live, so a field only passes on values inside the server's caps
   // (scenarioSchema, forecastConfig.ts); while one holds text it can't use, Save waits for it
   const { allValid, report } = useAmountValidity();
+  // An amount applies when its field is left, so until then the scenario doesn't hold it. Save
+  // counts the text being typed as a change: the click that leaves the field (applying the
+  // amount) is then the click that saves, instead of only enabling Save for a second one.
+  const [drafting, setDrafting] = useState(false);
+  const amountDraft = {
+    onTextChange: () => setDrafting(true),
+    onBlur: () => setDrafting(false),
+  };
   const ids = useId();
   const percent = (key: 'spendingPercent' | 'incomePercent', label: string, max: number) => (
     <NumberField
@@ -232,6 +243,7 @@ function ScenarioEditor({
             <CurrencyInput
               id={`${ids}-daily`}
               aria-label={`${scenario.name} spending per day`}
+              {...amountDraft}
               nullable
               placeholder="History"
               value={scenario.dailySpending}
@@ -266,6 +278,7 @@ function ScenarioEditor({
                   <CurrencyInput
                     id={`${ids}-goal-${g.id}`}
                     aria-label={`${scenario.name} contribution to ${g.name}`}
+                    {...amountDraft}
                     nullable
                     placeholder="Plan"
                     value={
@@ -325,6 +338,7 @@ function ScenarioEditor({
                 />
                 <CurrencyInput
                   aria-label="One-off amount (negative for spending)"
+                  {...amountDraft}
                   allowNegative
                   value={o.amount}
                   onChange={(amount) => set({ amount })}
@@ -444,6 +458,7 @@ function ScenarioEditor({
                   />
                   <CurrencyInput
                     aria-label="Extra cost per month"
+                    {...amountDraft}
                     allowNegative
                     value={c.monthlyAmount}
                     onChange={(monthlyAmount) => set({ monthlyAmount })}
@@ -454,7 +469,7 @@ function ScenarioEditor({
           </div>
         </details>
       </AmountFields>
-      {footer?.(allValid)}
+      {footer?.(allValid, drafting)}
     </Card>
   );
 }
@@ -469,6 +484,7 @@ function SaveBar({
   slots,
 }: {
   slot: Slot;
+  /** The scenario differs from its saved copy, or an amount is being typed into it */
   dirty: boolean;
   /** False while a field in the scenario holds text it can't use (out of range, not a number) */
   allValid: boolean;
@@ -1058,10 +1074,10 @@ export function CashRunway() {
                   goals={goalOptions}
                   otherNames={scenarios.filter((_, j) => j !== i).map((x) => x.name)}
                   onChange={(next) => slots.change(slot.uid, next)}
-                  footer={(allValid) => (
+                  footer={(allValid, drafting) => (
                     <SaveBar
                       slot={slot}
-                      dirty={slots.isDirty(slot)}
+                      dirty={drafting || slots.isDirty(slot)}
                       allValid={allValid}
                       canDuplicate={slots.slots.length < MAX_SLOTS}
                       canRemove={slots.slots.length > 1}

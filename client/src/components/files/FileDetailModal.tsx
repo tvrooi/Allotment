@@ -45,6 +45,8 @@ const KIND_NOUNS: Record<LinkKind, string> = {
 };
 /** Linked from their own dialogs on Investments, not chosen here */
 const PICKED_ELSEWHERE = new Set<LinkKind>(['investmentSale', 'investmentIncome']);
+/** "Choose a goal", "Choose an account": the article follows the noun's first sound */
+const choosePrompt = (noun: string) => `Choose ${/^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun}`;
 
 /** Where a link goes in the app */
 function linkTarget(link: FileLink) {
@@ -186,13 +188,15 @@ function AddLink({ doc, onDone }: { doc: StoredDocument; onDone: () => void }) {
           onChange={(id) => id && void add(id)}
           groups={groups}
           categoryIds={categoryIds}
+          // A link needs a category: an "Uncategorised" row would do nothing
+          allowNone={false}
           allowCreate={false}
           includeHidden
         />
       ) : (
         <Combobox
           key={kind}
-          aria-label={`Choose a ${KIND_NOUNS[kind].toLowerCase()}`}
+          aria-label={choosePrompt(KIND_NOUNS[kind].toLowerCase())}
           placeholder="Choose…"
           items={targets}
           value={target}

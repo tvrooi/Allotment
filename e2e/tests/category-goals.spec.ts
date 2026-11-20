@@ -118,15 +118,35 @@ test('pausing a category goal moves money through the shared pickers', async ({ 
   await expect(dialog.getByRole('button', { name: 'Move to category: Groceries' })).toBeVisible();
 
   const amount = dialog.getByRole('textbox', { name: 'Amount to move' });
+  const pause = dialog.getByRole('button', { name: 'Pause', exact: true });
   await typeAmount(amount, '12.5.0');
   await expect(amount).toHaveAttribute('aria-invalid', 'true');
   await expect(dialog.getByText("That isn't an amount.", { exact: false })).toBeVisible();
+  // Text that isn't an amount holds the confirm (the dialog's AmountFields)
+  await expect(pause).toBeDisabled();
   await typeAmount(amount, '300');
   await expect(amount).not.toHaveAttribute('aria-invalid');
   await expect(amount).toHaveValue(/^\$300(\.00)?$/);
-  await expect(dialog.getByRole('status')).toContainText(/\$300(\.00)? moves/);
+  await expect(pause).toBeEnabled();
+  await typeAmount(amount, 'abc');
+  await expect(pause).toBeDisabled();
 
-  await dialog.getByRole('button', { name: 'Pause', exact: true }).click();
+  // Keeping the money removes the field and what held the confirm; choosing the category again
+  // shows the last amount, which confirms (03 review)
+  await dialog.getByRole('button', { name: 'Move to category: Groceries' }).click();
+  await categoryOption(page, /^Keep it in Car Maintenance/).click();
+  await expect(amount).toHaveCount(0);
+  await expect(pause).toBeEnabled();
+  await dialog
+    .getByRole('button', { name: 'Move to category: Keep it in Car Maintenance' })
+    .click();
+  await categoryOption(page, /^Groceries \(.+ available\)$/).click();
+  await expect(amount).toHaveValue(/^\$300(\.00)?$/);
+  await expect(amount).not.toHaveAttribute('aria-invalid');
+  await expect(dialog.getByRole('status')).toContainText(/\$300(\.00)? moves/);
+  await expect(pause).toBeEnabled();
+
+  await pause.click();
   await expect(dialog).toBeHidden();
   const goals = await api.call<{ name: string; status: string; available: number }[]>(
     'GET',
