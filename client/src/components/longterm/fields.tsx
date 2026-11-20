@@ -7,29 +7,6 @@ import { Select } from '../ui/Select';
 import { bpsToInput } from '../../utils/longTerm';
 import type { Escalation, When } from '../../api/longTerm';
 
-/** A labelled input, with an optional hint (for an assumption: the default beside it) */
-export function Field({
-  label,
-  hint,
-  children,
-  className = '',
-}: {
-  label: string;
-  hint?: ReactNode;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <label
-      className={`relative flex min-w-0 flex-col gap-1 text-xs font-medium text-text-secondary ${className}`}
-    >
-      {label}
-      {children}
-      {hint && <span className="font-normal text-text-tertiary">{hint}</span>}
-    </label>
-  );
-}
-
 /**
  * A money amount: the shared CurrencyInput under its label, with an optional hint tied to it.
  * CurrencyInput is not a React Aria input, so the label points at it by id, as other screens do.
