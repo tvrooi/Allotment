@@ -131,6 +131,34 @@ function StorageCard() {
 }
 
 /**
+ * A day picker's day, held here as the search box holds its text, and written to the URL by the
+ * caller. The DatePicker needs its value back in the same render it reports a day: read from the
+ * URL, which catches up a render later, a day typed one figure at a time lost its second. A URL
+ * day the page didn't write (Back, Forward, the Files link) replaces the held one, so the field
+ * never shows a day the list no longer uses.
+ */
+function useUrlHeldDay(urlDay: string) {
+  const [day, setDay] = useState(urlDay);
+  // Days written and not yet seen in the URL, oldest first
+  const pending = useRef<string[]>([]);
+  useEffect(() => {
+    const at = pending.current.indexOf(urlDay);
+    if (at >= 0) {
+      pending.current.splice(0, at + 1);
+      return;
+    }
+    pending.current = [];
+    setDay(urlDay);
+  }, [urlDay]);
+  const hold = (next: string) => {
+    setDay(next);
+    // Writing the day the URL will hold anyway changes nothing there, so nothing waits for it
+    if (next !== (pending.current.at(-1) ?? urlDay)) pending.current.push(next);
+  };
+  return [day, hold] as const;
+}
+
+/**
  * Files: every document kept with the budget (bills, warranties, policies, receipts), each linked
  * to any number of transactions, categories, goals and accounts. URL state: q, view, tag, kind,
  * from, to, and file (the one open).
@@ -144,11 +172,8 @@ export default function FilesPage() {
   const to = params.get('to') ?? '';
   const openId = params.get('file');
   const [search, setSearch] = useState(params.get('q') ?? '');
-  // The day pickers hold their own days, as the search box holds its text, and write them to
-  // the URL. The DatePicker needs its value back in the same render it reports a day: read from
-  // the URL, which catches up a render later, a day typed one figure at a time lost its second.
-  const [fromDay, setFromDay] = useState(from);
-  const [toDay, setToDay] = useState(to);
+  const [fromDay, setFromDay] = useUrlHeldDay(from);
+  const [toDay, setToDay] = useUrlHeldDay(to);
   const q = useDebounce(search.trim(), 250);
   const { data: tags = [] } = useTags();
 

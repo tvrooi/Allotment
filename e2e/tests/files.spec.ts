@@ -130,6 +130,32 @@ test('the Files filters: the search clears, Kind narrows by kind, and From and T
   await expect(serials).toBeVisible();
 });
 
+// A day picked and then undone by Back: the From field follows the URL, as the list does, and
+// To's earliest day goes with it (03 review)
+test('Back after picking a From day empties the field and shows every file again', async ({
+  page,
+}) => {
+  await open(page, '/files');
+  await page.getByLabel('Add files: choose files').setInputFiles([pdf('warranty.pdf')]);
+  const warranty = page.getByRole('button', { name: 'Open warranty.pdf' });
+  await expect(warranty).toBeVisible();
+
+  await fillDate(page, 'From', '2099-12-05');
+  await expect(page).toHaveURL(/from=2099-12-05/);
+  await expect(page.getByText('No files match.')).toBeVisible();
+
+  await page.goBack();
+  await expect(page).not.toHaveURL(/from=/);
+  await expect(warranty).toBeVisible();
+  const from = page.getByRole('group', { name: 'From', exact: true });
+  await expect(from.getByRole('spinbutton')).toHaveCount(3);
+  await expect(from.locator('[role="spinbutton"]:not([data-placeholder])')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Clear From', exact: true })).toHaveCount(0);
+  // To no longer starts at the day that went
+  await fillDate(page, 'To', '2099-12-01');
+  await expect(page.getByText(/Enter a date on or after/)).toHaveCount(0);
+});
+
 test("a file's details save, and its links go by kind: a category through the category picker, an account through a search", async ({
   page,
   api,
