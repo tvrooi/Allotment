@@ -15,6 +15,9 @@ import { EmptyState } from '../ui/EmptyState';
 import { Button, ButtonLink } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Input, Select } from '../ui/Input';
+import { AmountFields, useAmountValidity } from '../ui/amountValidity';
+import { NumberField } from '../ui/NumberField';
+import { percentRangeMessage } from '../ui/fieldMessages';
 import { StatCardRow } from '../reports/ChartHelpers';
 import { FillChart } from '../charts/FillChart';
 import { LegendKey } from '../charts/ChartLegend';
@@ -32,6 +35,7 @@ import {
 } from '../../utils/currency';
 import { formatDay } from '../../utils/dates';
 import { downloadCsv } from '../../utils/exportCsv';
+import { bpsToInput, inputToBps } from '../../utils/longTerm';
 import { onTabListKeyDown } from '../ui/tabList';
 import { addDaysIso, todayIso } from '../../utils/calendarDay';
 
@@ -172,249 +176,131 @@ function ScenarioEditor({
   today: string;
   goals: { id: string; name: string }[];
   otherNames: string[];
-  footer?: ReactNode;
+  /** The slot bar, told whether every field in this editor holds a value it can save */
+  footer?: (allValid: boolean) => ReactNode;
   onChange: (s: api.ForecastScenarioInput) => void;
 }) {
+  // Scenario edits apply live, so a field only passes on values inside the server's caps
+  // (scenarioSchema, forecastConfig.ts); while one holds text it can't use, Save waits for it
+  const { allValid, report } = useAmountValidity();
   const percent = (key: 'spendingPercent' | 'incomePercent', label: string, max: number) => (
-    <label className={field}>
-      {label}
-      <Input
-        type="number"
-        min={0}
-        max={max}
-        value={scenario[key]}
-        onChange={(e) =>
-          onChange({ ...scenario, [key]: Math.min(max, Math.max(0, Math.round(+e.target.value))) })
-        }
-      />
-    </label>
+    <NumberField
+      label={label}
+      value={scenario[key]}
+      min={0}
+      max={max}
+      onChange={(n) => {
+        if (n !== null) onChange({ ...scenario, [key]: n });
+      }}
+    />
   );
   return (
     <Card padding="sm">
-      <div className="text-sm text-text mb-2 flex items-center gap-2">
-        <span
-          className="w-2.5 h-2.5 rounded-full shrink-0"
-          style={{ backgroundColor: color }}
-          aria-hidden
-        />
-        <NameInput
-          name={scenario.name}
-          otherNames={otherNames}
-          onChange={(name) => onChange({ ...scenario, name })}
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        {percent('spendingPercent', 'Variable spending %', 500)}
-        {percent('incomePercent', 'Income %', 200)}
-        <label className={field}>
-          Spending per day
-          <AmountInput
-            label={`${scenario.name} spending per day`}
-            allowEmpty
-            value={scenario.dailySpending}
-            onChange={(n) => onChange({ ...scenario, dailySpending: n })}
+      <AmountFields report={report}>
+        <div className="text-sm text-text mb-2 flex items-center gap-2">
+          <span
+            className="w-2.5 h-2.5 rounded-full shrink-0"
+            style={{ backgroundColor: color }}
+            aria-hidden
           />
-        </label>
-        <label className={field}>
-          Goal growth % a year
-          <Input
-            type="number"
-            step="0.1"
+          <NameInput
+            name={scenario.name}
+            otherNames={otherNames}
+            onChange={(name) => onChange({ ...scenario, name })}
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {percent('spendingPercent', 'Variable spending %', 500)}
+          {percent('incomePercent', 'Income %', 200)}
+          <label className={field}>
+            Spending per day
+            <AmountInput
+              label={`${scenario.name} spending per day`}
+              allowEmpty
+              value={scenario.dailySpending}
+              onChange={(n) => onChange({ ...scenario, dailySpending: n })}
+            />
+          </label>
+          <NumberField
+            label="Goal growth % a year"
+            value={Number(bpsToInput(scenario.annualReturnBasisPoints))}
             min={-100}
             max={50}
-            value={scenario.annualReturnBasisPoints / 100}
-            onChange={(e) =>
-              onChange({
-                ...scenario,
-                annualReturnBasisPoints: Math.min(
-                  5000,
-                  Math.max(-10000, Math.round(+e.target.value * 100)),
-                ),
-              })
-            }
+            allowDecimal
+            // Basis points are hundredths of a percent, so 5.555 is acknowledged as 5.56
+            precision={2}
+            errorMessage={percentRangeMessage(-100, 50)}
+            onChange={(n) => {
+              // toFixed, not String: String(0.0000001) is "1e-7", which inputToBps refuses
+              const bps = n === null ? null : inputToBps(n.toFixed(2));
+              if (bps !== null) onChange({ ...scenario, annualReturnBasisPoints: bps });
+            }}
           />
-        </label>
-      </div>
-      {goals.length > 0 && (
-        <details className="mt-3">
-          <summary className="text-xs text-text-secondary cursor-pointer">
-            Goal contributions per pay
-          </summary>
-          <div className="grid grid-cols-2 gap-2 mt-2">
-            {goals.map((g) => (
-              <label key={g.id} className={field}>
-                {g.name}
-                <AmountInput
-                  label={`${scenario.name} contribution to ${g.name}`}
-                  allowEmpty
-                  placeholder="Plan"
-                  value={
-                    scenario.goalContributions.find((c) => c.goalId === g.id)?.amountPerPay ?? null
-                  }
-                  onChange={(n) =>
-                    onChange({
-                      ...scenario,
-                      goalContributions: [
-                        ...scenario.goalContributions.filter((c) => c.goalId !== g.id),
-                        ...(n === null ? [] : [{ goalId: g.id, amountPerPay: Math.max(0, n) }]),
-                      ],
-                    })
-                  }
-                />
-              </label>
-            ))}
-          </div>
-        </details>
-      )}
-      <div className="mt-3 space-y-2">
-        {scenario.oneOffs.map((o, i) => {
-          const set = (patch: Partial<typeof o>) =>
-            onChange({
-              ...scenario,
-              oneOffs: scenario.oneOffs.map((x, j) => (j === i ? { ...x, ...patch } : x)),
-            });
-          return (
-            <div key={i} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-1 items-center">
-              <Input
-                aria-label="One-off description"
-                value={o.description}
-                onChange={(e) => set({ description: e.target.value })}
-              />
-              <Input
-                aria-label="One-off date"
-                type="date"
-                min={today}
-                value={o.date}
-                onChange={(e) => set({ date: e.target.value })}
-              />
-              <AmountInput
-                label="One-off amount (negative for spending)"
-                value={o.amount}
-                onChange={(n) => set({ amount: n ?? 0 })}
-              />
-              <button
-                type="button"
-                aria-label="Remove one-off"
-                className="p-1 text-text-tertiary hover:text-negative"
-                onClick={() =>
-                  onChange({ ...scenario, oneOffs: scenario.oneOffs.filter((_, j) => j !== i) })
-                }
-              >
-                <Trash2 size={14} />
-              </button>
+        </div>
+        {goals.length > 0 && (
+          <details className="mt-3">
+            <summary className="text-xs text-text-secondary cursor-pointer">
+              Goal contributions per pay
+            </summary>
+            <div className="grid grid-cols-2 gap-2 mt-2">
+              {goals.map((g) => (
+                <label key={g.id} className={field}>
+                  {g.name}
+                  <AmountInput
+                    label={`${scenario.name} contribution to ${g.name}`}
+                    allowEmpty
+                    placeholder="Plan"
+                    value={
+                      scenario.goalContributions.find((c) => c.goalId === g.id)?.amountPerPay ??
+                      null
+                    }
+                    onChange={(n) =>
+                      onChange({
+                        ...scenario,
+                        goalContributions: [
+                          ...scenario.goalContributions.filter((c) => c.goalId !== g.id),
+                          ...(n === null ? [] : [{ goalId: g.id, amountPerPay: Math.max(0, n) }]),
+                        ],
+                      })
+                    }
+                  />
+                </label>
+              ))}
             </div>
-          );
-        })}
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() =>
-            onChange({
-              ...scenario,
-              oneOffs: [
-                ...scenario.oneOffs,
-                { date: today, amount: -10000, description: 'One-off' },
-              ],
-            })
-          }
-        >
-          <Plus size={14} /> One-off amount
-        </Button>
-      </div>
-      <details
-        className="mt-3"
-        open={scenario.incomePauses.length + scenario.costChanges.length > 0}
-      >
-        <summary className="text-xs text-text-secondary cursor-pointer">Life events</summary>
-        <div className="mt-2 space-y-2">
-          <div className="flex flex-wrap gap-1">
-            {TEMPLATES.map((t) => (
-              <Button
-                key={t.label}
-                size="sm"
-                variant="secondary"
-                onClick={() => onChange(t.apply(scenario, today))}
-              >
-                {t.label}
-              </Button>
-            ))}
-          </div>
-          {scenario.incomePauses.map((p, i) => {
-            const set = (patch: Partial<typeof p>) =>
+          </details>
+        )}
+        <div className="mt-3 space-y-2">
+          {scenario.oneOffs.map((o, i) => {
+            const set = (patch: Partial<typeof o>) =>
               onChange({
                 ...scenario,
-                incomePauses: scenario.incomePauses.map((x, j) =>
-                  j === i ? { ...x, ...patch } : x,
-                ),
-              });
-            return (
-              <div
-                key={i}
-                className="grid grid-cols-[auto_1fr_1fr_auto] gap-1 items-center text-xs"
-              >
-                <span className="text-text-secondary">No income</span>
-                <Input
-                  aria-label="No income from"
-                  type="date"
-                  value={p.from}
-                  onChange={(e) => set({ from: e.target.value })}
-                />
-                <Input
-                  aria-label="No income until"
-                  type="date"
-                  value={p.to}
-                  onChange={(e) => set({ to: e.target.value })}
-                />
-                <button
-                  type="button"
-                  aria-label="Remove income pause"
-                  className="p-1 text-text-tertiary hover:text-negative"
-                  onClick={() =>
-                    onChange({
-                      ...scenario,
-                      incomePauses: scenario.incomePauses.filter((_, j) => j !== i),
-                    })
-                  }
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            );
-          })}
-          {scenario.costChanges.map((c, i) => {
-            const set = (patch: Partial<typeof c>) =>
-              onChange({
-                ...scenario,
-                costChanges: scenario.costChanges.map((x, j) => (j === i ? { ...x, ...patch } : x)),
+                oneOffs: scenario.oneOffs.map((x, j) => (j === i ? { ...x, ...patch } : x)),
               });
             return (
               <div key={i} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-1 items-center">
                 <Input
-                  aria-label="Cost change description"
-                  value={c.description}
+                  aria-label="One-off description"
+                  value={o.description}
                   onChange={(e) => set({ description: e.target.value })}
                 />
                 <Input
-                  aria-label="Cost change from"
+                  aria-label="One-off date"
                   type="date"
                   min={today}
-                  value={c.from}
-                  onChange={(e) => set({ from: e.target.value })}
+                  value={o.date}
+                  onChange={(e) => set({ date: e.target.value })}
                 />
                 <AmountInput
-                  label="Extra cost per month"
-                  value={c.monthlyAmount}
-                  onChange={(n) => set({ monthlyAmount: n ?? 0 })}
+                  label="One-off amount (negative for spending)"
+                  value={o.amount}
+                  onChange={(n) => set({ amount: n ?? 0 })}
                 />
                 <button
                   type="button"
-                  aria-label="Remove cost change"
+                  aria-label="Remove one-off"
                   className="p-1 text-text-tertiary hover:text-negative"
                   onClick={() =>
-                    onChange({
-                      ...scenario,
-                      costChanges: scenario.costChanges.filter((_, j) => j !== i),
-                    })
+                    onChange({ ...scenario, oneOffs: scenario.oneOffs.filter((_, j) => j !== i) })
                   }
                 >
                   <Trash2 size={14} />
@@ -422,9 +308,129 @@ function ScenarioEditor({
               </div>
             );
           })}
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() =>
+              onChange({
+                ...scenario,
+                oneOffs: [
+                  ...scenario.oneOffs,
+                  { date: today, amount: -10000, description: 'One-off' },
+                ],
+              })
+            }
+          >
+            <Plus size={14} /> One-off amount
+          </Button>
         </div>
-      </details>
-      {footer}
+        <details
+          className="mt-3"
+          open={scenario.incomePauses.length + scenario.costChanges.length > 0}
+        >
+          <summary className="text-xs text-text-secondary cursor-pointer">Life events</summary>
+          <div className="mt-2 space-y-2">
+            <div className="flex flex-wrap gap-1">
+              {TEMPLATES.map((t) => (
+                <Button
+                  key={t.label}
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => onChange(t.apply(scenario, today))}
+                >
+                  {t.label}
+                </Button>
+              ))}
+            </div>
+            {scenario.incomePauses.map((p, i) => {
+              const set = (patch: Partial<typeof p>) =>
+                onChange({
+                  ...scenario,
+                  incomePauses: scenario.incomePauses.map((x, j) =>
+                    j === i ? { ...x, ...patch } : x,
+                  ),
+                });
+              return (
+                <div
+                  key={i}
+                  className="grid grid-cols-[auto_1fr_1fr_auto] gap-1 items-center text-xs"
+                >
+                  <span className="text-text-secondary">No income</span>
+                  <Input
+                    aria-label="No income from"
+                    type="date"
+                    value={p.from}
+                    onChange={(e) => set({ from: e.target.value })}
+                  />
+                  <Input
+                    aria-label="No income until"
+                    type="date"
+                    value={p.to}
+                    onChange={(e) => set({ to: e.target.value })}
+                  />
+                  <button
+                    type="button"
+                    aria-label="Remove income pause"
+                    className="p-1 text-text-tertiary hover:text-negative"
+                    onClick={() =>
+                      onChange({
+                        ...scenario,
+                        incomePauses: scenario.incomePauses.filter((_, j) => j !== i),
+                      })
+                    }
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              );
+            })}
+            {scenario.costChanges.map((c, i) => {
+              const set = (patch: Partial<typeof c>) =>
+                onChange({
+                  ...scenario,
+                  costChanges: scenario.costChanges.map((x, j) =>
+                    j === i ? { ...x, ...patch } : x,
+                  ),
+                });
+              return (
+                <div key={i} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-1 items-center">
+                  <Input
+                    aria-label="Cost change description"
+                    value={c.description}
+                    onChange={(e) => set({ description: e.target.value })}
+                  />
+                  <Input
+                    aria-label="Cost change from"
+                    type="date"
+                    min={today}
+                    value={c.from}
+                    onChange={(e) => set({ from: e.target.value })}
+                  />
+                  <AmountInput
+                    label="Extra cost per month"
+                    value={c.monthlyAmount}
+                    onChange={(n) => set({ monthlyAmount: n ?? 0 })}
+                  />
+                  <button
+                    type="button"
+                    aria-label="Remove cost change"
+                    className="p-1 text-text-tertiary hover:text-negative"
+                    onClick={() =>
+                      onChange({
+                        ...scenario,
+                        costChanges: scenario.costChanges.filter((_, j) => j !== i),
+                      })
+                    }
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </details>
+      </AmountFields>
+      {footer?.(allValid)}
     </Card>
   );
 }
@@ -433,12 +439,15 @@ function ScenarioEditor({
 function SaveBar({
   slot,
   dirty,
+  allValid,
   canDuplicate,
   canRemove,
   slots,
 }: {
   slot: Slot;
   dirty: boolean;
+  /** False while a field in the scenario holds text it can't use (out of range, not a number) */
+  allValid: boolean;
   canDuplicate: boolean;
   canRemove: boolean;
   slots: ReturnType<typeof useScenarioSlots>;
@@ -459,7 +468,12 @@ function SaveBar({
                 Use theirs
               </Button>
             )}
-            <Button size="sm" variant="secondary" onClick={() => slots.keepMine(slot)}>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!allValid}
+              onClick={() => slots.keepMine(slot)}
+            >
               {slot.theirs ? 'Keep mine' : 'Save as new'}
             </Button>
           </div>
@@ -477,7 +491,7 @@ function SaveBar({
         <Button
           size="sm"
           variant={slot.saved && dirty ? 'primary' : 'secondary'}
-          disabled={!dirty || slot.theirs !== undefined}
+          disabled={!dirty || !allValid || slot.theirs !== undefined}
           aria-label={`Save ${name}`}
           onClick={() => slots.save(slot)}
         >
@@ -1035,15 +1049,16 @@ export function CashRunway() {
                   goals={goalOptions}
                   otherNames={scenarios.filter((_, j) => j !== i).map((x) => x.name)}
                   onChange={(next) => slots.change(slot.uid, next)}
-                  footer={
+                  footer={(allValid) => (
                     <SaveBar
                       slot={slot}
                       dirty={slots.isDirty(slot)}
+                      allValid={allValid}
                       canDuplicate={slots.slots.length < MAX_SLOTS}
                       canRemove={slots.slots.length > 1}
                       slots={slots}
                     />
-                  }
+                  )}
                 />
               ))}
             </div>
