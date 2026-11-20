@@ -5,16 +5,16 @@ milestone_name: Redesign finish
 current_phase: 03
 current_phase_name: Screens on shared controls
 status: executing
-stopped_at: Completed 03-16-PLAN.md
-last_updated: "2026-11-20T08:45:03.576Z"
-last_activity: 2026-11-17
+stopped_at: "Completed 03-23-PLAN.md (PR #279 open, CI green, not merged)"
+last_updated: "2026-11-20T19:14:11.269Z"
+last_activity: 2026-11-21
 last_activity_desc: Phase 02 execution started
-state_head: 91bc93e96285d6a97e7361d764bbd730cd667abc
+state_head: 21a99a94914fc869bde2d23d8d141d701e08d406
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 72
-  completed_plans: 46
+  completed_plans: 54
 ---
 
 # Project State
@@ -28,8 +28,8 @@ See: .planning/PROJECT.md (updated 2026-11-14)
 
 ## Current Position
 Phase: 03 (Screens on shared controls) — EXECUTING
-Plan: 24 of 25 (03-23, the G3 pull request, is next)
-Status: Executing
+Plan: 25 of 25 (03-23, the G3 pull request, is next)
+Status: Ready to execute
 Last activity: 2026-11-21 — G3 screen plans 03-17 to 03-22 and 03-25 merged and reviewed (one round), fixes verified
 Last activity: 2026-11-17 — Phase 02 execution started
 
@@ -69,6 +69,7 @@ Branch: `redesign` at 0.2.0-up.173, ahead of `main`; latest tag v0.2.0-up.153; u
 | Phase 01 P08 | 17min | 2 tasks | 0 files |
 | Phase 01 P09 | 29 min | 3 tasks | 8 files |
 | Phase 03 P16 | 35min | 2 tasks | 1 files |
+| Phase 03 P23 | 35min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -105,6 +106,7 @@ Decisions are logged in PROJECT.md Key Decisions (`<decisions>` block). Recent o
 
 - [Phase 01]: Owner approved the visual checks on 15 Nov 2026 (32 screenshots, plant on hover colour, live bloom in the demo at 127.0.0.1:5199). Verification gaps WR-01 (GoalPlant bloom on mount) and WR-04 (lowercase 'fully budgeted', case-sensitive terms rule) to be fixed: owner chose gap closure
 - [Phase 01]: 01-09: ran inline in wt-f (dispatcher accepts only worktree-agent-* writers; plan D-07 forbids a new worktree); e2e amount edits use typeAmount — Owner choice at the Herdr dispatch checkpoint
+- [Phase 03]: 03-23: G3 ships as 0.2.0-up.177 in PR #279 (feat/wave-g3-screens into redesign); the DatePicker late-value reset is a HANDOVER-UI trap and a PR finding, not a source change
 
 ### Pending Todos
 
@@ -138,6 +140,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-20T08:45:03.305Z
-Stopped at: Completed 03-16-PLAN.md
+Last session: 2026-11-20T19:14:10.994Z
+Stopped at: Completed 03-23-PLAN.md (PR #279 open, CI green, not merged)
 Resume file: None

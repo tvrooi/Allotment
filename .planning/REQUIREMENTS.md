@@ -34,7 +34,7 @@ route, allowlist, `/api/assistant/do` or MCP change.
 ### Wave G: screens move onto the set (#267 G2, G3)
 
 - [ ] **WAVG-05**: On desktop, Transactions, Accounts, Budget, Payees, Rules and Recurring use only the shared controls, with no behaviour change and every changed e2e selector explained in the PR (G2).
-- [ ] **WAVG-06**: On desktop, Goals, Forecast, Investments, Reports, Files and the import and export dialogs use only the shared controls, with no behaviour change and every changed e2e selector explained in the PR (G3).
+- [x] **WAVG-06**: On desktop, Goals, Forecast, Investments, Reports, Files and the import and export dialogs use only the shared controls, with no behaviour change and every changed e2e selector explained in the PR (G3).
 
 ### Wave G: remaining screens and the guard (#267 G4, G5)
 
@@ -181,7 +181,7 @@ Acknowledged, not in the current roadmap. The owner placed these after milestone
 | WAVG-03 | Phase 2 | Pending |
 | WAVG-04 | Phase 2 | Pending |
 | WAVG-05 | Phase 3 | Pending |
-| WAVG-06 | Phase 3 | Pending |
+| WAVG-06 | Phase 3 | Complete |
 | WAVG-07 | Phase 4 | Pending |
 | WAVG-08 | Phase 4 | Pending |
 | WAVG-09 | Phase 4 | Pending |
