@@ -58,6 +58,10 @@ test('imports the categories in a YNAB-style CSV and shows what came in', async 
   // The group is the shared Combobox: its input shows the chosen group's text
   const rentGroup = dialog.getByRole('combobox', { name: 'Group for Bills: Landlord Fees' });
   await expect(rentGroup).toHaveValue('New group “Bills”');
+  // Emptying the group's text is not a choice: on leaving the field its group is back
+  await rentGroup.fill('');
+  await rentGroup.blur();
+  await expect(rentGroup).toHaveValue('New group “Bills”');
   // Choosing in the list changes only the plan: the new category waits for the import
   await rent.click();
   await dialog.getByRole('option', { name: 'Uncategorised' }).click();
@@ -188,6 +192,56 @@ test('imports a YNAB register with several accounts, from the welcome page', asy
   );
   // Income filed under Ready to Assign is not a category to budget
   expect(txs.find((t) => t.payeeName === 'Employer')!.categoryId).toBeNull();
+});
+
+test('a YNAB account can be added to an existing account instead of a new one', async ({
+  page,
+  api,
+}) => {
+  const old = await api.createAccount('Old Everyday', 0);
+  await open(page, '/settings?tab=data');
+  await page.getByRole('button', { name: 'From YNAB…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Import from YNAB' });
+  const header =
+    'Account,Flag,Date,Payee,Category Group/Category,Category Group,Category,Memo,Outflow,Inflow,Cleared\n';
+  // Days after the 12th, so the file reads only as day/month
+  let start = -40;
+  while (!/-(1[3-9]|2[0-7])$/.test(isoDay(start))) start--;
+  const d1 = dmy(isoDay(start));
+  const file =
+    header +
+    `Everyday,,${d1},Coles,Food & Dining: Groceries,Food & Dining,Groceries,,$12.00,$0.00,Cleared\n` +
+    `Everyday,,${d1},Shell,Transport: Fuel,Transport,Fuel,,$30.00,$0.00,Cleared\n` +
+    `Savings,,${d1},Interest,Income: Interest,Income,Interest,,$0.00,$1.25,Cleared\n`;
+  await dialog
+    .getByLabel('YNAB register file')
+    .setInputFiles({ name: 'Register.csv', mimeType: 'text/csv', buffer: Buffer.from(file) });
+  await expect(dialog).toContainText('3 transactions in 2 accounts');
+
+  const everyday = dialog.getByRole('combobox', { name: 'Allotment account for Everyday' });
+  await expect(everyday).toHaveValue('Create a new account');
+  // Emptying the text is not a choice: on leaving the field the account is back
+  await everyday.fill('');
+  await everyday.blur();
+  await expect(everyday).toHaveValue('Create a new account');
+  // The list opens on typing; "Add to …" puts the file's account into an existing one
+  // (its list is a popover outside the dialog)
+  await everyday.fill('Old');
+  await page.getByRole('option', { name: 'Add to Old Everyday' }).click();
+  await expect(everyday).toHaveValue('Add to Old Everyday');
+  await expect(dialog.getByRole('textbox', { name: 'Name for Everyday' })).toHaveCount(0);
+  await expect(dialog.getByRole('textbox', { name: 'Name for Savings' })).toHaveValue('Savings');
+
+  await dialog.getByRole('button', { name: 'Import 3 transactions' }).click();
+  await expect(dialog).toContainText('Everyday: 2 imported');
+  await expect(dialog).toContainText('Savings: 1 imported');
+
+  // No new "Everyday": its rows are in the existing account, and Savings is a new one
+  const accounts = await api.accounts();
+  expect(accounts.map((a) => a.name).sort()).toEqual(['Old Everyday', 'Savings']);
+  const rows = await api.transactions(`?account_id=${old.id}&from=2000-01-01`);
+  expect(rows.map((t) => t.payeeName).sort()).toEqual(['Coles', 'Shell']);
+  expect(await api.balance(old.id)).toBe(-4_200);
 });
 
 test('links Up to an account that already has history, from a cut-over date', async ({
