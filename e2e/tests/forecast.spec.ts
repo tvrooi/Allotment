@@ -270,6 +270,60 @@ test('one click on Save saves an amount still being typed in a saved scenario', 
   await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible();
 });
 
+// A scenario's dates are required. A part-emptied date holds Save (the DatePicker's half-typed
+// check); emptying its last part puts back the date the scenario keeps, so the field never looks
+// empty while the forecast still uses a date (03 review)
+test('an emptied scenario date holds Save, then shows the date the scenario keeps', async ({
+  page,
+  api,
+}) => {
+  await api.createAccount('Runway cash', 500_000);
+  const sent = sentScenarios(page);
+  await open(page, '/forecast?tab=cash');
+  const save = page.getByRole('button', { name: 'Save Base', exact: true });
+  await page.getByRole('button', { name: 'One-off amount' }).first().click();
+  await expect(save).toBeEnabled();
+
+  // A day of one figure (the 5th of next month) empties with one Backspace, setting no date on
+  // the way; with the day empty there is no whole date, so emptying the rest sets none either
+  const next = new Date();
+  next.setDate(1);
+  next.setMonth(next.getMonth() + 1);
+  const month = String(next.getMonth() + 1).padStart(2, '0');
+  const fifth = `${next.getFullYear()}-${month}-05`;
+  await fillDate(page, 'One-off date', fifth);
+  await expect.poll(() => sent.some((s) => s.oneOffs?.some((o) => o.date === fifth))).toBe(true);
+  const date = page.getByRole('group', { name: 'One-off date', exact: true });
+  const empty = async (type: 'day' | 'month') => {
+    const segment = date.locator(`[data-type="${type}"]`);
+    await segment.click();
+    await expect(segment).toBeFocused();
+    for (let i = 0; i < 2; i++) await page.keyboard.press('Backspace');
+    await expect(segment).toHaveAttribute('data-placeholder');
+  };
+  await empty('day');
+  await expect(save).toBeDisabled();
+  await empty('month');
+  await expect(save).toBeDisabled();
+  const year = date.locator('[data-type="year"]');
+  await year.click();
+  await expect(year).toBeFocused();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace');
+
+  // Every part empty: the field shows the date the scenario kept, and Save is back
+  await expect(date.locator('[data-type="day"]')).toHaveAttribute('aria-valuenow', '5');
+  await expect(date.locator('[data-type="month"]')).toHaveAttribute(
+    'aria-valuenow',
+    String(next.getMonth() + 1),
+  );
+  await expect(year).toHaveAttribute('aria-valuenow', String(next.getFullYear()));
+  await expect(save).toBeEnabled();
+  // No forecast went out without a whole date
+  expect(
+    sent.flatMap((s) => s.oneOffs ?? []).filter((o) => !/^\d{4}-\d{2}-\d{2}$/.test(o.date)),
+  ).toEqual([]);
+});
+
 for (const width of [1280, 390])
   test('Wave D: empty state at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
