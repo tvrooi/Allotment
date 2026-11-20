@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-11-14)
 **Current focus:** Phase 02 — Shared form controls
 
 ## Current Position
-
-Phase: 03 (Screens on shared controls) — READY TO EXECUTE
-Plan: 5 of 20
-Status: Ready to execute
+Phase: 03 (Screens on shared controls) — EXECUTING
+Plan: 24 of 25 (03-23, the G3 pull request, is next)
+Status: Executing
+Last activity: 2026-11-21 — G3 screen plans 03-17 to 03-22 and 03-25 merged and reviewed (one round), fixes verified
 Last activity: 2026-11-17 — Phase 02 execution started
 
 Progress: [███░░░░░░░] 25%
