@@ -117,7 +117,7 @@ New tests (not selector changes):
   - **Failing-first RED run** (unmodified TransactionFormRow): `npm --prefix e2e test -- --project=desktop tests/transactions.spec.ts -g "tabbing past the inflow|…"` failed at `transactions.spec.ts:125` (`Expected: "$12.34"`, `Received: "12.34"`). GREEN: the same test passes now.
 - **Unreadable amount line:** each CurrencyInput shows its own "That isn't an amount…" alert under itself when left. Before, one shared line sat under the amount row. The row still won't save while any amount is unreadable (`transactions.spec.ts` "never saves text that isn't an amount as 0" passes unchanged).
 - **Minus signs:** with `allowNegative` on every amount, the old readings hold. A negative outflow is money in. A negative inflow saves 0, as before. A negative split part is left out of the split but counted in "remaining", as before. These are quirks of the old code, kept on purpose (D-15). See Findings.
-- **Half-typed date in the form row:** a date left half-typed now shows "Enter the full date…", and Save does nothing until the date is whole or valid. Before, the native field gave `''` and the row sent an empty date.
+- **Half-typed date in the form row:** a date left half-typed now shows "Enter the full date…", and Save does nothing until the date is whole. A fully cleared date still passes and sends `date: ''`, as the old native field did (review IN-02; unchanged under D-15).
 - **Detail panel date, pick (D-07 fix, not a new behaviour):** a calendar or Today pick saves at once.
   - **RED run 1, old code:** the test fails at `transactions.spec.ts:249` (no "Choose from a calendar" button on the native date input; 30 s timeout).
   - **RED run 2, DatePicker with the old blur-only save (the naive port):** `Expected: "2026-11-20"`, `Received: "2026-11-19"` at `:251`. Today's pick never saved, because focus returns to the field and no blur follows (Pitfall 2).
@@ -174,6 +174,16 @@ None.
 ## Next Phase Readiness
 
 After 03-24 (filters, marks), Transactions uses no CategorySelect. CategorySelect.tsx stays for Payment plans (WAVG-10). 03-15 runs the whole phone project.
+
+## Review (one round, Claude Opus; fixed by the orchestrator on redesign)
+
+- **WR-01 fixed:** the detail panel marked a picked day as sent before the server took it, so a failed save could not be retried and the field kept showing the unsaved day. A failed save now puts the field back on the saved day and clears the mark. Failing-first e2e: "a picked day whose save failed is sent again when picked again".
+- **WR-02 fixed:** the "every other open account" transfer list is one helper, `transferTargets` (`client/src/utils/addTransaction.ts`, unit-tested), used by CategorySelect, TransactionFormRow, TransactionDetailPanel and TransactionTable.
+- **IN-01 (deviation):** a typed date in the panel saves when the field is left, not as soon as it is whole, because React Aria reports years 0002, 0020 and 0202 as whole days while typing. Closing the panel with Escape right after typing relies on the browser firing blur on a removed node, as the payee field already does.
+- **IN-02:** recorded above under Behaviour changes. A cleared form-row date still sends `''`, as before.
+- **IN-03 fixed:** recover.spec.ts now checks the date's typed parts as well as its calendar button, locked and unlocked.
+- **IN-04 (for 04-polish):** clicking the visible "Date" text no longer focuses the field (an `aria-hidden` span; the accessible name is kept).
+- **IN-05 (for 04-polish):** TransactionFormRow's `initial` and `onDelete` branches have no caller; remove them or add a caller and a test.
 
 ## Self-Check: PASSED
 

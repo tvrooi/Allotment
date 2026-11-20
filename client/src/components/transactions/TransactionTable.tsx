@@ -42,6 +42,7 @@ import { transactionValue } from '../../utils/accountMoney';
 import { formatMoney } from '../../utils/currency';
 import { useAccountCurrency, useBudgetCurrency } from '../../hooks/useCurrency';
 import type { CategoryGroup, Transaction } from '../../types';
+import { transferTargets } from '../../utils/addTransaction';
 import type { CreateTransactionData } from '../../api/transactions';
 import { formatDay, formatDayLong } from '../../utils/dates';
 import { connectedBanksLink } from '../../utils/movedSections';
@@ -217,7 +218,7 @@ export function TransactionTable({
   }, [groups]);
 
   // Offered as "Transfer: name" when categorizing a transaction
-  const transferAccounts = useMemo(() => accounts.filter((a) => !a.closedAt), [accounts]);
+  const transferAccounts = useMemo(() => transferTargets(accounts), [accounts]);
 
   const accountInfoMap = useMemo(
     () => new Map(accounts.map((a) => [a.id, { name: a.name, type: a.type, logo: a.logo }])),

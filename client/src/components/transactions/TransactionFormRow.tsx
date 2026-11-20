@@ -9,6 +9,7 @@ import { DatePicker } from '../ui/DatePicker';
 import { Input } from '../ui/Input';
 import { AmountFields, useAmountValidity } from '../ui/amountValidity';
 import type { Account, CategoryGroup, Payee, Transaction } from '../../types';
+import { transferTargets } from '../../utils/addTransaction';
 import type { CreateTransactionData, SplitItem } from '../../api/transactions';
 import { formatAmount, useAmountStyle } from '../../utils/currency';
 import { useAccountCurrency } from '../../hooks/useCurrency';
@@ -83,7 +84,7 @@ export function TransactionFormRow({
 
   const isTransfer = categoryId?.startsWith('transfer:');
   // Offered as "Transfer: name": every other open account
-  const transferAccounts = accounts?.filter((a) => a.id !== accountId && !a.closedAt) ?? [];
+  const transferAccounts = transferTargets(accounts, accountId);
   const isEditingParent = initial?.isParent === 1;
 
   function getTotalCents() {

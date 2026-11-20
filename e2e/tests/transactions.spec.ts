@@ -269,6 +269,48 @@ test.describe('account register', () => {
     ).toBe(true);
   });
 
+  // 03-13 review WR-01: a day whose save failed is not counted as sent, so choosing it again retries
+  test('a picked day whose save failed is sent again when picked again', async ({ page, api }) => {
+    const { checking } = await setup(api);
+    const tx = await api.createTransaction({
+      accountId: checking.id,
+      date: otherDayThisMonth(),
+      amount: -1_999,
+      payeeName: 'Streamflix',
+    });
+    await open(page, `/accounts/${checking.id}`);
+    await row(page, 'Streamflix').click();
+    const panel = page.getByRole('complementary', { name: 'Transaction details' });
+    const saved = async () =>
+      (await api.transactions(`?account_id=${checking.id}`)).find((t) => t.id === tx.id)?.date;
+
+    // The first save is refused
+    let puts = 0;
+    await page.route(new RegExp(`/api/transactions/${tx.id}$`), async (route) => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      puts += 1;
+      if (puts === 1)
+        return route.fulfill({
+          status: 422,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Refused for the test' }),
+        });
+      return route.continue();
+    });
+
+    const pickToday = async () => {
+      await panel.getByRole('button', { name: 'Choose from a calendar' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Select today' }).click();
+    };
+    await pickToday();
+    await expect.poll(() => puts).toBe(1);
+    expect(await saved()).toBe(otherDayThisMonth());
+
+    await pickToday();
+    await expect.poll(() => puts).toBe(2);
+    await expect.poll(saved).toBe(isoDay());
+  });
+
   test('steps through the listed rows from the detail panel, keeping edits', async ({
     page,
     api,
