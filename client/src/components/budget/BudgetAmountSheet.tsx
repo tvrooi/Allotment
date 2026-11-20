@@ -108,9 +108,7 @@ function SheetBody({
 
   return (
     <form onSubmit={save} noValidate className="grid gap-4">
-      <p className="text-sm text-text-secondary">
-        {format(parseISO(`${month}-01`), 'MMMM yyyy')}
-      </p>
+      <p className="text-sm text-text-secondary">{format(parseISO(`${month}-01`), 'MMMM yyyy')}</p>
       <div className="grid gap-1">
         <Label htmlFor={amountId}>{isIncome ? 'Expected' : 'Assigned'}</Label>
         <CurrencyInput

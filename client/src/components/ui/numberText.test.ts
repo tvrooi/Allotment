@@ -11,20 +11,7 @@ describe('readWholeNumber', () => {
   });
 
   it('refuses values outside bounds, fractions, blanks and non-plain numeric shapes', () => {
-    for (const text of [
-      '0',
-      '61',
-      '1.5',
-      '',
-      '  ',
-      'abc',
-      '1e2',
-      '+5',
-      '0x10',
-      '1,5',
-      '-',
-      '.',
-    ]) {
+    for (const text of ['0', '61', '1.5', '', '  ', 'abc', '1e2', '+5', '0x10', '1,5', '-', '.']) {
       expect(readWholeNumber(text, 1, 60), text).toBeNull();
     }
   });

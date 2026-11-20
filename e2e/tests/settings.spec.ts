@@ -210,12 +210,14 @@ test.describe('categories', () => {
 
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toBeHidden();
-    await expect.poll(async () => await api.category('Parking')).toMatchObject({
-      groupId: motor.id,
-      budgetType: 'fixed',
-      linkedAccountId: saver.id,
-      poolAccountId: null,
-    });
+    await expect
+      .poll(async () => await api.category('Parking'))
+      .toMatchObject({
+        groupId: motor.id,
+        budgetType: 'fixed',
+        linkedAccountId: saver.id,
+        poolAccountId: null,
+      });
 
     // Clear linked account back to "No account" first, then fund from the pool account
     await page.getByRole('button', { name: 'Edit Parking' }).click();
@@ -223,19 +225,23 @@ test.describe('categories', () => {
     await page.getByRole('listbox').getByRole('option', { name: 'No account' }).click();
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toBeHidden();
-    await expect.poll(async () => await api.category('Parking')).toMatchObject({
-      linkedAccountId: null,
-    });
+    await expect
+      .poll(async () => await api.category('Parking'))
+      .toMatchObject({
+        linkedAccountId: null,
+      });
 
     await page.getByRole('button', { name: 'Edit Parking' }).click();
     await poolBox.fill('Bills');
     await page.getByRole('listbox').getByRole('option', { name: 'Bills Pool’s own' }).click();
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toBeHidden();
-    await expect.poll(async () => await api.category('Parking')).toMatchObject({
-      linkedAccountId: null,
-      poolAccountId: pool.id,
-    });
+    await expect
+      .poll(async () => await api.category('Parking'))
+      .toMatchObject({
+        linkedAccountId: null,
+        poolAccountId: pool.id,
+      });
   });
 
   test('deleting a used category moves its transactions first', async ({ page, api }) => {
