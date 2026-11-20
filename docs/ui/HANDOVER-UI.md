@@ -28,7 +28,7 @@ for the revised PR #273 (branch `wave-f`, up.174, not merged); Wave E entry 13 N
   `CategoryPicker`/`CategorySelectButton` gained `extraItem` (a pinned choice such as Ready to
   assign), `hint`, `allowCreate`, `includeHidden`, `allowNone`/`noneLabel` and `label`, and a
   button is named `<label>: <shown>`. `MonthRangePicker` shows short months (Nov 2026) on phones
-  (owner, 19 November 2026). Stays native (D-17): the four file inputs (account logo, payee logo,
+  (owner, 19 November 2026). Stays native (D-17): the three file inputs (account logo, payee logo,
   receipt scan photo) and `IconPickerPopover`. Every behaviour change and changed selector is in the
   G2 PR body and `CHANGELOG.md`.
 - Wave F settings split and good moments (up.174, branch `wave-f`, PR #273 revised to the owner's
