@@ -214,7 +214,7 @@ test("a file's details save, and its links go by kind: a category through the ca
   // An account is searched for in the shared Combobox; picking one links it and closes the picker
   await dialog.getByRole('button', { name: 'Link', exact: true }).click();
   await linkTo.getByRole('button', { name: 'Account', exact: true }).click();
-  const account = dialog.getByRole('combobox', { name: 'Choose a account' });
+  const account = dialog.getByRole('combobox', { name: 'Choose an account' });
   await account.fill('Every');
   await expect(page.getByRole('option', { name: 'Savings' })).toHaveCount(0);
   await page.getByRole('option', { name: 'Everyday', exact: true }).click();
@@ -240,7 +240,7 @@ test("a file's details save, and its links go by kind: a category through the ca
   await page.keyboard.press('Escape');
   await expect(dialog).toBeVisible();
   await linkTo.getByRole('button', { name: 'Account', exact: true }).click();
-  await dialog.getByRole('combobox', { name: 'Choose a account' }).fill('Every');
+  await dialog.getByRole('combobox', { name: 'Choose an account' }).fill('Every');
   await expect(page.getByRole('option', { name: 'Everyday', exact: true })).toHaveAttribute(
     'aria-disabled',
     'true',
