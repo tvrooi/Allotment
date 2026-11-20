@@ -7,6 +7,7 @@ import {
   otherDayThisMonth,
   typeAmount,
   categoryOption,
+  chooseOption,
   type Api,
 } from './fixtures';
 
@@ -489,8 +490,8 @@ test('the Add transaction dialog makes transfers too', async ({ page, api }) => 
 
   await dialog.getByRole('button', { name: 'Credit' }).click();
   await typeAmount(dialog.getByLabel('Amount', { exact: true }), '300');
-  await dialog.getByRole('button', { name: /Select account/ }).click();
-  await dialog.getByRole('button', { name: /Everyday Checking/ }).click();
+  await dialog.getByRole('combobox', { name: 'Account' }).click();
+  await dialog.getByRole('option', { name: /Everyday Checking/ }).click();
   await dialog.getByRole('button', { name: /^Category:/ }).click();
   await categoryOption(dialog, 'Transfer: Rainy Day Savings').click();
 
@@ -521,9 +522,10 @@ test('the Add transaction dialog lists transfers before an account is chosen (#8
 
   // A debit transfer asks where the money comes from, and can't come from the same account
   await expect(dialog.getByText('From account *')).toBeVisible();
-  await dialog.getByRole('button', { name: /Select account/ }).click();
-  await expect(dialog.getByRole('button', { name: /Rainy Day Savings/ })).toHaveCount(1);
-  await dialog.getByRole('button', { name: /Everyday Checking/ }).click();
+  await dialog.getByRole('combobox', { name: 'From account' }).click();
+  await expect(dialog.getByRole('option', { name: /Everyday Checking/ })).toBeVisible();
+  await expect(dialog.getByRole('option', { name: /Rainy Day Savings/ })).toHaveCount(0);
+  await dialog.getByRole('option', { name: /Everyday Checking/ }).click();
   await dialog.getByRole('button', { name: 'Add transaction' }).click();
   await expect(dialog).toBeHidden();
 
@@ -799,7 +801,9 @@ test.describe('Add transaction from any page (#222, #223)', () => {
     await open(page, `/accounts/${savings.id}`);
     await sidebarAdd(page).click();
     await expect(amount).toBeFocused();
-    await expect(dialog.getByRole('button', { name: /Rainy Day Savings/ })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: 'Account' })).toHaveValue(
+      'Rainy Day Savings',
+    );
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 
@@ -810,8 +814,8 @@ test.describe('Add transaction from any page (#222, #223)', () => {
     await page.keyboard.type('12.50');
     await dialog.getByPlaceholder('Search payees...').fill('Corner cafe');
     await dialog.getByRole('button', { name: /Create new payee/ }).click();
-    await dialog.getByRole('button', { name: /Select account/ }).click();
-    await dialog.getByRole('button', { name: /Everyday Checking/ }).click();
+    await dialog.getByRole('combobox', { name: 'Account' }).click();
+    await dialog.getByRole('option', { name: /Everyday Checking/ }).click();
     await dialog.getByRole('button', { name: 'Add transaction' }).click();
     await expect(dialog).toBeHidden();
     await expect.poll(() => api.balance(checking.id)).toBe(100_000 - 1_250);
@@ -823,7 +827,9 @@ test.describe('Add transaction from any page (#222, #223)', () => {
     await expect(amount).toBeFocused();
     // A fresh form: not the amount typed last time
     await expect(amount).toHaveValue('');
-    await expect(dialog.getByRole('button', { name: /Everyday Checking/ })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: 'Account' })).toHaveValue(
+      'Everyday Checking',
+    );
   });
 
   test('a closed account is never chosen for you', async ({ page, api }) => {
@@ -834,7 +840,7 @@ test.describe('Add transaction from any page (#222, #223)', () => {
     await open(page, `/accounts/${old.id}`);
     await sidebarAdd(page).click();
     const dialog = page.getByRole('dialog', { name: 'Add transaction' });
-    await expect(dialog.getByRole('button', { name: /Select account/ })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: 'Account' })).toHaveValue('');
   });
 });
 
@@ -1366,4 +1372,144 @@ test.describe('category picker', () => {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: /^Category:/ })).toBeVisible();
   });
+});
+
+test.describe('the Split transaction dialog', () => {
+  async function openSplit(page: Page, api: Api) {
+    const { checking } = await setup(api);
+    await api.createTransaction({
+      accountId: checking.id,
+      date: isoDay(),
+      amount: -10_000,
+      payeeName: 'Big Box Store',
+    });
+    await open(page, `/accounts/${checking.id}`);
+    await row(page, 'Big Box Store').click();
+    const panel = page.getByRole('complementary', { name: 'Transaction details' });
+    await panel.getByRole('button', { name: 'Split across categories' }).click();
+    return { checking, panel, dialog: page.getByRole('dialog', { name: 'Split transaction' }) };
+  }
+
+  test('a part amount formats when left, and text that is not an amount is marked', async ({
+    page,
+    api,
+  }) => {
+    const { dialog } = await openSplit(page, api);
+    const first = dialog.getByRole('textbox', { name: 'Part 1 amount' });
+    await first.fill('60');
+    await first.blur();
+    await expect(first).toHaveValue('$60');
+    await expect(dialog.getByRole('button', { name: 'Left to split: $40' })).toBeVisible();
+
+    const second = dialog.getByRole('textbox', { name: 'Part 2 amount' });
+    await second.fill('abc');
+    await second.blur();
+    await expect(second).toHaveValue('abc');
+    await expect(second).toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByRole('alert')).toContainText("That isn't an amount.");
+    await expect(dialog.getByRole('button', { name: 'Split into 2' })).toBeDisabled();
+  });
+
+  test('splits by amount with the category buttons, then changes the parts by percent', async ({
+    page,
+    api,
+  }) => {
+    const { checking, panel, dialog } = await openSplit(page, api);
+    await dialog.getByRole('button', { name: 'Part 1 category: Uncategorised' }).click();
+    await categoryOption(dialog, 'Groceries').click();
+    await typeAmount(dialog.getByRole('textbox', { name: 'Part 1 amount' }), '60');
+    await dialog.getByRole('button', { name: 'Part 2 category: Uncategorised' }).click();
+    await categoryOption(dialog, 'Rent / Mortgage').click();
+    await typeAmount(dialog.getByRole('textbox', { name: 'Part 2 amount' }), '40');
+    await dialog.getByRole('textbox', { name: 'Part 2 notes' }).fill('half the rent');
+    await expect(dialog.getByText('Fully split')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Split into 2' }).click();
+    await expect(dialog).toBeHidden();
+
+    const groceries = await api.category('Groceries');
+    const rent = await api.category('Rent / Mortgage');
+    const parts = async () => {
+      const [parent] = await api.transactions(`?account_id=${checking.id}`);
+      return parent.children
+        .map((c: { amount: number; categoryId: string; notes: string | null }) => [
+          c.amount,
+          c.categoryId,
+          c.notes,
+        ])
+        .sort((a: [number], b: [number]) => a[0] - b[0]);
+    };
+    expect(await parts()).toEqual([
+      [-6_000, groceries.id, null],
+      [-4_000, rent.id, 'half the rent'],
+    ]);
+
+    // By percent the complete parts carry across, and a typed percentage that isn't one is marked
+    await panel.getByRole('button', { name: 'Edit split' }).click();
+    await dialog.getByRole('button', { name: 'By percent' }).click();
+    const first = dialog.getByRole('textbox', { name: 'Part 1 percentage' });
+    const second = dialog.getByRole('textbox', { name: 'Part 2 percentage' });
+    await expect(first).toHaveValue('60');
+    await expect(second).toHaveValue('40');
+    await first.fill('7x');
+    await expect(first).toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByRole('button', { name: 'Save parts' })).toBeDisabled();
+    await first.fill('75');
+    await second.fill('25');
+    await dialog.getByRole('button', { name: 'Save parts' }).click();
+    await expect(dialog).toBeHidden();
+    await expect
+      .poll(async () => (await parts()).map((p: [number]) => p[0]))
+      .toEqual([-7_500, -2_500]);
+  });
+});
+
+test('bulk edit sets the category, notes, payee and report visibility on the whole list', async ({
+  page,
+  api,
+}) => {
+  const { checking } = await setup(api);
+  for (const [payeeName, amount] of [
+    ['Corner Grocery', -2_500],
+    ['Big Box Store', -7_000],
+  ] as const) {
+    await api.createTransaction({ accountId: checking.id, date: isoDay(), amount, payeeName });
+  }
+  await open(page, `/accounts/${checking.id}`);
+  await page.getByRole('button', { name: 'Select all 2' }).click();
+  await page.getByRole('button', { name: 'Edit 2' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toHaveAccessibleName('Edit 2 transactions');
+
+  await chooseOption(dialog.getByRole('button', { name: /Category change$/ }), 'Set to');
+  await dialog.getByRole('button', { name: 'New category: Choose a category…' }).click();
+  await categoryOption(dialog, 'Groceries').click();
+  await dialog.getByRole('textbox', { name: 'Payee' }).fill('Corner Shop');
+  await chooseOption(dialog.getByRole('button', { name: /Notes change$/ }), 'Replace with');
+  await dialog.getByRole('textbox', { name: 'New notes' }).fill('weekly shop');
+  await chooseOption(dialog.getByRole('button', { name: /Reports$/ }), 'Hide from reports');
+  await dialog.getByRole('button', { name: 'Review changes' }).click();
+
+  await expect(dialog).toHaveAccessibleName('Does this look right?');
+  for (const line of [
+    'Category → Groceries',
+    'Payee → Corner Shop',
+    'Notes → weekly shop',
+    'Hide from reports',
+  ]) {
+    await expect(dialog.getByRole('listitem').filter({ hasText: line })).toHaveCount(1);
+  }
+  await dialog.getByRole('button', { name: 'Apply to 2' }).click();
+  await expect(dialog).toBeHidden();
+
+  const groceries = await api.category('Groceries');
+  const rows = await api.transactions(`?account_id=${checking.id}`);
+  expect(rows).toHaveLength(2);
+  for (const tx of rows) {
+    expect(tx).toMatchObject({
+      categoryId: groceries.id,
+      payeeName: 'Corner Shop',
+      notes: 'weekly shop',
+      hiddenFromReports: 1,
+    });
+  }
 });
