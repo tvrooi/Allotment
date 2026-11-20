@@ -13,17 +13,11 @@ import { useReportAmountValidity } from './amountValidity';
 import { fieldHeights } from './fieldClasses';
 
 /** Reads typed money text as minor units, allowing arithmetic sums when expression is on */
-export function readMoneyText(
-  text: string,
-  style: AmountStyle,
-  expression = false,
-): number | null {
+export function readMoneyText(text: string, style: AmountStyle, expression = false): number | null {
   return expression ? readAmountExpression(text, style) : readTypedAmount(text, style);
 }
 
-interface Props {
-  value: number;
-  onChange: (cents: number) => void;
+interface BaseProps {
   placeholder?: string;
   className?: string;
   allowNegative?: boolean;
@@ -49,10 +43,21 @@ interface Props {
   title?: string;
 }
 
+/**
+ * By default an empty field is 0 and 0 shows empty. `nullable` keeps them apart, for a field
+ * where 0 is a value of its own (a filter's "At most 0"): empty is null, a typed 0 is 0.
+ */
+type Props = BaseProps &
+  (
+    | { nullable?: false; value: number; onChange: (cents: number) => void }
+    | { nullable: true; value: number | null; onChange: (cents: number | null) => void }
+  );
+
 export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function CurrencyInput(
   {
     value,
     onChange,
+    nullable = false,
     placeholder,
     className = '',
     allowNegative = false,
@@ -87,6 +92,14 @@ export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function Curren
   const style = useAmountStyle(currency);
   const hintId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const amount = value ?? 0;
+  /** The amount as it is edited: empty only for no amount (nullable) or 0 (default) */
+  const editText = () =>
+    value === null
+      ? ''
+      : nullable && amount === 0
+        ? '0'
+        : (amount < 0 ? '-' : '') + amountToInput(amount, style);
 
   const setRefs = useCallback(
     (node: HTMLInputElement | null) => {
@@ -118,9 +131,7 @@ export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function Curren
       setInvalid(false);
       setReadable(true);
       setDirty(false);
-      if (focused) {
-        setRaw((value < 0 ? '-' : '') + amountToInput(value, style));
-      }
+      if (focused) setRaw(editText());
     }
   }
   useEffect(() => {
@@ -150,8 +161,7 @@ export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function Curren
   }
 
   function handleFocus(e: React.FocusEvent<HTMLInputElement>) {
-    const initial =
-      invalid || hasDraft ? raw : (value < 0 ? '-' : '') + amountToInput(value, style);
+    const initial = invalid || hasDraft ? raw : editText();
     setFocused(true);
     setRaw(initial);
     // Select the amount once it's shown for editing, so typing replaces it. Only if nothing
@@ -167,7 +177,10 @@ export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function Curren
   function handleBlur(e: React.FocusEvent<HTMLInputElement>) {
     setFocused(false);
     if (!readOnly) {
-      if (commitOnBlur) {
+      if (commitOnBlur && nullable && raw.trim() === '') {
+        setInvalid(false);
+        (onChange as (cents: number | null) => void)(null);
+      } else if (commitOnBlur) {
         const cents = readMoneyText(raw, style, expression);
         setInvalid(cents === null);
         if (cents !== null) {
@@ -183,7 +196,11 @@ export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function Curren
   const describedBy =
     [invalid ? hintId : '', ariaDescribedBy].filter(Boolean).join(' ') || undefined;
   const shown =
-    focused || invalid || hasDraft ? raw : value === 0 ? '' : formatAmount(value, style);
+    focused || invalid || hasDraft
+      ? raw
+      : value === null || (!nullable && amount === 0)
+        ? ''
+        : formatAmount(amount, style);
   return (
     <>
       <input
