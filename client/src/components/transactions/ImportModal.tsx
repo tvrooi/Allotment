@@ -3,6 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Upload, AlertTriangle, CheckCircle, X } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import { NumberField } from '../ui/NumberField';
+import { AmountFields, useAmountValidity } from '../ui/amountValidity';
 import { useCanSave } from '../../hooks/useConnection';
 import { SavingPausedHint } from '../connection/SavingPausedHint';
 import {
@@ -100,6 +102,12 @@ const pendingSaves = new Map<string, Promise<void>>();
 /** The most rows one import may send (the server's limit) */
 const MAX_IMPORT_ROWS = 100_000;
 
+/** The most rows above a header an import remembers (skipRows in server/src/utils/importSettings.ts) */
+const MAX_ROWS_ABOVE_HEADER = 1000;
+
+/** Rows above the header when the file has only one row: the range message would say "0 to 0" */
+const NO_ROOM_ABOVE_HEADER = 'Enter 0 — this file has no rows above the header.';
+
 /** Where a row the file may repeat came from, for "Looks like X on <day>, ..." */
 const DUPLICATE_SOURCE = {
   manual: 'entered by hand',
@@ -121,8 +129,8 @@ export function ImportModal({ isOpen, onClose, accountId, onImported }: Props) {
   const [delimiter, setDelimiter] = useState<Delimiter>(',');
   const [records, setRecords] = useState<string[][]>([]);
   const [skipRows, setSkipRows] = useState(0);
-  // What's typed in "Rows above the header" while it isn't a number yet (an emptied field)
-  const [skipRowsDraft, setSkipRowsDraft] = useState<string | null>(null);
+  // Whether "Rows above the header" holds a row it can use: Preview waits until it does
+  const rowsAbove = useAmountValidity();
   const [saved, setSaved] = useState<ImportSettings | null>(null);
   const [usingSaved, setUsingSaved] = useState(false);
   // null = what the file looks like (detectDateFormat / detectNumberFormat)
@@ -170,7 +178,6 @@ export function ImportModal({ isOpen, onClose, accountId, onImported }: Props) {
     setDelimiter(',');
     setRecords([]);
     setSkipRows(0);
-    setSkipRowsDraft(null);
     setSaved(null);
     setUsingSaved(false);
     setDateFormatChoice(null);
@@ -447,6 +454,8 @@ export function ImportModal({ isOpen, onClose, accountId, onImported }: Props) {
       },
   ].filter((f): f is { what: string; format: string } => !!f);
   const hasDirection = roles.includes('direction');
+  // The header row is one of the file's rows, and the saved settings allow 1000 above it
+  const maxRowsAbove = Math.min(MAX_ROWS_ABOVE_HEADER, Math.max(records.length - 1, 0));
   const needsOutWord = hasDirection && !outWord.trim() && detected.unknownDirections.length > 0;
 
   function handlePreview() {
@@ -761,26 +770,20 @@ export function ImportModal({ isOpen, onClose, accountId, onImported }: Props) {
                   ))}
                 </select>
               </label>
-              <label className={optionLabelClass}>
-                <span>Rows above the header</span>
-                <input
-                  type="number"
+              <AmountFields report={rowsAbove.report}>
+                {/* Text that isn't a row keeps its message and the last table that could be read */}
+                <NumberField
+                  label="Rows above the header"
+                  fieldSize="sm"
+                  value={skipRows}
                   min={0}
-                  max={Math.max(records.length - 1, 0)}
-                  value={skipRowsDraft ?? skipRows}
-                  onChange={(e) => {
-                    // An emptied field is being retyped: keep the table until there's a number
-                    setSkipRowsDraft(e.target.value);
-                    if (e.target.value.trim() === '') return;
-                    const n = Math.trunc(Number(e.target.value));
-                    if (Number.isFinite(n) && n >= 0 && n < records.length) {
-                      showTable(records, n, saved, roles);
-                    }
+                  max={maxRowsAbove}
+                  errorMessage={maxRowsAbove === 0 ? NO_ROOM_ABOVE_HEADER : undefined}
+                  onChange={(n) => {
+                    if (n !== null) showTable(records, n, saved, roles);
                   }}
-                  onBlur={() => setSkipRowsDraft(null)}
-                  className={selectClass}
                 />
-              </label>
+              </AmountFields>
               <label className={optionLabelClass}>
                 <span>Dates</span>
                 <select
@@ -898,7 +901,7 @@ export function ImportModal({ isOpen, onClose, accountId, onImported }: Props) {
               <Button variant="secondary" onClick={() => setStep('upload')}>
                 Back
               </Button>
-              <Button onClick={handlePreview} disabled={loading}>
+              <Button onClick={handlePreview} disabled={loading || !rowsAbove.allValid}>
                 {loading ? 'Checking...' : 'Preview'}
               </Button>
             </div>

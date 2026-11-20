@@ -328,15 +328,53 @@ test.describe('CSV import', () => {
         '"20.01.2025";"Arbeitgeber";"Gehalt";"2.500,00";\r\n',
     );
 
-    await expect(dialog.getByRole('spinbutton', { name: 'Rows above the header' })).toHaveValue(
-      '3',
-    );
+    await expect(dialog.getByRole('textbox', { name: 'Rows above the header' })).toHaveValue('3');
     await expect(dialog).toContainText('Found 2 rows');
     await expect(dialog.getByRole('combobox', { name: 'Column Betrag' })).toHaveValue('amount');
     await dialog.getByRole('button', { name: 'Preview' }).click();
     await dialog.getByRole('button', { name: 'Import 2 Transactions' }).click();
     await expect(dialog).toContainText('2 imported, 0 skipped');
     expect(await api.balance(checking.id)).toBe(249_550);
+  });
+
+  test("rows above the header stop at the server's cap of 1000", async ({ page, api }) => {
+    const checking = await api.createAccount('Checking', 0);
+    await open(page, `/accounts/${checking.id}`);
+    // 1003 lines, each telling which line it is: room for 1002 rows above a header, but the
+    // settings the import remembers allow 1000 (skipRows in server/src/utils/importSettings.ts)
+    const lines = Array.from({ length: 1003 }, (_, i) => `Line${i}a,Line${i}b`);
+    const dialog = await importCsv(page, lines.join('\r\n') + '\r\n');
+    // A text field with a numeric keyboard, not a spin button (D-14)
+    const rows = dialog.getByRole('textbox', { name: 'Rows above the header' });
+    const preview = dialog.getByRole('button', { name: 'Preview' });
+
+    await rows.fill('1000');
+    await expect(dialog.getByText('Line1000a', { exact: true })).toBeVisible();
+    await expect(dialog).toContainText('Found 2 rows');
+    await expect(preview).toBeEnabled();
+
+    await rows.fill('1001');
+    await expect(dialog.getByRole('alert')).toHaveText('Enter a whole number from 0 to 1000.');
+    await expect(rows).toHaveValue('1001');
+    // The last table that could be read stays, and nothing is previewed from the bad number
+    await expect(dialog.getByText('Line1000a', { exact: true })).toBeVisible();
+    await expect(preview).toBeDisabled();
+  });
+
+  test('a file with no room above its header takes only 0', async ({ page, api }) => {
+    const checking = await api.createAccount('Checking', 0);
+    await open(page, `/accounts/${checking.id}`);
+    const dialog = await importCsv(page, 'Date,Description,Amount\r\n');
+    const rows = dialog.getByRole('textbox', { name: 'Rows above the header' });
+    await expect(rows).toHaveValue('0');
+
+    await rows.fill('1');
+    await expect(dialog.getByRole('alert')).toHaveText(
+      'Enter 0 — this file has no rows above the header.',
+    );
+    await expect(dialog.getByRole('button', { name: 'Preview' })).toBeDisabled();
+    await rows.fill('0');
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
   });
 
   test('reads Central European files in the encoding the user picks', async ({ page, api }) => {
@@ -608,14 +646,12 @@ test.describe('CSV import', () => {
       page,
       'Export,of,transactions\r\nWhen,Text,Value\r\n2025-01-15,Bakery,-4.50\r\n2025-01-16,Rent,-900.00\r\n',
     );
-    await expect(dialog.getByRole('spinbutton', { name: 'Rows above the header' })).toHaveValue(
-      '0',
-    );
+    await expect(dialog.getByRole('textbox', { name: 'Rows above the header' })).toHaveValue('0');
     await dialog.getByRole('combobox', { name: 'Column Export' }).selectOption('date');
     await dialog.getByRole('combobox', { name: 'Column of' }).selectOption('notes');
     await dialog.getByRole('combobox', { name: 'Column transactions' }).selectOption('amount');
 
-    await dialog.getByRole('spinbutton', { name: 'Rows above the header' }).fill('1');
+    await dialog.getByRole('textbox', { name: 'Rows above the header' }).fill('1');
     await expect(dialog.getByRole('combobox', { name: 'Column When' })).toHaveValue('date');
     await expect(dialog.getByRole('combobox', { name: 'Column Text' })).toHaveValue('notes');
     await expect(dialog.getByRole('combobox', { name: 'Column Value' })).toHaveValue('amount');
