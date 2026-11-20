@@ -49,14 +49,24 @@ test('imports the categories in a YNAB-style CSV and shows what came in', async 
 
   // What the file's categories become, before anything is created
   await expect(dialog).toContainText('Your file has 2 categories');
-  const groceries = dialog.getByRole('combobox', { name: 'Category for Food & Dining: Groceries' });
+  // Each target is CategorySelectButton: a button showing the chosen category (03-25)
+  const groceries = dialog.getByRole('button', { name: 'Category for Food & Dining: Groceries' });
   const groceryId = (await api.category('Groceries')).id;
-  await expect(groceries).toHaveValue(groceryId); // matched by name, ignoring the group
-  const rent = dialog.getByRole('combobox', { name: 'Category for Bills: Landlord Fees' });
-  await expect(rent).toHaveValue('__new');
-  await expect(
-    dialog.getByRole('combobox', { name: 'Group for Bills: Landlord Fees' }),
-  ).toContainText('New group “Bills”');
+  await expect(groceries).toHaveText('Groceries'); // matched by name, ignoring the group
+  const rent = dialog.getByRole('button', { name: 'Category for Bills: Landlord Fees' });
+  await expect(rent).toHaveText('Create “Landlord Fees” as new');
+  // The group is the shared Combobox: its input shows the chosen group's text
+  const rentGroup = dialog.getByRole('combobox', { name: 'Group for Bills: Landlord Fees' });
+  await expect(rentGroup).toHaveValue('New group “Bills”');
+  // Choosing in the list changes only the plan: the new category waits for the import
+  await rent.click();
+  await dialog.getByRole('option', { name: 'Uncategorised' }).click();
+  await expect(rent).toHaveText('Uncategorised');
+  await expect(rentGroup).toHaveCount(0);
+  await rent.click();
+  await dialog.getByRole('option', { name: 'Create “Landlord Fees” as new' }).click();
+  await expect(rent).toHaveText('Create “Landlord Fees” as new');
+  await expect(rentGroup).toHaveValue('New group “Bills”');
   expect((await api.categoryGroups()).some((g) => g.name === 'Bills')).toBe(false);
   await dialog.getByRole('button', { name: 'Preview' }).click();
 
@@ -149,8 +159,8 @@ test('imports a YNAB register with several accounts, from the welcome page', asy
   ).toHaveValue('Create a new account');
   await expect(dialog.getByRole('textbox', { name: 'Name for Everyday' })).toHaveValue('Everyday');
   // "Fuel" is offered as the existing "Gas / Fuel", not as a near-duplicate
-  await expect(dialog.getByRole('combobox', { name: 'Category for Transport: Fuel' })).toHaveValue(
-    (await api.category('Gas / Fuel')).id,
+  await expect(dialog.getByRole('button', { name: 'Category for Transport: Fuel' })).toHaveText(
+    'Gas / Fuel',
   );
   await dialog.getByRole('button', { name: 'Import 6 transactions' }).click();
   await expect(dialog).toContainText('Everyday: 4 imported');
