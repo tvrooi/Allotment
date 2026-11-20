@@ -83,6 +83,14 @@ test.describe('register', () => {
     const box = (await details.boundingBox())!;
     expect(Math.round(box.width)).toBe(page.viewportSize()!.width);
     await expectTouchSize(details.getByRole('button', { name: 'Close details' }));
+    // The payee field is 44px tall with 16px text, as every field on a phone (it was 41px,
+    // 02-UI-REVIEW); the date is the phone's own date input at the shared size
+    const payee = details.getByRole('combobox', { name: 'Payee' });
+    expect((await size(payee)).height).toBeGreaterThanOrEqual(TOUCH);
+    expect(await payee.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBe(16);
+    expect((await size(details.getByLabel('Date', { exact: true }))).height).toBeGreaterThanOrEqual(
+      TOUCH,
+    );
 
     await details.getByRole('button', { name: 'Uncategorised' }).click();
     await page.getByPlaceholder('Search categories...').fill('stream');
@@ -189,9 +197,9 @@ test.describe('register', () => {
     await expect(outflow).toHaveAttribute('inputmode', 'decimal');
     await outflow.fill('100');
     await form.getByRole('button', { name: 'Split transaction' }).click();
-    await form
-      .getByRole('combobox', { name: 'Split 1 category' })
-      .selectOption({ label: 'Groceries' });
+    // Categories open the CategoryPicker on phones too (D-05), not a native list
+    await form.getByRole('button', { name: /^Split 1 category:/ }).click();
+    await categoryOption(form, 'Groceries', { exact: true }).click();
     await form.getByRole('textbox', { name: 'Split 1 amount' }).fill('60,50');
     await form.getByRole('textbox', { name: 'Split 2 amount' }).fill('39.50');
     await expect(form.getByText('Balanced')).toBeVisible();

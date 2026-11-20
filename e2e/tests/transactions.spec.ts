@@ -8,6 +8,8 @@ import {
   typeAmount,
   categoryOption,
   chooseOption,
+  fillDate,
+  setToggle,
   type Api,
 } from './fixtures';
 
@@ -41,7 +43,9 @@ async function fillNewTransaction(
     await payee.press('Tab');
   }
   if (fields.category) {
-    await form.getByRole('combobox', { name: 'Category' }).selectOption({ label: fields.category });
+    // The category button opens the searchable picker (D-05)
+    await form.getByRole('button', { name: /^Category:/ }).click();
+    await categoryOption(form, fields.category, { exact: true }).click();
   }
   if (fields.notes) await form.getByRole('textbox', { name: 'Notes' }).fill(fields.notes);
   if (fields.outflow) await form.getByRole('textbox', { name: 'Outflow' }).fill(fields.outflow);
@@ -118,7 +122,8 @@ test.describe('account register', () => {
     const form = newForm(page);
     await form.getByRole('textbox', { name: 'Outflow' }).press('Tab');
     await expect(form.getByRole('textbox', { name: 'Inflow' })).toBeFocused();
-    await expect(form.getByRole('textbox', { name: 'Outflow' })).toHaveValue('12.34');
+    // The shared CurrencyInput formats an amount once it is left
+    await expect(form.getByRole('textbox', { name: 'Outflow' })).toHaveValue('$12.34');
     // Typing an inflow still replaces the outflow
     await page.keyboard.type('5');
     await expect(form.getByRole('textbox', { name: 'Outflow' })).toHaveValue('');
@@ -134,14 +139,12 @@ test.describe('account register', () => {
     await fillNewTransaction(page, { payee: 'Big Box Store', outflow: '100' });
     const form = newForm(page);
     await form.getByRole('button', { name: 'Split transaction' }).click();
-    await form
-      .getByRole('combobox', { name: 'Split 1 category' })
-      .selectOption({ label: 'Groceries' });
+    await form.getByRole('button', { name: /^Split 1 category:/ }).click();
+    await categoryOption(form, 'Groceries', { exact: true }).click();
     await form.getByRole('textbox', { name: 'Split 1 amount' }).fill('60');
     await expect(form.getByText('$40 remaining')).toBeVisible();
-    await form
-      .getByRole('combobox', { name: 'Split 2 category' })
-      .selectOption({ label: 'Rent / Mortgage' });
+    await form.getByRole('button', { name: /^Split 2 category:/ }).click();
+    await categoryOption(form, 'Rent / Mortgage', { exact: true }).click();
     await form.getByRole('textbox', { name: 'Split 2 amount' }).fill('40');
     await expect(form.getByText('Balanced')).toBeVisible();
     await newForm(page).getByRole('button', { name: 'Save' }).click();
@@ -195,8 +198,10 @@ test.describe('account register', () => {
 
     await panel.getByRole('textbox', { name: 'Notes' }).fill('family plan');
     await panel.getByRole('textbox', { name: 'Notes' }).blur();
-    await panel.getByRole('textbox', { name: 'Date' }).fill(otherDayThisMonth());
-    await panel.getByRole('textbox', { name: 'Date' }).blur();
+    // The date is the shared DatePicker (D-07): typed into its segments, saved once it is left
+    await fillDate(panel, 'Date', otherDayThisMonth());
+    // Leave it: the segment holding focus depends on the Date format's order
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
     await expect
       .poll(async () => (await api.transactions(`?account_id=${checking.id}`))[0])
@@ -208,6 +213,60 @@ test.describe('account register', () => {
       });
     await page.getByRole('button', { name: 'Close details' }).click();
     await expect(page.getByText('Transaction details')).toBeHidden();
+  });
+
+  // D-07 / 03-RESEARCH Pitfall 2: a day picked from the calendar, or Today, saves at once. The
+  // field keeps focus after a pick, so a save that waited for it to be left would never come
+  test('a day picked in the detail panel saves at once, without leaving the field', async ({
+    page,
+    api,
+  }) => {
+    const { checking } = await setup(api);
+    const tx = await api.createTransaction({
+      accountId: checking.id,
+      date: otherDayThisMonth(),
+      amount: -1_999,
+      payeeName: 'Streamflix',
+    });
+    await open(page, `/accounts/${checking.id}`);
+    await row(page, 'Streamflix').click();
+    const panel = page.getByRole('complementary', { name: 'Transaction details' });
+    const saved = async () =>
+      (await api.transactions(`?account_id=${checking.id}`)).find((t) => t.id === tx.id)?.date;
+    // The register heads each day with its long date (en-US: "19 November 2026")
+    const dayHeading = (iso: string) =>
+      page.getByText(
+        new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        }),
+        { exact: true },
+      );
+
+    // Today, from the calendar's footer
+    await panel.getByRole('button', { name: 'Choose from a calendar' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Select today' }).click();
+    await expect.poll(saved).toBe(isoDay());
+    await expect(dayHeading(isoDay())).toBeVisible();
+    await expect(row(page, 'Streamflix')).toBeVisible();
+
+    // A day from the grid, by the keyboard: the calendar opens on the chosen day
+    await panel.getByRole('button', { name: 'Choose from a calendar' }).click();
+    const calendar = page.getByRole('dialog').filter({ has: page.getByRole('grid') });
+    await expect(calendar.locator('[role="gridcell"] [data-focused]')).toBeVisible();
+    await page.keyboard.press(otherDayThisMonth() < isoDay() ? 'ArrowLeft' : 'ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect(calendar).toHaveCount(0);
+    await expect.poll(saved).toBe(otherDayThisMonth());
+    await expect(dayHeading(otherDayThisMonth())).toBeVisible();
+    // Nothing was left: the panel is open and focus is back in the date field
+    await expect(panel).toBeVisible();
+    expect(
+      await panel
+        .getByRole('group', { name: 'Date', exact: true })
+        .evaluate((el) => el.contains(document.activeElement)),
+    ).toBe(true);
   });
 
   test('steps through the listed rows from the detail panel, keeping edits', async ({
@@ -456,7 +515,9 @@ test.describe('account register', () => {
     await open(page, '/transactions');
     await page.getByRole('button', { name: 'Filters' }).click();
     await page.getByRole('tab', { name: 'Accounts', exact: true }).click();
-    await page.getByRole('checkbox', { name: 'Everyday Checking' }).check();
+    // setToggle, not .check(): the shared Checkbox's visual box covers React Aria's 1 px input
+    // once the register filters move onto it (03-24); it clicks the label, as before
+    await setToggle(page.getByRole('checkbox', { name: 'Everyday Checking' }));
     await page.getByRole('tab', { name: 'Money', exact: true }).click();
     await page.getByRole('button', { name: 'Money out', exact: true }).click();
     await page.getByLabel('At least').fill('100.01');
@@ -1234,6 +1295,39 @@ test.describe('the payee field', () => {
     await expect(field).toHaveValue('corner');
     await field.press('Escape');
     await expect(panel).toBeHidden();
+  });
+
+  // 02-REVIEW-DISPOSITION residual: a new payee typed in the panel, then Escape for the list and
+  // Escape again for the panel, is kept
+  test('in the detail panel, a typed payee is kept when two Escapes close the panel', async ({
+    page,
+    api,
+  }) => {
+    const { checking, savings } = await setup(api);
+    await seedPayees(api, savings.id, ['Corner Grocery']);
+    const tx = await api.createTransaction({
+      accountId: checking.id,
+      date: isoDay(),
+      amount: -1_999,
+      payeeName: 'Streamflix',
+    });
+    await open(page, `/accounts/${checking.id}`);
+    await row(page, 'Streamflix').click();
+    const panel = page.getByRole('complementary', { name: 'Transaction details' });
+    const field = panel.getByRole('combobox', { name: 'Payee' });
+    await field.click();
+    await field.fill('Night Market');
+    await expect(field).toHaveAttribute('aria-expanded', 'true');
+    await field.press('Escape');
+    await expect(field).toHaveAttribute('aria-expanded', 'false');
+    await field.press('Escape');
+    await expect(panel).toBeHidden();
+
+    await row(page, 'Night Market').click();
+    await expect(panel.getByRole('combobox', { name: 'Payee' })).toHaveValue('Night Market');
+    expect(
+      (await api.transactions(`?account_id=${checking.id}`)).find((t) => t.id === tx.id),
+    ).toMatchObject({ payeeName: 'Night Market' });
   });
 
   // D-12, owner-approved 17 Nov 2026: before the shared Combobox this Escape closed the sheet
