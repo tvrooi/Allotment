@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect, open, isoDay } from './fixtures';
 
 for (const phone of [false, true])
@@ -41,6 +42,123 @@ for (const phone of [false, true])
     expect(await api.transactions()).toEqual(before.transactions);
     expect(await api.call('GET', '/schedules')).toEqual(before.schedules);
   });
+
+/**
+ * Every scenario the runway sent: to the forecast (POST /api/forecast) and to a save
+ * (POST or PUT /api/forecast/scenarios), so a test can check nothing out of range left the page
+ */
+function sentScenarios(page: Page) {
+  const sent: {
+    spendingPercent: number;
+    incomePercent: number;
+    annualReturnBasisPoints: number;
+  }[] = [];
+  page.on('request', (r) => {
+    if (!/\/api\/forecast(\/scenarios(\/[^/?]+)?)?$/.test(new URL(r.url()).pathname)) return;
+    if (r.method() !== 'POST' && r.method() !== 'PUT') return;
+    const body = r.postDataJSON() ?? {};
+    sent.push(...(body.scenarios ?? (body.scenario ? [body.scenario] : [])));
+  });
+  return sent;
+}
+
+// D-14 (03-UI-SPEC.md §3): the runway's percents and growth rate are bounded fields. A value out
+// of range stays as typed with its range line, the scenario keeps its last valid value, and Save
+// stays unavailable until the field is fixed.
+test('D-14: the runway spending and income percents are whole numbers within their caps', async ({
+  page,
+  api,
+}) => {
+  const account = await api.createAccount('Runway cash', 500_000);
+  const food = await api.category('Groceries');
+  await api.createTransaction({
+    accountId: account.id,
+    date: isoDay(-10),
+    amount: -90_000,
+    categoryId: food.id,
+    payeeName: 'Grocer',
+  });
+  const sent = sentScenarios(page);
+  await open(page, '/forecast?tab=cash');
+  const variable = page.getByText(/^Plus variable spending of/);
+  await expect(variable).toBeVisible();
+  const atBase = await variable.textContent();
+  const save = page.getByRole('button', { name: 'Save Base', exact: true });
+  await expect(save).toBeEnabled();
+
+  const spending = page.getByLabel('Variable spending %', { exact: true }).first();
+  for (const text of ['501', '12.5']) {
+    await spending.fill(text);
+    await expect(spending).toHaveValue(text);
+    await expect(page.getByText('Enter a whole number from 0 to 500.')).toBeVisible();
+    await expect(spending).toHaveAttribute('aria-invalid', 'true');
+    await expect(save).toBeDisabled();
+  }
+  await spending.fill('120');
+  await expect(page.getByText('Enter a whole number from 0 to 500.')).toHaveCount(0);
+  await expect(save).toBeEnabled();
+  await expect(variable).not.toHaveText(atBase!);
+  // The caps themselves are values
+  await spending.fill('500');
+  await expect(spending).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(save).toBeEnabled();
+  await spending.fill('0');
+  await expect(save).toBeEnabled();
+
+  const income = page.getByLabel('Income %', { exact: true }).first();
+  await income.fill('201');
+  await expect(income).toHaveValue('201');
+  await expect(page.getByText('Enter a whole number from 0 to 200.')).toBeVisible();
+  await expect(save).toBeDisabled();
+  await income.fill('200');
+  await expect(page.getByText('Enter a whole number from 0 to 200.')).toHaveCount(0);
+  await expect(save).toBeEnabled();
+  // A forecast with the last valid values has gone out, and nothing out of range ever did
+  await expect
+    .poll(() => sent.some((s) => s.spendingPercent === 0 && s.incomePercent === 200))
+    .toBe(true);
+  expect(sent.filter((s) => s.spendingPercent > 500 || s.incomePercent > 200)).toEqual([]);
+  expect(sent.filter((s) => !Number.isInteger(s.spendingPercent))).toEqual([]);
+});
+
+test('D-14: goal growth is a percentage from -100% to 50%, saved in basis points', async ({
+  page,
+  api,
+}) => {
+  await api.createAccount('Runway cash', 500_000);
+  const sent = sentScenarios(page);
+  await open(page, '/forecast?tab=cash');
+  const save = page.getByRole('button', { name: 'Save Base', exact: true });
+  const growth = page.getByLabel('Goal growth % a year', { exact: true }).first();
+  await expect(save).toBeEnabled();
+  for (const text of ['51', '-101', '5.5x']) {
+    await growth.fill(text);
+    await expect(growth).toHaveValue(text);
+    await expect(page.getByText('Enter a percentage from -100% to 50%.')).toBeVisible();
+    await expect(save).toBeDisabled();
+  }
+  for (const text of ['-100', '50']) {
+    await growth.fill(text);
+    await expect(page.getByText('Enter a percentage from -100% to 50%.')).toHaveCount(0);
+    await expect(save).toBeEnabled();
+  }
+  await growth.fill('5.5');
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible();
+  const saved = (await api.call('GET', '/forecast/scenarios')) as {
+    scenario: { name: string; annualReturnBasisPoints: number };
+  }[];
+  expect(saved.map((s) => s.scenario)).toEqual([
+    expect.objectContaining({ name: 'Base', annualReturnBasisPoints: 550 }),
+  ]);
+  expect(
+    sent.filter((s) => s.annualReturnBasisPoints > 5000 || s.annualReturnBasisPoints < -10000),
+  ).toEqual([]);
+  // Reopened, the saved rate reads back as typed
+  await page.reload();
+  await expect(page.getByLabel('Goal growth % a year', { exact: true }).first()).toHaveValue('5.5');
+});
 
 for (const width of [1280, 390])
   test('Wave D: empty state at ' + width, async ({ page }) => {
