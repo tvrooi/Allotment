@@ -1,4 +1,4 @@
-import { test, expect, open, isoDay } from './fixtures';
+import { test, expect, open, isoDay, chooseOption, fillDate } from './fixtures';
 
 // Files (docs/FILES.md). Made-up files and mock data only.
 
@@ -84,6 +84,50 @@ test('a file is added, labelled, found by what it says and linked to two transac
 
   const withFiles = await api.call('GET', '/transactions?has_files=1');
   expect(withFiles.map((t: { payeeName: string }) => t.payeeName)).toEqual(['Appliances R Us']);
+});
+
+test('the Files filters: the search clears, Kind narrows by kind, and From and To by date', async ({
+  page,
+}) => {
+  await open(page, '/files');
+  await page
+    .getByLabel('Add files: choose files')
+    .setInputFiles([pdf('warranty.pdf'), csv('serials.csv')]);
+  const warranty = page.getByRole('button', { name: 'Open warranty.pdf' });
+  const serials = page.getByRole('button', { name: 'Open serials.csv' });
+  await expect(warranty).toBeVisible();
+  await expect(serials).toBeVisible();
+
+  // The search's clear button empties it and shows every file again
+  const search = page.getByRole('textbox', { name: 'Search files' });
+  await search.fill('ab-123');
+  await expect(warranty).toHaveCount(0);
+  await page.getByRole('button', { name: 'Clear file search', exact: true }).click();
+  await expect(search).toHaveValue('');
+  await expect(warranty).toBeVisible();
+  await expect(serials).toBeVisible();
+
+  // Kind is the shared Select (D-05: chooseOption, not selectOption); "Any kind" drops the filter
+  const kind = page.getByRole('button', { name: /Kind of file/ });
+  await chooseOption(kind, 'PDFs');
+  await expect(page).toHaveURL(/kind=pdf/);
+  await expect(warranty).toBeVisible();
+  await expect(serials).toHaveCount(0);
+  await chooseOption(kind, 'Any kind');
+  await expect(page).not.toHaveURL(/kind=/);
+  await expect(serials).toBeVisible();
+
+  // From and To are the shared DatePicker (D-07: fillDate); each clears with its own button.
+  // Days of two figures over 12 (25): typed one at a time, so the second must not be lost
+  await fillDate(page, 'From', '2099-12-25');
+  await expect(page.getByText('No files match.')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear From', exact: true }).click();
+  await expect(warranty).toBeVisible();
+  await fillDate(page, 'To', '2000-12-25');
+  await expect(page.getByText('No files match.')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear To', exact: true }).click();
+  await expect(warranty).toBeVisible();
+  await expect(serials).toBeVisible();
 });
 
 test('a backup with files brings a deleted file back, contents and all (audit I-6)', async ({
