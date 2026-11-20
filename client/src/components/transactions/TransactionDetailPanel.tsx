@@ -46,6 +46,7 @@ import { FilesSection } from '../files/FilesSection';
 import { InvestmentMoney } from '../investments/InvestmentMoney';
 import { SplitTransactionModal } from './SplitTransactionModal';
 import type { Transaction, CategoryGroup, Payee, Account, RuleInput } from '../../types';
+import { transferTargets } from '../../utils/addTransaction';
 
 interface Props {
   transaction: Transaction;
@@ -168,15 +169,22 @@ export function TransactionDetailPanel({
   // balance correction can't be a transfer
   const canSave = useCanSave();
   const transferAccounts =
-    canSave && !isTransfer && !tx.isAdjustment
-      ? accounts.filter((a) => a.id !== tx.accountId && !a.closedAt)
-      : [];
+    canSave && !isTransfer && !tx.isAdjustment ? transferTargets(accounts, tx.accountId) : [];
 
   /** Sends a whole day that differs from the saved one; a cleared or half-typed date is '' */
   function saveDate(day: string) {
     if (day && day !== sentDate.current) {
       sentDate.current = day;
-      updateTx.mutate({ id: tx.id, data: { date: day } });
+      updateTx.mutate(
+        { id: tx.id, data: { date: day } },
+        {
+          // Not saved: show the saved day again, and let the same day be sent again
+          onError: () => {
+            sentDate.current = tx.date;
+            setLocalDate(tx.date);
+          },
+        },
+      );
     }
   }
 
