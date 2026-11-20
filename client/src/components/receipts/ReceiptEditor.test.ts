@@ -88,7 +88,7 @@ describe('ReceiptEditor', () => {
     expect(idle[0]).not.toMatch(/ data-disabled=/);
   });
 
-  it("keeps an item category's old accessible name and shows Uncategorised for none (WR-01)", () => {
+  it('names an item category by its label and the category shown, Uncategorised for none (WR-01)', () => {
     const html = render(
       receipt({
         lineItems: [
@@ -100,7 +100,8 @@ describe('ReceiptEditor', () => {
       /<button[^>]*aria-label="Item 1 category[^"]*"[^>]*>.*?<\/button>/,
     )?.[0];
     expect(trigger).toBeDefined();
-    expect(trigger).toContain('aria-label="Item 1 category"');
+    // The name carries the value, as the old select's value did, so a screen reader hears it
+    expect(trigger).toContain('aria-label="Item 1 category: Uncategorised"');
     expect(trigger).toContain('>Uncategorised<');
   });
 

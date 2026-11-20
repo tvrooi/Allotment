@@ -19,8 +19,7 @@ requires:
   - phase: 03-screens-on-shared-controls
     provides: '03-01 D-16 reconciliation (`Reconcile: match`) and 03-04 `CategorySelectButton` `groups`/`allowCreate`/`includeHidden` pass-through'
 provides:
-  - '`ReceiptEditor.tsx` on shared `DatePicker` (Date, disabled while reading), `CategorySelectButton` (`Item N category`, `nameIsLabel`, `allowNone`), `Combobox` (Account), `Input` and `CurrencyInput`, with every writing button on `useCanSave` and one `SavingPausedHint`'
-  - '`CategorySelectButton` opt-in `nameIsLabel` prop: the trigger is named by `label` alone (default unchanged)'
+  - '`ReceiptEditor.tsx` on shared `DatePicker` (Date, disabled while reading), `CategorySelectButton` (`Item N category: <shown>`, `allowNone`), `Combobox` (Account), `Input` and `CurrencyInput`, with every writing button on `useCanSave` and one `SavingPausedHint`'
   - '`ReceiptsTab.tsx` receipt settings on shared `Checkbox` (four toggles), `Select` (Who reads them), `Combobox` (local Model) and `Input` (API key, cloud Model, Server address)'
 affects: [03-15]
 
@@ -45,7 +44,7 @@ key-files:
 
 key-decisions:
   - "Merchant, notes, item descriptions and the search field stay on the shared `Input` (owner's answer: merchant text fields stay Input)"
-  - 'Item categories pass `groups`, `allowNone`, `allowCreate={false}`, `includeHidden` and `nameIsLabel`, so the field matches the old native select: every category, shows `Uncategorised` for none, no inline create, accessible name exactly `Item N category` (review WR-01)'
+  - 'Item categories pass `groups`, `allowNone`, `allowCreate={false}`, `includeHidden`, so the field matches the old native select: every category, shows `Uncategorised` for none, no inline create; named `Item N category: <shown>` (review WR-01; second review WR-01 removed `nameIsLabel`)'
   - 'The plan said to keep Save on `useCanSave()` and `<SavingPausedHint />`, but the file had neither. Every button that writes from the editor (Save, Read receipt, Split by items, Unmatch, Match, Create transaction, Delete receipt) now follows `useCanSave()`, with one hint above them (CLAUDE.md §Client; review WR-03). This is a behaviour change to name in the PR: with saving paused these buttons are disabled'
   - "The local Model Combobox keeps the old select's `Choose a model…` choice, which unsets the model, as an option with its own value (`NO_MODEL`), and ignores `''` (the text emptied to search) so a mid-edit clear is never saved (review WR-02 restored the old behaviour)"
 
@@ -94,7 +93,7 @@ completed: 2026-11-20
 
 ## Accomplishments
 
-- Receipt editor: Date is the shared `DatePicker` (optional, so it can be cleared as before, and disabled with the rest of the form while a receipt is read), each item's category is `CategorySelectButton` still named `Item N category` and showing `Uncategorised` for none, the account for a new transaction is a `Combobox` over open accounts with the `Choose an account…` wording, and the item category's extra bordered wrapper is gone.
+- Receipt editor: Date is the shared `DatePicker` (optional, so it can be cleared as before, and disabled with the rest of the form while a receipt is read), each item's category is `CategorySelectButton` named `Item N category: <shown>` and showing `Uncategorised` for none, the account for a new transaction is a `Combobox` over open accounts with the `Choose an account…` wording, and the item category's extra bordered wrapper is gone.
 - Line-item rows now have stable keys, so removing a row never hands its draft amount or open picker to the next one.
 - Every button that writes from the editor follows `useCanSave()`, with one `<SavingPausedHint />` above them.
 - Receipt settings: the three receipt toggles and "Read new photos when they are added" are shared `Checkbox`es with the label and hint as children; the provider is the shared `Select` (same values); the local model is a `Combobox` over `Choose a model…` (unsets it, as before) and the models the server reports (same labels, vision models first); the API key stays a password `Input` with `autoComplete="off"` and the saved key is never put in it.
@@ -116,7 +115,6 @@ completed: 2026-11-20
 - `client/src/components/receipts/ReceiptsTab.tsx` - Checkbox, Select (ui/Select), Combobox; `Select` no longer imported from ui/Input
 - `e2e/tests/receipts-tab.spec.ts` - fillDate, category picker, account Combobox, setToggle
 - `e2e/tests/receipts-reader.spec.ts` - model Combobox pick, unset and re-pick, setToggle, DatePicker segment check
-- `client/src/components/transactions/CategorySelectButton.tsx` - opt-in `nameIsLabel` (outside the plan's file list; needed for WR-01)
 - `client/src/components/receipts/ReceiptEditor.test.ts`, `ReceiptsTab.test.ts`, `transactions/CategoryPicker.test.ts` - unit tests for the review fixes
 
 ## Selector changes
@@ -124,7 +122,7 @@ completed: 2026-11-20
 | Spec                              | Before                                                                                                                                  | After                                                                                                                                      | Reason                                                                                                                                                            |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `receipts-tab.spec.ts` (4 places) | `getByLabel('Date', { exact: true }).fill(isoDay())`                                                                                    | `fillDate(dialog, 'Date', isoDay())`                                                                                                       | Date is the shared DatePicker (segments), not a native date input (D-07)                                                                                          |
-| `receipts-tab.spec.ts` (2 loops)  | `getByLabel('Item N category').selectOption(id)`                                                                                        | `getByRole('button', { name: 'Item N category', exact: true }).click()` then `categoryOption(dialog, name, { exact: true }).click()`       | Native select became CategorySelectButton (a button, not a combobox); its name stays exactly `Item N category` (`nameIsLabel`, D-15) and rows are listbox options |
+| `receipts-tab.spec.ts` (2 loops)  | `getByLabel('Item N category').selectOption(id)`                                                                                        | `getByRole('button', { name: /^Item N category: / }).click()` then `categoryOption(dialog, name, { exact: true }).click()`       | Native select became CategorySelectButton (a button, not a combobox); its name is `Item N category: <shown>` (D-05 naming) and rows are listbox options |
 | `receipts-tab.spec.ts`            | `getByLabel('Account').selectOption(card.id)`                                                                                           | `getByRole('combobox', { name: 'Account' }).fill('Card')` then the `Card` option                                                           | Native select became the shared Combobox (user-grown list)                                                                                                        |
 | `receipts-tab.spec.ts`            | `getByLabel(/Autosplit…/).uncheck()`, `getByLabel(/Tag "Receipt"/).uncheck()`                                                           | `setToggle(…, false)`                                                                                                                      | Shared Checkbox hides React Aria's 1 px input; the wrapping label takes the click                                                                                 |
 | `receipts-reader.spec.ts`         | `getByLabel('Model').selectOption('qwen3-vl:4b-instruct')` and `getByRole('option', { name: 'qwen2.5:3b (text only)' }).toBeAttached()` | `getByRole('combobox', { name: 'Model' }).fill('qwen')`, the text-only option visible in the listbox, then click `/^qwen3-vl:4b-instruct/` | Local model is the shared Combobox; its options exist only while the list is open                                                                                 |
@@ -133,7 +131,7 @@ completed: 2026-11-20
 | `receipts-tab.spec.ts`            | (new)                                                                                                                                   | Add two items, categorise item 2, remove item 1; item 1 then shows `Pears`, `$8` and the category, and no list is open                     | Covers WR-04: removing an item moves the next one up with its own values                                                                                          |
 | `receipts-reader.spec.ts`         | `getByLabel('Date', { exact: true }).toHaveValue(isoDay())`                                                                             | `group 'Date'` segments' `aria-valuenow` equal today's year, month and day                                                                 | DatePicker has no single input value; the segments hold the day                                                                                                   |
 
-Accessible names are unchanged: `Date`, `Item N category` (kept exactly with `nameIsLabel`; the role is now a button, not a select), `Account`, `Who reads them`, `Model`, `API key`, `Server address`, and the toggles' label-plus-hint text.
+Accessible names are unchanged: `Date`, `Item N category` (now `Item N category: <shown>`, the D-05 naming of every moved category field; the role is a button, not a select), `Account`, `Who reads them`, `Model`, `API key`, `Server address`, and the toggles' label-plus-hint text.
 
 ## Stays native
 
@@ -184,6 +182,13 @@ Each fix's unit test was checked to fail without it by putting the previous comm
 | WR-04 untested row keys and gating | Row helpers `itemRows`, `blankItemRow`, `savedItems`                                                                                   | `3d5ba8f2` | `ReceiptEditor.test.ts`: keys follow the item through a removal, new rows get fresh keys, and saving drops keys and empty rows. At the previous commit the helpers do not exist (failed). The new step in `receipts-tab.spec.ts` checks the visible result of a removal. It probably passes with index keys too, because the fields are controlled: index keys lose only an open picker or an amount mid-typing, which a spec cannot reliably set up. Save gating is the WR-03 test |
 
 Info items IN-01 (Account Combobox `fieldSize="sm"`) and IN-02 (an `expectDate` helper) were not asked for and are not done.
+
+### Second review (03-14-REVIEW-opus2.md), fixed by the orchestrator
+
+The owner capped reviews at one round on 20 Nov, so the second review's one warning was fixed and checked by the orchestrator, not reviewed again.
+
+- **WR-01: `nameIsLabel` hid the chosen category from screen readers.** A button's `aria-label` replaces its content, so `Item 1 category` never announced Groceries or Uncategorised, where the old select exposed its value. The prop is removed. Receipt items use the default naming every other moved category field uses, `Item N category: <shown>` (the accepted D-05 naming), and the specs select by the `^Item N category: ` prefix. `ReceiptEditor.test.ts` now expects `aria-label="Item 1 category: Uncategorised"`, which fails with the label-only name. The `nameIsLabel` unit test in `CategoryPicker.test.ts` is gone with the prop.
+- IN items from that review were not done.
 
 ## Verification
 

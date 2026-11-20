@@ -292,7 +292,6 @@ function Editor({
                   allowNone
                   allowCreate={false}
                   includeHidden
-                  nameIsLabel
                   onChange={(categoryId) =>
                     setItems(items.map((x, j) => (j === i ? { ...x, categoryId } : x)))
                   }

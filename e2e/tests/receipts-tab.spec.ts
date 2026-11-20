@@ -54,8 +54,8 @@ test('receipts are matched automatically and split by category, found, or made i
     await dialog.getByRole('button', { name: 'Add item' }).click();
     await dialog.getByLabel(`Item ${i + 1}`, { exact: true }).fill(name);
     await dialog.getByLabel(`Item ${i + 1} amount`).fill(amount);
-    // A category button opening the searchable picker; its name is still `Item N category`
-    await dialog.getByRole('button', { name: `Item ${i + 1} category`, exact: true }).click();
+    // A category button opening the searchable picker, named `Item N category: <shown>`
+    await dialog.getByRole('button', { name: new RegExp(`^Item ${i + 1} category: `) }).click();
     await categoryOption(dialog, category.name, { exact: true }).click();
   }
   await dialog.getByRole('button', { name: 'Save' }).click();
@@ -110,14 +110,14 @@ test('receipts are matched automatically and split by category, found, or made i
     await dialog.getByLabel(`Item ${i + 1}`, { exact: true }).fill(name);
     await dialog.getByLabel(`Item ${i + 1} amount`).fill(amount);
   }
-  await dialog.getByRole('button', { name: 'Item 2 category', exact: true }).click();
+  await dialog.getByRole('button', { name: /^Item 2 category: / }).click();
   await categoryOption(dialog, home.name, { exact: true }).click();
   await dialog.getByRole('button', { name: 'Remove item 1' }).click();
   await expect(dialog.getByLabel('Item 1', { exact: true })).toHaveValue('Pears');
   await expect(dialog.getByLabel('Item 1 amount')).toHaveValue('$8');
-  await expect(dialog.getByRole('button', { name: 'Item 1 category', exact: true })).toHaveText(
-    home.name,
-  );
+  await expect(
+    dialog.getByRole('button', { name: `Item 1 category: ${home.name}`, exact: true }),
+  ).toHaveText(home.name);
   await expect(dialog.getByLabel('Item 2', { exact: true })).toHaveCount(0);
   await expect(dialog.getByRole('listbox')).toHaveCount(0);
   // Not saved yet: Create transaction saves what was typed first
@@ -181,8 +181,8 @@ test('a categorised transaction is split only when asked, with Split by items', 
     await dialog.getByRole('button', { name: 'Add item' }).click();
     await dialog.getByLabel(`Item ${i + 1}`, { exact: true }).fill(name);
     await dialog.getByLabel(`Item ${i + 1} amount`).fill(amount);
-    // A category button opening the searchable picker; its name is still `Item N category`
-    await dialog.getByRole('button', { name: `Item ${i + 1} category`, exact: true }).click();
+    // A category button opening the searchable picker, named `Item N category: <shown>`
+    await dialog.getByRole('button', { name: new RegExp(`^Item ${i + 1} category: `) }).click();
     await categoryOption(dialog, category.name, { exact: true }).click();
   }
   await dialog.getByRole('button', { name: 'Save' }).click();

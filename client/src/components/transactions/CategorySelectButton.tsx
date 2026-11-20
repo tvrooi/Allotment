@@ -32,11 +32,6 @@ interface Props {
   includeHidden?: boolean;
   /** For a visible <label htmlFor> beside the button */
   id?: string;
-  /**
-   * Names the trigger by `label` alone, without the shown category, for a field moved from a
-   * native select whose accessible name was only the label (D-15)
-   */
-  nameIsLabel?: boolean;
 }
 
 /** Resolves only what the button owns (groups); optional picker props fall through to CategoryPicker's defaults */
@@ -77,7 +72,6 @@ export function CategorySelectButton({
   allowCreate,
   includeHidden,
   id,
-  nameIsLabel = false,
 }: Props) {
   const showCategoryIcons = usePreferencesStore((s) => s.showCategoryIcons);
   const { data: fetchedGroups = [] } = useCategories();
@@ -128,7 +122,7 @@ export function CategorySelectButton({
         id={id}
         type="button"
         onClick={() => setOpen(!open)}
-        aria-label={nameIsLabel ? label : `${label}: ${entry?.name ?? placeholder}`}
+        aria-label={`${label}: ${entry?.name ?? placeholder}`}
         aria-expanded={open}
         className={`${fieldBase} ${fieldHeights.md} ${fieldStates} w-full text-left flex items-center justify-between cursor-pointer`}
       >
