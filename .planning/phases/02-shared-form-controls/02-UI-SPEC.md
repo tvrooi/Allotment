@@ -211,7 +211,7 @@ Applicable state considerations resolved: 10 covered, 4 backstop, 0 unresolved, 
 | `error` | all 11 shared controls through `Field` | ✅ covered | An invalid control shows `border-negative`, `aria-invalid="true"` and an error line under it from `Field`, using the field-specific Copywriting Contract messages |
 | `error` | `CategoryPicker` inline create | ✅ covered | A failed create keeps the inline form open with its error line; the typed name is kept |
 | `error` | save failures, Controls gallery | ➖ dismissed | A failed save belongs to the screen, not the control; the gallery has no load to fail |
-| `partial` | `DatePicker`, `MonthPicker` | ✅ covered | A half-typed date stays editable, counts as no value until complete, and shows the "Enter the full date" message on blur when the field is required |
+| `partial` | `DatePicker`, `MonthPicker` | ✅ covered | A half-typed date stays editable, counts as no value until complete, and shows the "Enter the full date" message on blur, required or not (a half-typed date holds an enclosing form up); a value change or Clear drops it |
 | `partial` | `Field`, `Label`, `Input`, `Textarea`, `Select`, `Combobox` | ✅ covered | Help text, error text, the required mark and the Clear button each render only when they apply, and leave no gap when absent |
 | `partial` | `Checkbox`, `RadioGroup`, `Switch`, Controls gallery | ➖ dismissed | A toggle is never partial (no indeterminate state in this phase); the gallery always shows every card |
 | `populated` | `Select`, `Combobox`, `CategoryPicker`, `PayeeCombobox` open lists | 🧪 backstop | An open list shows its options with the chosen one marked, capped at `max-h-72` and scrolling inside; proved by the named open-popover gallery screenshots |

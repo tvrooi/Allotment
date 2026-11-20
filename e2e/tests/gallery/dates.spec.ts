@@ -420,3 +420,27 @@ test('picking the held day refills a half-typed date', async ({ page }) => {
   await expect(save).toHaveText('available');
   await expect(row.locator('output').first()).toHaveText(held!);
 });
+
+// Clearing an optional date drops a line named for its half-typed state: the field is empty, not
+// half-typed, and focus has already left with the Clear button, so no blur re-checks it (review-3 WR-01)
+test('Clear drops the full-date line of a half-typed optional date', async ({ page }) => {
+  await page.clock.setFixedTime(TODAY);
+  await openGallery(page);
+  const row = specimen(page, 'DatePicker', 'Optional');
+  const group = dateGroup(page, 'Optional');
+  await calendarButton(page, 'Optional').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Select today' }).click();
+  await expect(shown(page, 'Optional')).toHaveText('20 Nov 2026');
+  const day = group.locator('[data-type="day"]');
+  await day.click();
+  for (let i = 0; i < 4 && (await day.getAttribute('data-placeholder')) === null; i++)
+    await day.press('Backspace');
+  await leaveField(page);
+  await expect(row.getByText(/^Enter the full date/)).toBeVisible();
+  await expect(group).toHaveAttribute('data-invalid', 'true');
+  await row.getByRole('button', { name: /^Clear / }).click();
+  await expect(shown(page, 'Optional')).toHaveText('none');
+  await leaveField(page);
+  await expect(row.getByText(/^Enter the full date/)).toHaveCount(0);
+  await expect(group).not.toHaveAttribute('data-invalid');
+});

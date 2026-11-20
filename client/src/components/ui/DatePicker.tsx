@@ -150,8 +150,12 @@ export function DatePicker(props: Props) {
   // above still waits for the field to be left.
   const [draftHalf, setDraftHalf] = useState(false);
   const recheckDraft = () => setDraftHalf(isHalfTyped(groupRef.current));
+  // A caller-driven change (Clear, a reset, another payday) re-checks both, so a line named for
+  // a half-typed date does not outlive it
   useEffect(() => {
-    setDraftHalf(isHalfTyped(groupRef.current));
+    const half = isHalfTyped(groupRef.current);
+    setDraftHalf(half);
+    if (!half) setHalfTyped(false);
   }, [value]);
   useReportAmountValidity(isPhone || !draftHalf);
   const subject = fieldSubject({ errorLabel, label });
@@ -160,10 +164,13 @@ export function DatePicker(props: Props) {
   // One CalendarDate per value: React Aria compares it by identity, and a new one on every render
   // reads as a new value, putting back the last whole date over segments being typed. A pick
   // (calendar or Today) sets a fresh one, so picking the day already held still refills the
-  // segments when the caller's value does not change.
-  const [held, setHeld] = useState(() => toCalendarDate(value));
-  const day = (held?.toString() ?? '') === value ? held : toCalendarDate(value);
-  if (day !== held) setHeld(day);
+  // segments when the caller's value does not change. It is keyed on the value string it was made
+  // for, not its own toString(): a stored day that does not round-trip (year 0000 reads as 0001)
+  // would otherwise never match and re-render forever.
+  const [held, setHeld] = useState(() => ({ value, day: toCalendarDate(value) }));
+  if (held.value !== value) setHeld({ value, day: toCalendarDate(value) });
+  const day = held.value === value ? held.day : toCalendarDate(value);
+  const hold = (iso: string) => setHeld({ value: iso, day: toCalendarDate(iso) });
   // Named whether required or not: a half-typed date holds an enclosing form up either way
   const incomplete = halfTyped && !isPhone;
   const outOfRange = day !== null && outside(day, min, max);
@@ -203,7 +210,7 @@ export function DatePicker(props: Props) {
           if (d) {
             setHalfTyped(false);
             setDraftHalf(false);
-            setHeld(toCalendarDate(d.toString()));
+            hold(d.toString());
           }
           onChange(d ? d.toString() : '');
         }}
@@ -313,7 +320,7 @@ export function DatePicker(props: Props) {
                     onPress={() => {
                       setHalfTyped(false);
                       setDraftHalf(false);
-                      setHeld(toCalendarDate(todayIso()));
+                      hold(todayIso());
                       onChange(todayIso());
                       close();
                     }}

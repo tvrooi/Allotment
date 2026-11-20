@@ -130,6 +130,13 @@ describe('DatePicker on desktop', () => {
     expect(html).not.toContain('to continue');
   });
 
+  it('renders a stored day that does not round-trip, without re-rendering forever (review-3 CR-01)', () => {
+    // A rule condition is checked for shape only, so 0000-01-01 can be stored; CalendarDate
+    // reads year 0 as 1, so the held day never writes back the same string
+    expect(() => render({ value: '0000-01-01' })).not.toThrow();
+    expect(() => render({ value: '2026-02-30' })).not.toThrow();
+  });
+
   it('uses no hex colour, no opacity dimming and no semibold weight', () => {
     const html = render({ isDisabled: true, isInvalid: true, description: 'Help' });
     expect(html).not.toMatch(/#[0-9a-f]{3,8}\b/i);
