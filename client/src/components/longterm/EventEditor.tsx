@@ -423,7 +423,6 @@ export function EventEditor({
                   items={loans.map((l) => ({ value: l.id, label: l.name }))}
                   value={e.loanId}
                   onChange={(loanId) => patch({ loanId })}
-                  menuTrigger="focus"
                   className="min-w-0"
                 />
                 <MoneyField
