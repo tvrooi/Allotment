@@ -159,8 +159,18 @@ New tests (not selector changes): `transactions.spec.ts:1377` "the Split transac
 
 ## Findings for the owner
 
-- **Shared Combobox and late options:** if a Combobox's `value` is set before its option is in `items` (or in the same render the option first appears), the field stays blank. React Aria builds its collection a commit later and only resets the text when the key changes. AddTransactionModal works around this for the just-created Cash account by choosing it in an effect once the account list holds it. Other callers that set a value at the moment its option arrives would show the same blank field. A fix in Combobox would mean controlling the input text internally.
+- **Shared Combobox and late options:** a value set before its option arrives leaves the text blank only while the field is focused; React Aria refreshes the text for a late option otherwise (`useComboBoxState`). Only the footer's Cash (create), which keeps focus in the field, needs the effect in AddTransactionModal (corrected after review IN-01).
 - **Gallery Docker run:** `bash e2e/gallery-baselines.sh` compared every baseline without a pixel difference: 205 passed and 1 failed. The failure was the interaction test `tests/gallery/combobox.spec.ts:134`, which timed out at an option click (`:141`) during a 23-minute run. This plan changes no Combobox, gallery or listItems code. The same spec passed 42/42 on the host (`--project=gallery --repeat-each=3`). I treated it as flaky, but did not prove that inside Docker.
+
+## Review (03-12-REVIEW-opus.md), the one round
+
+The plan merged before its review so 03-13 and 03-24 could start (owner, 20 Nov: one review round, run in parallel); the orchestrator fixed the findings on `redesign`.
+
+- **WR-01 fixed:** after Cash (create), the dialog kept the previous account (perhaps the bank-fed one) until the account list reloaded, and a second press made a second Cash account. Add transaction and both Cash buttons are now unavailable from the create request until the list holds the new account, and a failed reload stops the wait with a line asking to choose Cash again. Test: `cash.spec.ts` 'while the new Cash account loads, nothing can be added or created twice' holds the account list's reload.
+- **For the PR's behaviour changes (not code changes):**
+  - IN-02: "Left to split" now fills the first part whose amount is unreadable or zero, so it can replace text like `abc`; before, it filled the first empty part.
+  - IN-03 (owner acceptance needed): a split part's `-5` now reads as `$5` with no mark, and `0` counts as empty, because CurrencyInput has no `allowNegative` here. It cannot save wrong data (parts must add up to the total and follow its sign). If not accepted: pass `allowNegative` and mark a negative part unreadable.
+  - IN-04: the register's pick-to-share box is now only the checkbox, not the whole left strip. The must_have "Enter still adds the transaction" was never true (no form or Enter handler at 6c48bb2e); mark it N/A or raise Enter-to-add separately.
 
 ## Decisions Made
 

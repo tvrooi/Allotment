@@ -84,6 +84,54 @@ test('Cash (create) in the account picker makes the Cash account, and later purc
   await expect(again.getByRole('status')).toHaveCount(0);
 });
 
+// Between the Cash account being made and the account list reloading, the dialog still holds the
+// previous account: it must not save there, and Cash (create) must not make a second one (03-12 review WR-01)
+test('while the new Cash account loads, nothing can be added or created twice', async ({
+  page,
+  api,
+}) => {
+  await api.createAccount('Everyday', 50_000);
+  await open(page, '/transactions?add=1');
+  const dialog = page.getByRole('dialog', { name: 'Add transaction' });
+  await addCoffee(dialog);
+  const account = dialog.getByRole('combobox', { name: 'Account' });
+  await account.click();
+  await dialog.getByRole('option', { name: /Everyday/ }).click();
+  await expect(account).toHaveValue('Everyday');
+  // The list opens on focus, so leave the field before opening it again
+  await dialog.getByLabel('Amount', { exact: true }).click();
+
+  // Hold the account list's reload once the Cash account has been made
+  let created = false;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/api\/accounts(\?.*)?$/, async (route) => {
+    const method = route.request().method();
+    if (method === 'POST') created = true;
+    else if (method === 'GET' && created) await held;
+    await route.continue();
+  });
+
+  await account.click();
+  const createCash = dialog.getByRole('button', { name: 'Cash (create)' });
+  await createCash.click();
+  await expect.poll(() => created).toBe(true);
+  // The open list hides the rest of the dialog from the accessibility tree, so look past that
+  const add = dialog.getByRole('button', { name: 'Add transaction', includeHidden: true });
+  await expect(add).toBeDisabled();
+  await expect(createCash).toBeDisabled();
+
+  release();
+  await expect(account).toHaveValue('Cash');
+  await expect(dialog.getByRole('button', { name: 'Add transaction' })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Add transaction' }).click();
+  await expect(dialog).toBeHidden();
+  const accounts = await api.accounts();
+  expect(accounts.filter((a) => a.name === 'Cash')).toHaveLength(1);
+  expect(accounts.find((a) => a.name === 'Cash')!.balance).toBe(-1_450);
+  expect(accounts.find((a) => a.name === 'Everyday')!.balance).toBe(50_000);
+});
+
 for (const [label, viewport] of [
   ['desktop', { width: 1280, height: 800 }],
   ['phone', { width: 390, height: 844 }],

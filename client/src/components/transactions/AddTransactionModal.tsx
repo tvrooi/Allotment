@@ -53,7 +53,7 @@ export function AddTransactionModal({ isOpen, onClose }: Props) {
   // The account list is drawn inside the dialog, so its options and footer belong to it
   const [accountListHost, setAccountListHost] = useState<HTMLDivElement | null>(null);
 
-  const { data: accounts = [] } = useAccounts();
+  const { data: accounts = [], isError: accountsFailed } = useAccounts();
   // On an account's page (its register or reconcile), that account
   const pageAccountId = useMatch('/accounts/:id/*')?.params.id ?? null;
   const newTx = useAddTransaction();
@@ -118,7 +118,12 @@ export function AddTransactionModal({ isOpen, onClose }: Props) {
   const dateValid = date !== '' && /^\d{4}-\d{2}-\d{2}$/.test(date) && isValidDate(parseISO(date));
   // Text in the amount that isn't an amount: the amount from before would be saved
   const { allValid: amountValid, report } = useAmountValidity();
+  // From the Cash create request until the list holds the new account: the dialog would
+  // otherwise still save to the previous account (perhaps the bank-fed one), and a second press
+  // would make a second Cash account
+  const switching = createAccount.isPending || pendingAccountId !== null;
   const isValid =
+    !switching &&
     amount > 0 &&
     amountValid &&
     (!crossCurrency || otherAmount > 0) &&
@@ -153,13 +158,21 @@ export function AddTransactionModal({ isOpen, onClose }: Props) {
     if (isOpen) document.getElementById(`${fieldId}-amount`)?.focus();
   }, [isOpen, fieldId]);
 
-  // A just-created account is chosen once the list has drawn it: the field shows a chosen
-  // account by its option, and React Aria reads the options a commit after they arrive
+  // A just-created account is chosen once the list holds it. React Aria refreshes the text when a
+  // late option arrives only while the field is not focused, and the footer keeps focus in it
   useEffect(() => {
     if (!pendingAccountId || !accounts.some((a) => a.id === pendingAccountId)) return;
     setPendingAccountId(null);
     setAccountId(pendingAccountId);
   }, [pendingAccountId, accounts]);
+  // The list could not be reloaded: stop waiting for it and say so, rather than hold the dialog
+  useEffect(() => {
+    if (!pendingAccountId || !accountsFailed) return;
+    setPendingAccountId(null);
+    setAccountError(
+      'The Cash account was made, but the account list could not be reloaded. Choose Cash again.',
+    );
+  }, [pendingAccountId, accountsFailed]);
 
   function chooseAccount(id: string) {
     setAccountId(id);
@@ -169,6 +182,7 @@ export function AddTransactionModal({ isOpen, onClose }: Props) {
 
   /** Pick the Cash account, making one first when there is none (cash never touches a bank feed) */
   async function chooseCash() {
+    if (switching) return;
     setAccountError('');
     if (cashAccount) return chooseAccount(cashAccount.id);
     try {
@@ -360,7 +374,8 @@ export function AddTransactionModal({ isOpen, onClose }: Props) {
                       // Focus stays in the field, so the list is still the field's own
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => void chooseCash()}
-                      className="w-full text-left px-3 py-2 text-sm text-brand-600 hover:bg-hover cursor-pointer"
+                      disabled={switching}
+                      className="w-full text-left px-3 py-2 text-sm text-brand-600 hover:bg-hover cursor-pointer disabled:cursor-default disabled:text-text-disabled disabled:hover:bg-transparent"
                     >
                       Cash (create)
                     </button>
@@ -381,7 +396,7 @@ export function AddTransactionModal({ isOpen, onClose }: Props) {
                 <button
                   type="button"
                   onClick={() => void chooseCash()}
-                  disabled={!canSave && !cashAccount}
+                  disabled={switching || (!canSave && !cashAccount)}
                   className="underline font-medium cursor-pointer disabled:opacity-50"
                 >
                   {cashAccount ? 'Use Cash instead' : 'Use a new Cash account instead'}
