@@ -140,7 +140,13 @@ test('imports a YNAB register with several accounts, from the welcome page', asy
     .getByLabel('YNAB register file')
     .setInputFiles({ name: 'Register.csv', mimeType: 'text/csv', buffer: Buffer.from(file) });
   await expect(dialog).toContainText('6 transactions in 2 accounts');
-  await expect(dialog.getByRole('combobox', { name: 'Date format' })).toHaveValue('dmy');
+  // The formats are the shared Select: a button showing the chosen format's label (03-25)
+  await expect(dialog.getByRole('button', { name: 'Date format' })).toHaveText('DD/MM/YYYY');
+  await expect(dialog.getByRole('button', { name: 'Amount format' })).toHaveText('1,234.56');
+  // Each account's target is the shared Combobox; its input shows the chosen item's text
+  await expect(
+    dialog.getByRole('combobox', { name: 'Allotment account for Everyday' }),
+  ).toHaveValue('Create a new account');
   await expect(dialog.getByRole('textbox', { name: 'Name for Everyday' })).toHaveValue('Everyday');
   // "Fuel" is offered as the existing "Gas / Fuel", not as a near-duplicate
   await expect(dialog.getByRole('combobox', { name: 'Category for Transport: Fuel' })).toHaveValue(
