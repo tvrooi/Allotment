@@ -83,6 +83,14 @@ test.describe('register', () => {
     const box = (await details.boundingBox())!;
     expect(Math.round(box.width)).toBe(page.viewportSize()!.width);
     await expectTouchSize(details.getByRole('button', { name: 'Close details' }));
+    // The payee field is 44px tall with 16px text, as every field on a phone (it was 41px,
+    // 02-UI-REVIEW); the date is the phone's own date input at the shared size
+    const payee = details.getByRole('combobox', { name: 'Payee' });
+    expect((await size(payee)).height).toBeGreaterThanOrEqual(TOUCH);
+    expect(await payee.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBe(16);
+    expect((await size(details.getByLabel('Date', { exact: true }))).height).toBeGreaterThanOrEqual(
+      TOUCH,
+    );
 
     await details.getByRole('button', { name: 'Uncategorised' }).click();
     await page.getByPlaceholder('Search categories...').fill('stream');
