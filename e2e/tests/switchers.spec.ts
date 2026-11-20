@@ -43,7 +43,8 @@ test('imports the categories in a YNAB-style CSV and shows what came in', async 
   const account = await api.createAccount('Old CBA', 0);
   await open(page, `/accounts/${account.id}`);
   const dialog = await importFile(page, ynabStyleCsv());
-  await expect(dialog.getByRole('combobox', { name: 'Column Category' })).toHaveValue('category');
+  // The column role is the shared Select: a button showing the chosen role (03-22)
+  await expect(dialog.getByRole('button', { name: 'Column Category' })).toHaveText('Category');
   await dialog.getByRole('button', { name: 'Preview' }).click();
 
   // What the file's categories become, before anything is created
