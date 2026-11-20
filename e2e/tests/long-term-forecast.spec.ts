@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, open, isoDay } from './fixtures';
+import { test, expect, open, isoDay, typeAmount } from './fixtures';
 
 /** Duplicate, Rename and Delete are items of the "Plan actions" menu */
 async function planAction(page: Page, name: 'Duplicate' | 'Rename' | 'Delete') {
@@ -283,6 +283,59 @@ test('typing, Enter and the first click work the way a person uses them', async 
   await expect
     .poll(async () => (await api.call('GET', `${LT}/plans/${planId}`)).plan.settings.inflationBps)
     .toBe(300);
+});
+
+test("a recurring event's last year is blank for no end, or a whole year from 1900 to 2300", async ({
+  page,
+  api,
+}) => {
+  await api.createAccount('Everyday', 1_000_000);
+  const { startYear } = await api.call('GET', `${LT}/starting-point`);
+  const created = await api.call('POST', `${LT}/plans`, {
+    plan: { name: 'Yearly plan', settings: { birthYear: startYear - 40 } },
+  });
+  const events = async () => (await api.call('GET', `${LT}/plans/${created.id}`)).plan.events;
+  await open(page, '/forecast');
+  await expect(page.getByText('Net worth today', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add an event' }).click();
+  await page.getByRole('button', { name: /^Recurring income or expense/ }).click();
+  const dialog = page.getByRole('dialog');
+  await typeAmount(dialog.getByLabel('Amount each time (negative for an expense)'), '-1200');
+  const lastYear = dialog.getByLabel('Last year', { exact: true });
+  const message = dialog.getByText(
+    'Enter a whole year between 1900 and 2300, or leave this blank.',
+  );
+  const create = dialog.getByRole('button', { name: 'Create' });
+
+  // Outside the server's range (longTermConfig.ts) or not a whole year: kept as typed, marked,
+  // and Create waits
+  for (const typed of ['1800', '2301', '2025.5']) {
+    await lastYear.fill(typed);
+    await expect(lastYear).toHaveValue(typed);
+    await expect(message).toBeVisible();
+    await expect(create).toBeDisabled();
+  }
+  // Both ends of the range are years
+  for (const typed of ['1900', '2300']) {
+    await lastYear.fill(typed);
+    await expect(message).toHaveCount(0);
+    await expect(create).toBeEnabled();
+  }
+  // Blank is no end year
+  await lastYear.fill('');
+  await expect(message).toHaveCount(0);
+  await create.click();
+  await expect(dialog).toBeHidden();
+  expect(await events()).toEqual([
+    expect.objectContaining({ kind: 'recurring', amount: -120_000, endYear: null }),
+  ]);
+
+  await page.getByRole('button', { name: 'Edit Recurring income or expense' }).click();
+  await lastYear.fill('2045');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  expect(await events()).toEqual([expect.objectContaining({ endYear: 2045 })]);
 });
 
 test('plans: a taken name is not a conflict, and unsaved edits are not dropped silently', async ({
