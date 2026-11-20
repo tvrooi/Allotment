@@ -241,6 +241,35 @@ test('the runway scenario fields are the shared controls and feed the forecast',
   await expect(saved).toHaveCount(0);
 });
 
+// An amount applies when its field is left, so a saved scenario's Save counts the amount being
+// typed: the click that leaves the field also saves it (03 review)
+test('one click on Save saves an amount still being typed in a saved scenario', async ({
+  page,
+  api,
+}) => {
+  await api.createAccount('Runway cash', 500_000);
+  await open(page, '/forecast?tab=cash');
+  const save = page.getByRole('button', { name: 'Save Base', exact: true });
+  await save.click();
+  await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible();
+  await expect(save).toBeDisabled();
+
+  const saves: { dailySpending?: number | null }[] = [];
+  page.on('request', (r) => {
+    if (!/^\/api\/forecast\/scenarios(\/[^/?]+)?$/.test(new URL(r.url()).pathname)) return;
+    if (r.method() === 'POST' || r.method() === 'PUT') saves.push(r.postDataJSON()?.scenario);
+  });
+  const daily = page.getByLabel('Base spending per day', { exact: true });
+  await daily.click();
+  await expect(daily).toBeFocused();
+  await page.keyboard.type('75');
+  // Forced: one press where a person's pointer lands, whatever the button's state just before
+  await save.click({ force: true });
+  await expect.poll(() => saves.some((s) => s?.dailySpending === 7_500)).toBe(true);
+  expect(saves).toHaveLength(1);
+  await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible();
+});
+
 for (const width of [1280, 390])
   test('Wave D: empty state at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
