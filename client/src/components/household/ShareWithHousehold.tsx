@@ -179,7 +179,7 @@ export function ShareWithHousehold({
             setOutcome(null);
             setOpen(true);
           }}
-          className="inline-flex items-center gap-1 text-text-secondary hover:text-text max-md:min-h-8"
+          className="inline-flex items-center gap-1 text-text-secondary hover:text-text max-md:min-h-11"
           title="Record the payments in this list as shared household expenses"
         >
           <Users size={12} /> {label}

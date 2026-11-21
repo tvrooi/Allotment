@@ -390,6 +390,8 @@ export function TransactionTable({
       range ? selectRange(p ?? emptySelection, listedIds, id) : toggle(p ?? emptySelection, id),
     );
   };
+  // On a phone, a tap on a card while selecting ticks it (the desktop row keeps opening details)
+  const tapToggle = (id: string) => setSelected((p) => toggle(p ?? emptySelection, id));
   const withSelect = (tx: (typeof transactions)[number], row: React.ReactNode) => (
     <div
       key={tx.id}
@@ -484,8 +486,9 @@ export function TransactionTable({
           className="px-4 py-2 border-b border-border-light bg-brand-50 flex flex-wrap gap-2 items-center text-sm"
         >
           <span className="text-text-secondary">
-            Tick transactions, then right-click one of them to change them all.
-            {!isPhone && ' Shift+click to select a range.'}
+            {isPhone
+              ? 'Tap transactions to select them, then use More actions or ⋯.'
+              : 'Tick transactions, then right-click one of them to change them all. Shift+click to select a range.'}
           </span>
           <span className="font-medium text-text">
             {wholeList ? 'All ' : ''}
@@ -674,7 +677,8 @@ export function TransactionTable({
                               showAccountCol ? accountInfoMap.get(tx.accountId)?.name : undefined
                             }
                             isSelected={detailId === tx.id}
-                            onOpenDetail={setDetailId}
+                            // Selecting: a tap ticks the card. Otherwise it opens the details
+                            onOpenDetail={selected ? tapToggle : setDetailId}
                             onMenu={(at) => openMenu(tx, at)}
                           />
                         ) : (
