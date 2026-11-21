@@ -1637,7 +1637,7 @@ test.describe('Select all makes the whole list the selection', () => {
       await expect(box).toBeChecked();
     const menu = page.getByRole('menu', { name: 'Actions for 2 selected transactions' });
     const openMenu = async () => {
-      await row(page, 'Big Box').click({ button: 'right' });
+      await page.getByTestId('transaction-row').first().click({ button: 'right' });
       await expect(menu).toBeVisible();
       return menu;
     };
@@ -1698,7 +1698,7 @@ test.describe('Select all makes the whole list the selection', () => {
       );
     await page.getByRole('button', { name: 'Select all 3' }).click();
     await expect(bar(page)).toContainText('All 3 selected');
-    await setToggle(page.getByRole('checkbox', { name: /^Select Mock two/ }));
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock two/ }), false);
     await expect(bar(page)).toContainText('2 selected');
     await expect(bar(page)).not.toContainText('All 3 selected');
 
@@ -1720,7 +1720,7 @@ test.describe('Select all makes the whole list the selection', () => {
   test('a row unticked after Select all is not deleted', async ({ page, api }) => {
     const checking = await threeRows(api, page);
     await page.getByRole('button', { name: 'Select all 3' }).click();
-    await setToggle(page.getByRole('checkbox', { name: /^Select Mock two/ }));
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock two/ }), false);
     await bar(page).getByRole('button', { name: 'More actions' }).click();
     await page.getByRole('menuitem', { name: 'Delete 2' }).click();
     const dialog = page.getByRole('dialog', { name: 'Delete 2 transactions' });

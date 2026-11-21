@@ -47,6 +47,7 @@ import { formatDay, formatDayLong } from '../../utils/dates';
 import { connectedBanksLink } from '../../utils/movedSections';
 import {
   emptySelection,
+  selectAll,
   isSelected,
   prune,
   selectedIds,
@@ -356,10 +357,22 @@ export function TransactionTable({
   // so a row that isn't listed is never acted on (prune hands back the same selection if nothing
   // went, so this settles). Not while the list is still loading: it is empty then.
   useEffect(() => {
-    if (isSuccess) setSelected((p) => (p ? prune(p, listedIds) : p));
+    if (!isSuccess) return;
+    // Nothing is listed, so nothing can be selected: selecting ends
+    setSelected((p) => (p && listedIds.length > 0 ? prune(p, listedIds) : null));
   }, [listedIds, isSuccess]);
+  // A whole-list selection is of the list as filtered when it was made: another list is chosen by
+  // another Select all, so a whole-list action never carries over to rows the owner has not
+  // seen. By value (a JSON key), so a re-render with equal params keeps it. Hand-picked rows stay,
+  // pruned to what is still listed.
+  const paramsKey = JSON.stringify(params);
+  useEffect(() => {
+    setSelected((p) => (p?.kind === 'all' ? emptySelection : p));
+  }, [paramsKey]);
   // The selected rows, in the list's order (the order the bulk request carries them in)
   const ticked = selected ? selectedIds(selected, listedIds) : [];
+  // Select all, with no row unticked since: the bar says so and shares the list by its filters
+  const wholeList = selected?.kind === 'all' && selected.except.size === 0;
   const shareableTicked = selected
     ? transactions.filter((t) => isSelected(selected, t.id) && shareable(t)).map((t) => t.id)
     : [];
@@ -444,6 +457,8 @@ export function TransactionTable({
           params={params}
           loadedCount={transactions.length}
           fixedAccount={Boolean(accountId)}
+          onSelectAll={() => setSelected(selectAll())}
+          selectingAll={wholeList}
         />
         {transactions.length > 0 && !selected && (
           <Button variant="secondary" size="sm" onClick={() => setSelected(emptySelection)}>
@@ -472,7 +487,10 @@ export function TransactionTable({
             Tick transactions, then right-click one of them to change them all.
             {!isPhone && ' Shift+click to select a range.'}
           </span>
-          <span className="font-medium text-text">{ticked.length.toLocaleString()} selected</span>
+          <span className="font-medium text-text">
+            {wholeList ? 'All ' : ''}
+            {ticked.length.toLocaleString()} selected
+          </span>
           <Button
             variant="ghost"
             size="sm"
@@ -488,16 +506,20 @@ export function TransactionTable({
             <MoreHorizontal size={16} />
           </Button>
           <div className="flex-1" />
-          <ShareWithHousehold
-            transactionIds={shareableTicked}
-            variant="compact"
-            onShared={(sent) => {
-              // What was sent is done; anything a failed batch didn't reach stays selected
-              setSelected(
-                (p) => p && sent.reduce((s, id) => (isSelected(s, id) ? toggle(s, id) : s), p),
-              );
-            }}
-          />
+          {wholeList ? (
+            <ShareWithHousehold params={params} variant="link" />
+          ) : (
+            <ShareWithHousehold
+              transactionIds={shareableTicked}
+              variant="compact"
+              onShared={(sent) => {
+                // What was sent is done; anything a failed batch didn't reach stays selected
+                setSelected(
+                  (p) => p && sent.reduce((s, id) => (isSelected(s, id) ? toggle(s, id) : s), p),
+                );
+              }}
+            />
+          )}
           <Button
             variant="ghost"
             size="sm"
