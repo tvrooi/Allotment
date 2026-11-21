@@ -153,7 +153,7 @@ for them.
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [x] 03-12-PLAN.md
-- [ ] 03-31-PLAN.md — UAT G-03-2 (wave 4): remove the review route only the old Mark reviewed button used
+- [x] 03-31-PLAN.md — UAT G-03-2 (wave 4): remove the review route only the old Mark reviewed button used
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [x] 03-13-PLAN.md
@@ -223,5 +223,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Settings split and good moments | 9/9 | Complete    | 2026-11-16 |
 | 2. Shared form controls | 20/20 | In Progress | - |
-| 3. Screens on shared controls | 29/31 | In Progress | - |
+| 3. Screens on shared controls | 30/31 | In Progress | - |
 | 4. Remaining screens and the guard | 0/TBD | Not started | - |
