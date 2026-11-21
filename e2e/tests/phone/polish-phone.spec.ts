@@ -180,6 +180,8 @@ test('the category list in Add transaction opens flush with its field, without t
   const card = list.locator('xpath=..');
   const search = list.getByRole('textbox', { name: 'Search categories' });
   await expect(search).toBeVisible();
+  // Measured once the card's entrance (a 110 ms scale) has finished, or its box is a few px small
+  await card.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
 
   // Flush with the field, as the Account list is: same left and right edges
   const f = await box(field);
