@@ -1,17 +1,34 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckCheck, CircleDashed, UserPen, Users, X } from 'lucide-react';
+import {
+  CheckCheck,
+  CircleDashed,
+  Eraser,
+  Eye,
+  EyeOff,
+  Shapes,
+  StickyNote,
+  Tag,
+  UserPen,
+  Users,
+  X,
+} from 'lucide-react';
+import { useCategories } from '../../hooks/useCategories';
 import { useHouseholds } from '../../hooks/useHouseholds';
+import { useTags } from '../../hooks/useTags';
 import {
   useBulkEdit,
   type BulkChanges,
   type BulkResult,
+  type BulkSkipReason,
   type EditTarget,
 } from '../../hooks/useTransactionEdits';
 import { useUndoStore } from '../../store/undoStore';
 import { HouseholdIcon } from '../household/HouseholdIcon';
 import { splitText, useShareWithHousehold } from '../household/ShareWithHousehold';
 import { ContextMenu, type MenuItem, type MenuPoint } from '../ui/ContextMenu';
+import { CategoryPicker } from './CategoryPicker';
 
 // The register's right-click (long-press, Shift+F10, ⋯, More actions) menu for the selected
 // transactions. Every action applies to all of them at once, with no dialog: edits go through the
@@ -32,6 +49,30 @@ interface Props {
   onClearSelection: () => void;
 }
 
+/** "2 reconciled transactions", "1 split transaction (change its parts instead)" */
+const SKIP_TEXT: Record<BulkSkipReason, (n: number) => string> = {
+  reconciled: (n) => `${n.toLocaleString()} reconciled transaction${n === 1 ? '' : 's'}`,
+  transfer: (n) => `${n.toLocaleString()} transfer${n === 1 ? '' : 's'}`,
+  split: (n) =>
+    `${n.toLocaleString()} split transaction${n === 1 ? ' (change its parts instead)' : 's (change their parts instead)'}`,
+  household: (n) =>
+    `${n.toLocaleString()} transaction${n === 1 ? '' : 's'} linked to a household entry`,
+};
+
+const noun = (n: number) => `transaction${n === 1 ? '' : 's'}`;
+
+/** What an edit did, and the rows it left alone (a transfer's category, say), in the toast */
+function changedMessage(changed: number, result: BulkResult) {
+  const skipped = (Object.keys(result.skipped) as BulkSkipReason[])
+    .filter((reason) => result.skipped[reason] > 0)
+    .map((reason) => SKIP_TEXT[reason](result.skipped[reason]));
+  return (
+    `Changed ${changed.toLocaleString()} of ${result.matched.toLocaleString()} ` +
+    `${noun(result.matched)}.` +
+    (skipped.length ? ` Left as they are: ${skipped.join(', ')}.` : '')
+  );
+}
+
 /**
  * Stays mounted while the menu opens and closes, so an edit started from it can still report
  * back (the toast, the refresh) once the menu has closed.
@@ -47,14 +88,20 @@ export function SelectionMenu({
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { data: households = [] } = useHouseholds();
+  const { data: groups = [] } = useCategories();
+  const { data: tags = [] } = useTags();
   const edit = useBulkEdit();
   const share = useShareWithHousehold();
   const announce = useUndoStore((s) => s.announce);
-
-  if (!menu) return null;
+  // The category list opens where the menu was, once the menu has closed
+  const [picker, setPicker] = useState<MenuPoint | null>(null);
+  const [pickerAnchor, setPickerAnchor] = useState<HTMLDivElement | null>(null);
 
   /** The one way an edit from this menu is applied: all selected rows, then Undo in the toast */
-  const apply = (changes: BulkChanges, message: (changed: number, result: BulkResult) => string) =>
+  const apply = (
+    changes: BulkChanges,
+    message: (changed: number, result: BulkResult) => string = changedMessage,
+  ) =>
     edit.mutate(
       { ...target, changes, expectedCount: count, message },
       {
@@ -72,7 +119,13 @@ export function SelectionMenu({
       { onError: (e: Error) => announce(e.message, false) },
     );
 
-  const noun = (n: number) => `transaction${n === 1 ? '' : 's'}`;
+  const category: MenuItem = {
+    key: 'category',
+    label: 'Category…',
+    icon: <Shapes size={14} />,
+    onSelect: () => menu && setPicker(menu.at),
+  };
+
   const payee: MenuItem = {
     key: 'payee',
     label: 'Payee…',
@@ -82,13 +135,73 @@ export function SelectionMenu({
       label: 'New payee',
       submitLabel: 'Apply',
       // A free-text name, as the Edit dialog took it
-      onSubmit: (payeeName) =>
-        apply(
-          { payeeName },
-          (changed, result) =>
-            `Changed ${changed.toLocaleString()} of ${result.matched.toLocaleString()} ${noun(result.matched)}.`,
-        ),
+      onSubmit: (payeeName) => apply({ payeeName }),
     },
+  };
+
+  const replaceNotes: MenuItem = {
+    key: 'notes',
+    label: 'Replace notes…',
+    icon: <StickyNote size={14} />,
+    prompt: {
+      title: `Notes for ${count.toLocaleString()} ${noun(count)}`,
+      label: 'New notes',
+      submitLabel: 'Apply',
+      onSubmit: (notes) => apply({ notes }),
+    },
+  };
+
+  const removeNotes: MenuItem = {
+    key: 'remove-notes',
+    label: 'Remove notes',
+    icon: <Eraser size={14} />,
+    onSelect: () => apply({ notes: null }),
+  };
+
+  // Tags are listed in their own order; with none there is nothing to add or remove
+  const tagItems = (change: (tagId: string) => BulkChanges): MenuItem[] =>
+    tags.map((t) => ({
+      key: t.id,
+      label: t.name,
+      icon: <Tag size={14} />,
+      onSelect: () => apply(change(t.id)),
+    }));
+  const tagMenus: MenuItem[] = tags.length
+    ? [
+        {
+          key: 'add-tag',
+          label: 'Add tag',
+          icon: <Tag size={14} />,
+          separatorBefore: true,
+          submenu: tagItems((id) => ({ addTagIds: [id] })),
+        },
+        {
+          key: 'remove-tag',
+          label: 'Remove tag',
+          icon: <Tag size={14} />,
+          submenu: tagItems((id) => ({ removeTagIds: [id] })),
+        },
+      ]
+    : [];
+
+  const reports: MenuItem = {
+    key: 'reports',
+    label: 'Reports',
+    icon: <Eye size={14} />,
+    submenu: [
+      {
+        key: 'hide',
+        label: 'Hide from reports',
+        icon: <EyeOff size={14} />,
+        onSelect: () => apply({ hiddenFromReports: true }),
+      },
+      {
+        key: 'show',
+        label: 'Show in reports',
+        icon: <Eye size={14} />,
+        onSelect: () => apply({ hiddenFromReports: false }),
+      },
+    ],
   };
 
   const review: MenuItem = {
@@ -149,7 +262,16 @@ export function SelectionMenu({
         };
 
   // The items that write: one list, so a rule that holds them all (saving paused) is one place
-  const writing: MenuItem[] = [payee, review, shareItem];
+  const writing: MenuItem[] = [
+    category,
+    payee,
+    replaceNotes,
+    removeNotes,
+    ...tagMenus,
+    reports,
+    review,
+    shareItem,
+  ];
   const items: MenuItem[] = [
     ...writing,
     {
@@ -162,11 +284,41 @@ export function SelectionMenu({
   ];
 
   return (
-    <ContextMenu
-      items={items}
-      at={menu.at}
-      onClose={onClose}
-      label={`Actions for ${count.toLocaleString()} selected transaction${count === 1 ? '' : 's'}`}
-    />
+    <>
+      {menu && (
+        <ContextMenu
+          items={items}
+          at={menu.at}
+          onClose={onClose}
+          label={`Actions for ${count.toLocaleString()} selected transaction${count === 1 ? '' : 's'}`}
+        />
+      )}
+      {picker && (
+        <>
+          {/* A point, not a button: the list opens where the menu did */}
+          <div
+            ref={setPickerAnchor}
+            aria-hidden
+            className="fixed size-0"
+            style={{ left: picker.x, top: picker.y }}
+          />
+          {pickerAnchor && (
+            // As the Edit dialog's list was: Uncategorised clears, hidden categories are
+            // offered, and no new category is made here
+            <CategoryPicker
+              anchor={pickerAnchor}
+              groups={groups}
+              allowCreate={false}
+              includeHidden
+              onClose={() => setPicker(null)}
+              onChange={(categoryId) => {
+                setPicker(null);
+                apply({ categoryId });
+              }}
+            />
+          )}
+        </>
+      )}
+    </>
   );
 }

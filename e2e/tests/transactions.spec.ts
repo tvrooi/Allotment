@@ -1898,7 +1898,7 @@ test.describe('the selection menu makes the changes the Edit dialog did', () => 
     await expect(menu.getByRole('menuitem', { name: /tag$/ })).toHaveCount(0);
     await page.keyboard.press('Escape');
 
-    await setToggle(page.getByRole('checkbox', { name: /^Select Mock two/ }));
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock two/ }), false);
     await row(page, 'Mock one').click({ button: 'right' });
     await page
       .getByRole('menu', { name: 'Actions for 1 selected transaction' })
