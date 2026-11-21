@@ -1,8 +1,13 @@
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckCheck, CircleDashed, Users, X } from 'lucide-react';
+import { CheckCheck, CircleDashed, UserPen, Users, X } from 'lucide-react';
 import { useHouseholds } from '../../hooks/useHouseholds';
-import { useBulkEdit, type BulkChanges, type EditTarget } from '../../hooks/useTransactionEdits';
+import {
+  useBulkEdit,
+  type BulkChanges,
+  type BulkResult,
+  type EditTarget,
+} from '../../hooks/useTransactionEdits';
 import { useUndoStore } from '../../store/undoStore';
 import { HouseholdIcon } from '../household/HouseholdIcon';
 import { splitText, useShareWithHousehold } from '../household/ShareWithHousehold';
@@ -49,7 +54,7 @@ export function SelectionMenu({
   if (!menu) return null;
 
   /** The one way an edit from this menu is applied: all selected rows, then Undo in the toast */
-  const apply = (changes: BulkChanges, message: (changed: number) => string) =>
+  const apply = (changes: BulkChanges, message: (changed: number, result: BulkResult) => string) =>
     edit.mutate(
       { ...target, changes, expectedCount: count, message },
       {
@@ -66,6 +71,25 @@ export function SelectionMenu({
       { groupId: h.id, ids: shareableIds, householdName: h.name },
       { onError: (e: Error) => announce(e.message, false) },
     );
+
+  const noun = (n: number) => `transaction${n === 1 ? '' : 's'}`;
+  const payee: MenuItem = {
+    key: 'payee',
+    label: 'Payee…',
+    icon: <UserPen size={14} />,
+    prompt: {
+      title: `Payee for ${count.toLocaleString()} ${noun(count)}`,
+      label: 'New payee',
+      submitLabel: 'Apply',
+      // A free-text name, as the Edit dialog took it
+      onSubmit: (payeeName) =>
+        apply(
+          { payeeName },
+          (changed, result) =>
+            `Changed ${changed.toLocaleString()} of ${result.matched.toLocaleString()} ${noun(result.matched)}.`,
+        ),
+    },
+  };
 
   const review: MenuItem = {
     key: 'review',
@@ -125,7 +149,7 @@ export function SelectionMenu({
         };
 
   // The items that write: one list, so a rule that holds them all (saving paused) is one place
-  const writing: MenuItem[] = [review, shareItem];
+  const writing: MenuItem[] = [payee, review, shareItem];
   const items: MenuItem[] = [
     ...writing,
     {

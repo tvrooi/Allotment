@@ -1709,6 +1709,74 @@ test('ticked transactions are marked reviewed from the right-click menu, the res
   await expect(menu).toBeHidden();
 });
 
+test('ticked transactions take a new payee from the right-click menu', async ({ page, api }) => {
+  const { checking } = await setup(api);
+  for (const [payeeName, amount] of [
+    ['Mock one', -100],
+    ['Mock two', -200],
+    ['Mock three', -300],
+  ] as const)
+    await api.createTransaction({ accountId: checking.id, date: isoDay(), amount, payeeName });
+  const payees = async () =>
+    Object.fromEntries(
+      (await api.transactions(`?account_id=${checking.id}`)).map((t) => [t.amount, t.payeeName]),
+    );
+
+  await open(page, `/accounts/${checking.id}`);
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await setToggle(page.getByRole('checkbox', { name: /^Select Mock one/ }));
+  await setToggle(page.getByRole('checkbox', { name: /^Select Mock two/ }));
+
+  await row(page, 'Mock one').click({ button: 'right' });
+  const menu = page.getByRole('menu', { name: 'Actions for 2 selected transactions' });
+  await menu.getByRole('menuitem', { name: 'Payee…' }).click();
+
+  // The prompt takes the menu's place: a dialog named for the change, no native select anywhere
+  const prompt = page.getByRole('dialog', { name: 'Payee for 2 transactions' });
+  const field = prompt.getByRole('textbox', { name: 'New payee' });
+  const apply = prompt.getByRole('button', { name: 'Apply' });
+  await expect(field).toBeFocused();
+  await expect(apply).toBeDisabled();
+  await expect(page.locator('select')).toHaveCount(0);
+  await field.fill('   ');
+  await expect(apply).toBeDisabled();
+
+  // Tab stays inside the prompt: field, Apply, Back, then round again
+  await field.fill('Corner Shop');
+  await page.keyboard.press('Tab');
+  await expect(apply).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(prompt.getByRole('button', { name: 'Back' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(field).toBeFocused();
+
+  // Escape goes back to the menu and changes nothing
+  await page.keyboard.press('Escape');
+  await expect(prompt).toBeHidden();
+  await expect(menu).toBeVisible();
+  expect(await payees()).toEqual({ '-100': 'Mock one', '-200': 'Mock two', '-300': 'Mock three' });
+
+  // Back does the same
+  await menu.getByRole('menuitem', { name: 'Payee…' }).click();
+  await prompt.getByRole('button', { name: 'Back' }).click();
+  await expect(menu).toBeVisible();
+
+  await menu.getByRole('menuitem', { name: 'Payee…' }).click();
+  await field.fill('Corner Shop');
+  await page.keyboard.press('Enter');
+  await expect(prompt).toBeHidden();
+  const toast = page.getByTestId('undo-toast');
+  await expect(toast).toContainText('Changed 2 of 2 transactions.');
+  await expect
+    .poll(payees)
+    .toEqual({ '-100': 'Corner Shop', '-200': 'Corner Shop', '-300': 'Mock three' });
+
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect
+    .poll(payees)
+    .toEqual({ '-100': 'Mock one', '-200': 'Mock two', '-300': 'Mock three' });
+});
+
 test.describe('selecting transactions in the register', () => {
   const names = ['Mock alpha', 'Mock bravo', 'Mock charlie', 'Mock delta', 'Mock echo'];
   const bar = (page: Page) => page.getByRole('region', { name: 'Selected transactions' });
