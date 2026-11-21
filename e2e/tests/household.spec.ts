@@ -529,7 +529,7 @@ test('picks payments in the register and shares just those, split equally', asyn
   await setToggle(page.getByRole('checkbox', { name: /^Select Dinner for two/ }));
   await setToggle(page.getByRole('checkbox', { name: /^Select Road trip fuel/ }));
   await expect(bar).toContainText('2 selected');
-  await bar.getByRole('button', { name: 'Share 2 picked with household' }).click();
+  await bar.getByRole('button', { name: 'Share 2 selected with household' }).click();
   const dialog = page.getByRole('dialog', { name: 'Share with household' });
   await expect(dialog).toContainText('split equally');
   await dialog.getByRole('button', { name: 'Share', exact: true }).click();

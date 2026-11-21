@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCategories } from '../../hooks/useCategories';
+import { useCanSave } from '../../hooks/useConnection';
 import { useHouseholds } from '../../hooks/useHouseholds';
 import { useTags } from '../../hooks/useTags';
 import {
@@ -25,6 +26,7 @@ import {
   type EditTarget,
 } from '../../hooks/useTransactionEdits';
 import { useUndoStore } from '../../store/undoStore';
+import { SAVING_PAUSED } from '../connection/SavingPausedHint';
 import { HouseholdIcon } from '../household/HouseholdIcon';
 import { splitText, useShareWithHousehold } from '../household/ShareWithHousehold';
 import { ContextMenu, type MenuItem, type MenuPoint } from '../ui/ContextMenu';
@@ -92,6 +94,7 @@ export function SelectionMenu({
   const { data: tags = [] } = useTags();
   const edit = useBulkEdit();
   const share = useShareWithHousehold();
+  const canSave = useCanSave();
   const announce = useUndoStore((s) => s.announce);
   // The category list opens where the menu was, once the menu has closed
   const [picker, setPicker] = useState<MenuPoint | null>(null);
@@ -261,7 +264,10 @@ export function SelectionMenu({
           })),
         };
 
-  // The items that write: one list, so a rule that holds them all (saving paused) is one place
+  // The items that write: one list, and one rule for all of them while saving is paused (every
+  // change waits, with the reason on the item, a sub-menu's parent included). Opening /household
+  // writes nothing, so that form of the share item stays as it is.
+  const shareWrites = households.length > 0;
   const writing: MenuItem[] = [
     category,
     payee,
@@ -270,10 +276,13 @@ export function SelectionMenu({
     ...tagMenus,
     reports,
     review,
-    shareItem,
+    ...(shareWrites ? [shareItem] : []),
   ];
+  const whilePaused = (item: MenuItem): MenuItem =>
+    canSave ? item : { ...item, disabled: true, hint: SAVING_PAUSED };
   const items: MenuItem[] = [
-    ...writing,
+    ...writing.map(whilePaused),
+    ...(shareWrites ? [] : [shareItem]),
     {
       key: 'clear',
       label: 'Clear selection',
@@ -293,7 +302,7 @@ export function SelectionMenu({
           label={`Actions for ${count.toLocaleString()} selected transaction${count === 1 ? '' : 's'}`}
         />
       )}
-      {picker && (
+      {picker && canSave && (
         <>
           {/* A point, not a button: the list opens where the menu did */}
           <div
