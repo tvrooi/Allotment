@@ -53,8 +53,8 @@ export function useSplitTransaction() {
   });
 }
 
-/** What an edit can change (the server's own field list) */
-export type { BulkChanges } from '../api/transactions';
+/** What an edit can change (the server's own field list), what it did and why it skipped rows */
+export type { BulkChanges, BulkResult, BulkSkipReason } from '../api/transactions';
 
 /** The rows an edit or delete reaches: the register's list, or hand-picked rows within it */
 export type EditTarget = Pick<txApi.BulkTarget, 'ids' | 'excludeIds'> & {
