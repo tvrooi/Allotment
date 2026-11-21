@@ -6,14 +6,14 @@ current_phase: 03
 current_phase_name: Screens on shared controls
 status: executing
 stopped_at: "Completed 03-23-PLAN.md (PR #279 open, CI green, not merged)"
-last_updated: "2026-11-20T19:14:11.269Z"
+last_updated: "2026-11-21T12:06:13.215Z"
 last_activity: 2026-11-21
 last_activity_desc: Phase 02 execution started
-state_head: 21a99a94914fc869bde2d23d8d141d701e08d406
+state_head: 734a8d823043d2b6c759bf480d44f5a2e689b49f
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 72
+  total_plans: 78
   completed_plans: 54
 ---
 
@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-11-14)
 **Current focus:** Phase 02 — Shared form controls
 
 ## Current Position
-Phase: 03 (Screens on shared controls) — EXECUTING
+Phase: 03 (Screens on shared controls) — READY TO EXECUTE
 Plan: 25 of 25 (03-23, the G3 pull request, is next)
 Status: Ready to execute
 Last activity: 2026-11-21 — G3 screen plans 03-17 to 03-22 and 03-25 merged and reviewed (one round), fixes verified
@@ -107,6 +107,7 @@ Decisions are logged in PROJECT.md Key Decisions (`<decisions>` block). Recent o
 - [Phase 01]: Owner approved the visual checks on 15 Nov 2026 (32 screenshots, plant on hover colour, live bloom in the demo at 127.0.0.1:5199). Verification gaps WR-01 (GoalPlant bloom on mount) and WR-04 (lowercase 'fully budgeted', case-sensitive terms rule) to be fixed: owner chose gap closure
 - [Phase 01]: 01-09: ran inline in wt-f (dispatcher accepts only worktree-agent-* writers; plan D-07 forbids a new worktree); e2e amount edits use typeAmount — Owner choice at the Herdr dispatch checkpoint
 - [Phase 03]: 03-23: G3 ships as 0.2.0-up.177 in PR #279 (feat/wave-g3-screens into redesign); the DatePicker late-value reset is a HANDOVER-UI trap and a PR finding, not a source change
+- [Phase 03]: 21 Nov 2026 UAT gap plans 03-26 to 03-31 (G-03-1 phone category drawer, Add transaction only; G-03-2 per-row selection and right-click edit menu replacing BulkEditModal; owner approved edits-at-once with Undo, whole-list Mark reviewed without confirm, Pick to share renamed Select, Pick all shown removed). Planned with native agents by owner choice (Herdr dispatch check failing on skill drift). Decision-coverage override: D-09 is [informational] and binds Phase 4, so the gate's "uncovered" is accepted
 
 ### Pending Todos
 

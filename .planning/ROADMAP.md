@@ -129,31 +129,62 @@ for them.
   3. Each of those screens holds at 390 px with no sideways scroll, and still works in the demo and offline.
   4. The desktop, phone, demo and server-mode browser suites pass, and every changed test selector has its reason in the PR.
 **Plans**: TBD (#267 ships G2 and G3 as separate PRs, in that order)
+**Wave 1**
 - [x] 03-01-PLAN.md
+- [ ] 03-26-PLAN.md — UAT G-03-1 (wave 1): Add transaction's phone category list like the Account list, no automatic keyboard (that caller only); phone date fields fit
+- [ ] 03-27-PLAN.md — UAT G-03-2 (wave 1): select register rows one by one; the right-click menu with Review and Share
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [x] 03-02-PLAN.md
-- [x] 03-03-PLAN.md
 - [x] 03-04-PLAN.md
-- [x] 03-05-PLAN.md
 - [x] 03-06-PLAN.md
+- [ ] 03-30-PLAN.md — UAT G-03-2 (wave 2): the Edit dialog's options in the right-click menu; paused saving disables every change
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 03-03-PLAN.md
+- [x] 03-05-PLAN.md
 - [x] 03-07-PLAN.md
 - [x] 03-08-PLAN.md
 - [x] 03-09-PLAN.md
 - [x] 03-10-PLAN.md
 - [x] 03-11-PLAN.md
-- [x] 03-12-PLAN.md
-- [x] 03-13-PLAN.md
 - [x] 03-14-PLAN.md
+- [ ] 03-28-PLAN.md — UAT G-03-2 (wave 3): Select all and Delete through the same selection; Edit dialog removed; phone path
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [x] 03-12-PLAN.md
+- [ ] 03-31-PLAN.md — UAT G-03-2 (wave 4): remove the review route only the old Mark reviewed button used
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [x] 03-13-PLAN.md
+- [x] 03-24-PLAN.md
+- [ ] 03-29-PLAN.md — UAT 03 fixes (wave 5, last): full check, docs, one version, PR to redesign
+
+**Wave 6** *(blocked on Wave 5 completion)*
 - [x] 03-15-PLAN.md
+
+**Wave 7** *(blocked on Wave 6 completion)*
 - [x] 03-16-PLAN.md
+
+**Wave 8** *(blocked on Wave 7 completion)*
 - [x] 03-17-PLAN.md
 - [x] 03-18-PLAN.md
 - [x] 03-19-PLAN.md
 - [x] 03-20-PLAN.md
 - [x] 03-21-PLAN.md
 - [x] 03-22-PLAN.md
-- [x] 03-23-PLAN.md
-- [x] 03-24-PLAN.md
+
+**Wave 9** *(blocked on Wave 8 completion)*
 - [x] 03-25-PLAN.md
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [x] 03-23-PLAN.md
+
+**Cross-cutting constraints:** <!-- gsd:generated -->
+- Every moved field keeps the placeholder, default value and label it had; a moved list keeps every none, all or create choice with the same wording, position and saved value
+- No loading state was added or removed; save buttons keep useCanSave and SavingPausedHint
+- Each existing validation or server error keeps its wording and place; an invalid shared control shows aria-invalid and the invalid border
+
 
 **UI hint**: yes
 
