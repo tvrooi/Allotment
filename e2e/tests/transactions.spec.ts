@@ -1649,3 +1649,166 @@ test('bulk edit sets the category, notes, payee and report visibility on the who
     });
   }
 });
+
+test('ticked transactions are marked reviewed from the right-click menu, the rest untouched', async ({
+  page,
+  api,
+}) => {
+  const { checking } = await setup(api);
+  for (const [payeeName, amount] of [
+    ['Mock one', -100],
+    ['Mock two', -200],
+    ['Mock three', -300],
+  ] as const)
+    await api.createTransaction({ accountId: checking.id, date: isoDay(), amount, payeeName });
+  const reviewed = async () =>
+    Object.fromEntries(
+      (await api.transactions(`?account_id=${checking.id}`)).map((t) => [
+        t.payeeName,
+        Boolean(t.reviewedAt),
+      ]),
+    );
+
+  await open(page, `/accounts/${checking.id}`);
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await setToggle(page.getByRole('checkbox', { name: /^Select Mock one/ }));
+  await setToggle(page.getByRole('checkbox', { name: /^Select Mock two/ }));
+  await expect(page.getByRole('region', { name: 'Selected transactions' })).toContainText(
+    '2 selected',
+  );
+
+  await row(page, 'Mock one').click({ button: 'right' });
+  const menu = page.getByRole('menu', { name: 'Actions for 2 selected transactions' });
+  await expect(menu).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'Review' }).hover();
+  await page
+    .getByRole('menu', { name: 'Review' })
+    .getByRole('menuitem', { name: 'Mark reviewed' })
+    .click();
+  const toast = page.getByTestId('undo-toast');
+  await expect(toast).toContainText('Marked 2 reviewed.');
+  await expect.poll(reviewed).toEqual({ 'Mock one': true, 'Mock two': true, 'Mock three': false });
+
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect
+    .poll(reviewed)
+    .toEqual({ 'Mock one': false, 'Mock two': false, 'Mock three': false });
+
+  // From the keyboard: Shift+F10 and the Menu key on a focused selected row
+  const first = row(page, 'Mock one');
+  await first.focus();
+  await page.keyboard.press('Shift+F10');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(first).toBeFocused();
+  await page.keyboard.press('ContextMenu');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+});
+
+test.describe('selecting transactions in the register', () => {
+  const names = ['Mock alpha', 'Mock bravo', 'Mock charlie', 'Mock delta', 'Mock echo'];
+  const bar = (page: Page) => page.getByRole('region', { name: 'Selected transactions' });
+  const boxes = (page: Page) => page.getByRole('checkbox', { name: /^Select / });
+
+  async function fiveRows(api: Api, page: Page) {
+    const { checking } = await setup(api);
+    for (const [i, payeeName] of names.entries())
+      await api.createTransaction({
+        accountId: checking.id,
+        date: isoDay(),
+        amount: -(i + 1) * 100,
+        payeeName,
+      });
+    await open(page, `/accounts/${checking.id}`);
+    return page.getByTestId('transaction-row');
+  }
+
+  test('Cmd or Ctrl+click and Shift+click select rows without opening details', async ({
+    page,
+    api,
+  }) => {
+    const rows = await fiveRows(api, page);
+    await rows.nth(0).click({ modifiers: ['ControlOrMeta'] });
+    await rows.nth(3).click({ modifiers: ['Shift'] });
+    await expect(bar(page)).toContainText('4 selected');
+    for (const i of [0, 1, 2, 3]) await expect(boxes(page).nth(i)).toBeChecked();
+    await expect(boxes(page).nth(4)).not.toBeChecked();
+    await expect(page.getByRole('complementary', { name: 'Transaction details' })).toHaveCount(0);
+
+    // A plain click (on the payee, not a button in the row) still opens the row's details, and
+    // the selection stays
+    await rows.nth(4).click({ position: { x: 80, y: 12 } });
+    await expect(page.getByRole('complementary', { name: 'Transaction details' })).toBeVisible();
+    await expect(bar(page)).toContainText('4 selected');
+  });
+
+  test('Shift+click on the anchor row selects exactly that row, and a range goes either way', async ({
+    page,
+    api,
+  }) => {
+    const rows = await fiveRows(api, page);
+    await rows.nth(1).click({ modifiers: ['ControlOrMeta'] });
+    await rows.nth(1).click({ modifiers: ['Shift'] });
+    await expect(bar(page)).toContainText('1 selected');
+
+    // Two rows below the anchor: those three rows and no others
+    await rows.nth(1).click({ modifiers: ['Shift'] });
+    await rows.nth(3).click({ modifiers: ['Shift'] });
+    await expect(bar(page)).toContainText('3 selected');
+    await expect(boxes(page).nth(0)).not.toBeChecked();
+    await expect(boxes(page).nth(4)).not.toBeChecked();
+
+    // Clicked from the lower end first, the range is the same rows
+    await page.getByRole('button', { name: 'Clear selection' }).click();
+    await rows.nth(3).click({ modifiers: ['ControlOrMeta'] });
+    await rows.nth(1).click({ modifiers: ['Shift'] });
+    await expect(bar(page)).toContainText('3 selected');
+    for (const i of [1, 2, 3]) await expect(boxes(page).nth(i)).toBeChecked();
+  });
+
+  test('a search keeps the selected rows still listed and drops the rest', async ({
+    page,
+    api,
+  }) => {
+    await fiveRows(api, page);
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock alpha/ }));
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock bravo/ }));
+    await expect(bar(page)).toContainText('2 selected');
+
+    await page.getByPlaceholder('Search payee or notes…').fill('alpha');
+    await expect(page.getByTestId('transaction-row')).toHaveCount(1);
+    await expect(bar(page)).toContainText('1 selected');
+
+    // The dropped row does not come back with the search cleared
+    await page.getByPlaceholder('Search payee or notes…').fill('');
+    await expect(page.getByTestId('transaction-row')).toHaveCount(5);
+    await expect(bar(page)).toContainText('1 selected');
+    await expect(page.getByRole('checkbox', { name: /^Select Mock bravo/ })).not.toBeChecked();
+  });
+
+  test('with nothing selected, More actions is off and a row keeps its own menu', async ({
+    page,
+    api,
+  }) => {
+    const rows = await fiveRows(api, page);
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
+    await expect(bar(page)).toContainText('0 selected');
+    await expect(bar(page).getByRole('button', { name: 'More actions' })).toBeDisabled();
+
+    await rows.filter({ hasText: 'Mock alpha' }).click({ button: 'right' });
+    await expect(page.getByRole('menu', { name: 'Actions for Mock alpha' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // One selected row: the selection's menu, for that row only
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock alpha/ }));
+    await rows.filter({ hasText: 'Mock alpha' }).click({ button: 'right' });
+    await expect(
+      page.getByRole('menu', { name: 'Actions for 1 selected transaction' }),
+    ).toBeVisible();
+  });
+});
