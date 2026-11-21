@@ -1777,6 +1777,200 @@ test('ticked transactions take a new payee from the right-click menu', async ({ 
     .toEqual({ '-100': 'Mock one', '-200': 'Mock two', '-300': 'Mock three' });
 });
 
+test.describe('the selection menu makes the changes the Edit dialog did', () => {
+  /** Mock one, two and three on checking; the first two ticked, their menu open for Mock one */
+  async function pickTwo(api: Api, page: Page) {
+    const { checking, savings } = await setup(api);
+    for (const [payeeName, amount] of [
+      ['Mock one', -100],
+      ['Mock two', -200],
+      ['Mock three', -300],
+    ] as const)
+      await api.createTransaction({ accountId: checking.id, date: isoDay(), amount, payeeName });
+    await open(page, `/accounts/${checking.id}`);
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock one/ }));
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock two/ }));
+    /** One field of every register row, by payee */
+    const field = async (name: string) =>
+      Object.fromEntries(
+        (await api.transactions(`?account_id=${checking.id}`)).map((t) => [t.payeeName, t[name]]),
+      );
+    const menu = page.getByRole('menu', { name: 'Actions for 2 selected transactions' });
+    const openMenu = async () => {
+      await row(page, 'Mock one').click({ button: 'right' });
+      await expect(menu).toBeVisible();
+      await expect(page.locator('select')).toHaveCount(0);
+      return menu;
+    };
+    return { checking, savings, field, menu, openMenu };
+  }
+
+  test('Category… sets the category of the ticked rows, and Uncategorised clears it', async ({
+    page,
+    api,
+  }) => {
+    const { field, openMenu } = await pickTwo(api, page);
+    const groceries = (await api.category('Groceries')).id;
+
+    await (await openMenu()).getByRole('menuitem', { name: 'Category…' }).click();
+    await categoryOption(page, 'Groceries', { exact: true }).click();
+    await expect
+      .poll(() => field('categoryId'))
+      .toMatchObject({ 'Mock one': groceries, 'Mock two': groceries, 'Mock three': null });
+    await expect(page.getByTestId('undo-toast')).toContainText('Changed 2 of 2 transactions.');
+
+    await (await openMenu()).getByRole('menuitem', { name: 'Category…' }).click();
+    await categoryOption(page, 'Uncategorised', { exact: true }).click();
+    await expect
+      .poll(() => field('categoryId'))
+      .toMatchObject({ 'Mock one': null, 'Mock two': null, 'Mock three': null });
+  });
+
+  test('Replace notes… and Remove notes change the notes of the ticked rows only', async ({
+    page,
+    api,
+  }) => {
+    const { field, openMenu } = await pickTwo(api, page);
+
+    await (await openMenu()).getByRole('menuitem', { name: 'Replace notes…' }).click();
+    const prompt = page.getByRole('dialog', { name: 'Notes for 2 transactions' });
+    await prompt.getByRole('textbox', { name: 'New notes' }).fill('weekly shop');
+    await prompt.getByRole('button', { name: 'Apply' }).click();
+    await expect
+      .poll(() => field('notes'))
+      .toMatchObject({ 'Mock one': 'weekly shop', 'Mock two': 'weekly shop', 'Mock three': null });
+
+    await (await openMenu()).getByRole('menuitem', { name: 'Remove notes' }).click();
+    await expect
+      .poll(() => field('notes'))
+      .toMatchObject({ 'Mock one': null, 'Mock two': null, 'Mock three': null });
+  });
+
+  test('Add tag, Remove tag and Reports change the ticked rows only', async ({ page, api }) => {
+    const holiday = await api.call<{ id: string }>('POST', '/tags', { name: 'Holiday' });
+    const { field, openMenu } = await pickTwo(api, page);
+
+    await (await openMenu()).getByRole('menuitem', { name: 'Add tag' }).hover();
+    await page
+      .getByRole('menu', { name: 'Add tag' })
+      .getByRole('menuitem', { name: 'Holiday' })
+      .click();
+    await expect
+      .poll(() => field('tagIds'))
+      .toEqual({ 'Mock one': [holiday.id], 'Mock two': [holiday.id], 'Mock three': [] });
+
+    await (await openMenu()).getByRole('menuitem', { name: 'Remove tag' }).hover();
+    await page
+      .getByRole('menu', { name: 'Remove tag' })
+      .getByRole('menuitem', { name: 'Holiday' })
+      .click();
+    await expect
+      .poll(() => field('tagIds'))
+      .toEqual({ 'Mock one': [], 'Mock two': [], 'Mock three': [] });
+
+    await (await openMenu()).getByRole('menuitem', { name: 'Reports' }).hover();
+    await page
+      .getByRole('menu', { name: 'Reports' })
+      .getByRole('menuitem', { name: 'Hide from reports' })
+      .click();
+    await expect
+      .poll(() => field('hiddenFromReports'))
+      .toEqual({ 'Mock one': 1, 'Mock two': 1, 'Mock three': 0 });
+
+    await (await openMenu()).getByRole('menuitem', { name: 'Reports' }).hover();
+    await page
+      .getByRole('menu', { name: 'Reports' })
+      .getByRole('menuitem', { name: 'Show in reports' })
+      .click();
+    await expect
+      .poll(() => field('hiddenFromReports'))
+      .toEqual({ 'Mock one': 0, 'Mock two': 0, 'Mock three': 0 });
+  });
+
+  test('with no tags there are no tag items, and one row reads "1 transaction"', async ({
+    page,
+    api,
+  }) => {
+    const { openMenu, menu } = await pickTwo(api, page);
+    await openMenu();
+    await expect(menu.getByRole('menuitem', { name: 'Category…' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: /tag$/ })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock two/ }));
+    await row(page, 'Mock one').click({ button: 'right' });
+    await page
+      .getByRole('menu', { name: 'Actions for 1 selected transaction' })
+      .getByRole('menuitem', { name: 'Payee…' })
+      .click();
+    await expect(page.getByRole('dialog', { name: 'Payee for 1 transaction' })).toBeVisible();
+  });
+
+  test('a ticked transfer keeps its category and the toast says it was left alone', async ({
+    page,
+    api,
+  }) => {
+    const { checking, savings } = await setup(api);
+    await api.createTransaction({
+      accountId: checking.id,
+      date: isoDay(),
+      amount: -100,
+      payeeName: 'Mock one',
+    });
+    await api.call('POST', '/transactions/transfer', {
+      fromAccountId: checking.id,
+      toAccountId: savings.id,
+      date: isoDay(),
+      amount: 700,
+    });
+    await open(page, `/accounts/${checking.id}`);
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock one/ }));
+    await setToggle(page.getByRole('checkbox', { name: /^Select Transfer: / }));
+
+    await row(page, 'Mock one').click({ button: 'right' });
+    await page
+      .getByRole('menu', { name: 'Actions for 2 selected transactions' })
+      .getByRole('menuitem', { name: 'Category…' })
+      .click();
+    await categoryOption(page, 'Groceries', { exact: true }).click();
+
+    const groceries = (await api.category('Groceries')).id;
+    const toast = page.getByTestId('undo-toast');
+    await expect(toast).toContainText('Changed 1 of 2 transactions.');
+    await expect(toast).toContainText('1 transfer');
+    const rows = await api.transactions(`?account_id=${checking.id}`);
+    expect(rows.find((t) => t.payeeName === 'Mock one').categoryId).toBe(groceries);
+    expect(rows.find((t) => t.transferTransactionId).categoryId).toBeNull();
+  });
+
+  test('a ticked row removed before the edit applies is refused, and the selection catches up', async ({
+    page,
+    api,
+  }) => {
+    const { checking, field, openMenu } = await pickTwo(api, page);
+    const two = (await api.transactions(`?account_id=${checking.id}`)).find(
+      (t) => t.payeeName === 'Mock two',
+    );
+    await api.call('DELETE', `/transactions/${two.id}`);
+
+    const menu = await openMenu();
+    await menu.getByRole('menuitem', { name: 'Review' }).hover();
+    await page
+      .getByRole('menu', { name: 'Review' })
+      .getByRole('menuitem', { name: 'Mark reviewed' })
+      .click();
+    await expect(page.getByTestId('undo-toast')).toContainText(
+      'The selection now has 1 transactions, not 2.',
+    );
+    expect(await field('reviewedAt')).toMatchObject({ 'Mock one': null });
+    await expect(page.getByRole('region', { name: 'Selected transactions' })).toContainText(
+      '1 selected',
+    );
+  });
+});
+
 test.describe('selecting transactions in the register', () => {
   const names = ['Mock alpha', 'Mock bravo', 'Mock charlie', 'Mock delta', 'Mock echo'];
   const bar = (page: Page) => page.getByRole('region', { name: 'Selected transactions' });
