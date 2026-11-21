@@ -12,6 +12,7 @@ import {
   setToggle,
   type Api,
 } from './fixtures';
+import { startDesktopServer, stopDesktopServer } from './serverControl';
 
 // Entering and editing transactions in an account register, checking both what the
 // page shows and what the server stored.
@@ -1969,6 +1970,80 @@ test.describe('the selection menu makes the changes the Edit dialog did', () => 
       '1 selected',
     );
   });
+});
+
+test('while saving is paused the selection menu offers no change, then offers them again', async ({
+  page,
+  api,
+}) => {
+  const { checking } = await setup(api);
+  for (const [payeeName, amount] of [
+    ['Mock one', -100],
+    ['Mock two', -200],
+  ] as const)
+    await api.createTransaction({ accountId: checking.id, date: isoDay(), amount, payeeName });
+  // A household, so Share shows; a tag, so Add tag does
+  await api.call('POST', '/households', {
+    name: 'Flat',
+    currency: 'AUD',
+    accountId: null,
+    people: ['Me', 'Juno'],
+    selfIndex: 0,
+  });
+  await api.call('POST', '/tags', { name: 'Holiday' });
+  await open(page, `/accounts/${checking.id}`);
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await setToggle(page.getByRole('checkbox', { name: /^Select Mock one/ }));
+  await setToggle(page.getByRole('checkbox', { name: /^Select Mock two/ }));
+
+  const menu = page.getByRole('menu', { name: 'Actions for 2 selected transactions' });
+  const hint = 'Saving is paused until Allotment reconnects.';
+  const writing = [/^Payee…/, /^Review/, /^Add tag/, /^Share 2 selected with/];
+  const openMenu = async () => {
+    await row(page, 'Mock one').click({ button: 'right' });
+    await expect(menu).toBeVisible();
+  };
+
+  // Allowed: every writing item is enabled and nothing says saving is paused
+  await openMenu();
+  for (const name of writing) await expect(menu.getByRole('menuitem', { name })).toBeEnabled();
+  await expect(menu).not.toContainText(hint);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+
+  // Paused: the same items are disabled, each says why, and Clear selection still works
+  await stopDesktopServer();
+  try {
+    // The next request finds the server gone: a change chosen now fails, and the app says so
+    await openMenu();
+    await menu.getByRole('menuitem', { name: 'Review' }).hover();
+    await page
+      .getByRole('menu', { name: 'Review' })
+      .getByRole('menuitem', { name: 'Mark reviewed' })
+      .click();
+    await expect(page.getByRole('status', { name: 'Connection' })).toContainText(
+      "Can't reach Allotment",
+    );
+    await openMenu();
+    for (const name of writing) await expect(menu.getByRole('menuitem', { name })).toBeDisabled();
+    await expect(menu).toContainText(hint);
+    await expect(menu.getByRole('menuitem', { name: 'Clear selection' })).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+  } finally {
+    await startDesktopServer();
+  }
+
+  // Back: they are enabled again and the hint is gone
+  await page
+    .getByRole('status', { name: 'Connection' })
+    .getByRole('button', { name: 'Retry now' })
+    .click({ timeout: 2_000 })
+    .catch(() => {});
+  await expect(page.getByRole('button', { name: /^Server status: Online/ })).toBeVisible();
+  await openMenu();
+  for (const name of writing) await expect(menu.getByRole('menuitem', { name })).toBeEnabled();
+  await expect(menu).not.toContainText(hint);
 });
 
 test.describe('selecting transactions in the register', () => {
