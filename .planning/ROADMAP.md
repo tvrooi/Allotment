@@ -138,7 +138,7 @@ for them.
 - [x] 03-02-PLAN.md
 - [x] 03-04-PLAN.md
 - [x] 03-06-PLAN.md
-- [ ] 03-30-PLAN.md — UAT G-03-2 (wave 2): the Edit dialog's options in the right-click menu; paused saving disables every change
+- [x] 03-30-PLAN.md — UAT G-03-2 (wave 2): the Edit dialog's options in the right-click menu; paused saving disables every change
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [x] 03-03-PLAN.md
@@ -223,5 +223,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Settings split and good moments | 9/9 | Complete    | 2026-11-16 |
 | 2. Shared form controls | 20/20 | In Progress | - |
-| 3. Screens on shared controls | 27/31 | In Progress | - |
+| 3. Screens on shared controls | 28/31 | In Progress | - |
 | 4. Remaining screens and the guard | 0/TBD | Not started | - |
