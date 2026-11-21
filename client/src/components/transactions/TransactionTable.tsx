@@ -1,7 +1,7 @@
 import { listedAmount } from './RoundUp';
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Plus, Receipt, SearchX, Upload, Link2, ListChecks, MoreHorizontal } from 'lucide-react';
+import { Plus, Receipt, SearchX, Upload, Link2, MoreHorizontal } from 'lucide-react';
 import { ShareWithHousehold } from '../household/ShareWithHousehold';
 import { MenuTarget, type MenuPoint } from '../ui/ContextMenu';
 import { TransactionContextMenu } from './TransactionContextMenu';
@@ -459,14 +459,10 @@ export function TransactionTable({
           params={params}
           loadedCount={transactions.length}
           fixedAccount={Boolean(accountId)}
+          onSelect={selected ? undefined : () => setSelected(emptySelection)}
           onSelectAll={() => setSelected(selectAll())}
           selectingAll={wholeList}
         />
-        {transactions.length > 0 && !selected && (
-          <Button variant="secondary" size="sm" onClick={() => setSelected(emptySelection)}>
-            <ListChecks size={13} /> Select
-          </Button>
-        )}
         {accountId && (
           <div className="flex items-center gap-2">
             <Button variant="secondary" size="sm" onClick={() => setShowImport(true)}>
