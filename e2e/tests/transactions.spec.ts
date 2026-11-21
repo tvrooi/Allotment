@@ -1649,3 +1649,62 @@ test('bulk edit sets the category, notes, payee and report visibility on the who
     });
   }
 });
+
+test('ticked transactions are marked reviewed from the right-click menu, the rest untouched', async ({
+  page,
+  api,
+}) => {
+  const { checking } = await setup(api);
+  for (const [payeeName, amount] of [
+    ['Mock one', -100],
+    ['Mock two', -200],
+    ['Mock three', -300],
+  ] as const)
+    await api.createTransaction({ accountId: checking.id, date: isoDay(), amount, payeeName });
+  const reviewed = async () =>
+    Object.fromEntries(
+      (await api.transactions(`?account_id=${checking.id}`)).map((t) => [
+        t.payeeName,
+        Boolean(t.reviewedAt),
+      ]),
+    );
+
+  await open(page, `/accounts/${checking.id}`);
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await setToggle(page.getByRole('checkbox', { name: /^Select Mock one/ }));
+  await setToggle(page.getByRole('checkbox', { name: /^Select Mock two/ }));
+  await expect(page.getByRole('region', { name: 'Selected transactions' })).toContainText(
+    '2 selected',
+  );
+
+  await row(page, 'Mock one').click({ button: 'right' });
+  const menu = page.getByRole('menu', { name: 'Actions for 2 selected transactions' });
+  await expect(menu).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'Review' }).hover();
+  await page
+    .getByRole('menu', { name: 'Review' })
+    .getByRole('menuitem', { name: 'Mark reviewed' })
+    .click();
+  const toast = page.getByTestId('undo-toast');
+  await expect(toast).toContainText('Marked 2 reviewed.');
+  await expect.poll(reviewed).toEqual({ 'Mock one': true, 'Mock two': true, 'Mock three': false });
+
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect
+    .poll(reviewed)
+    .toEqual({ 'Mock one': false, 'Mock two': false, 'Mock three': false });
+
+  // From the keyboard: Shift+F10 and the Menu key on a focused selected row
+  const first = row(page, 'Mock one');
+  await first.focus();
+  await page.keyboard.press('Shift+F10');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(first).toBeFocused();
+  await page.keyboard.press('ContextMenu');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+});
