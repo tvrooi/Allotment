@@ -3,7 +3,7 @@ status: partial
 phase: 03-screens-on-shared-controls
 source: [03-01-SUMMARY.md, 03-02-SUMMARY.md, 03-03-SUMMARY.md, 03-04-SUMMARY.md, 03-05-SUMMARY.md, 03-06-SUMMARY.md, 03-07-SUMMARY.md, 03-08-SUMMARY.md, 03-09-SUMMARY.md, 03-10-SUMMARY.md, 03-11-SUMMARY.md, 03-12-SUMMARY.md, 03-13-SUMMARY.md, 03-14-SUMMARY.md, 03-15-SUMMARY.md, 03-16-SUMMARY.md, 03-17-SUMMARY.md, 03-18-SUMMARY.md, 03-19-SUMMARY.md, 03-20-SUMMARY.md, 03-21-SUMMARY.md, 03-22-SUMMARY.md, 03-23-SUMMARY.md, 03-24-SUMMARY.md, 03-25-SUMMARY.md]
 started: 2026-11-21T00:50:16Z
-updated: 2026-11-21T08:12:09.914Z
+updated: 2026-11-21T15:55:19.000Z
 ---
 
 ## Current Test
@@ -272,12 +272,32 @@ result: pass
 source: automated
 coverage_id: 03-24 D2
 
+### 48. On the iPhone, Add transaction's Category list opens flush with the field and without the keyboard
+expected: In Add transaction on the iPhone, tapping Category opens the list level with the field, like the Account list, with no keyboard; tapping the search field brings up the keyboard and search works. Other category pickers (the details sheet, for example) still open with search focused.
+result: [pending]
+source: 03-VERIFICATION.md
+
+### 49. On the iPhone, Add transaction's Date field fits the sheet
+expected: The Date field ends inside the sheet, level with Amount, and still opens the iPhone date wheel. This is the gate for the Date part of G-03-1, because no test engine reproduces iOS Safari's date control.
+result: [pending]
+source: 03-VERIFICATION.md
+
+### 50. Re-run of test 1 (Add transaction) after the gap fixes
+expected: As test 1, on desktop and phone, including a Private and a Cash account, with the calmer phone category list.
+result: [pending]
+source: 03-VERIFICATION.md
+
+### 51. Re-run of test 2 (register selection and right-click edits) after the gap fixes
+expected: Select, then tick rows, Shift+click a range, Cmd+click, Select all and untick; right-click the selection to change category, payee, notes, tags and reports with Undo, review, share and Delete N (typing delete). Splitting a transaction still works. Check the running build is up.178 or later first.
+result: [pending]
+source: 03-VERIFICATION.md
+
 ## Summary
 
-total: 47
+total: 51
 passed: 44
 issues: 2
-pending: 0
+pending: 4
 skipped: 0
 blocked: 1
 
