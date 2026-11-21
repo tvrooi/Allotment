@@ -249,10 +249,15 @@ describe('review', () => {
   });
 
   it('has one route for marking a list reviewed: the old review route is gone', async () => {
-    const res = await send('POST', '/transactions/review', {
-      selection: { from: '2026-10-01', to: '2026-10-31' },
-      reviewed: true,
-      expectedCount: 3,
+    // Express answers an unknown route with an HTML page, so read the status only
+    const res = await fetch(`${base}/transactions/review`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        selection: { from: '2026-10-01', to: '2026-10-31' },
+        reviewed: true,
+        expectedCount: 3,
+      }),
     });
     expect(res.status).toBe(404);
     expect(await ids('reviewed=1&from=2026-10-01&to=2026-10-31')).toEqual([]);
