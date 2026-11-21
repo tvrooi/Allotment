@@ -2,8 +2,6 @@ import { listedAmount } from './RoundUp';
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, Receipt, SearchX, Upload, Link2, ListChecks, MoreHorizontal } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
-import { getHouseholds } from '../../api/households';
 import { ShareWithHousehold } from '../household/ShareWithHousehold';
 import { MenuTarget, type MenuPoint } from '../ui/ContextMenu';
 import { TransactionContextMenu } from './TransactionContextMenu';
@@ -47,6 +45,16 @@ import { transferTargets } from '../../utils/addTransaction';
 import type { CreateTransactionData } from '../../api/transactions';
 import { formatDay, formatDayLong } from '../../utils/dates';
 import { connectedBanksLink } from '../../utils/movedSections';
+import {
+  emptySelection,
+  isSelected,
+  prune,
+  selectedIds,
+  selectionTarget,
+  selectRange,
+  toggle,
+  type RegisterSelection,
+} from '../../utils/registerSelection';
 
 /** Rows drawn at a time: every match is loaded, but drawing thousands at once is slow */
 const ROWS_PER_PAGE = 300;
@@ -130,12 +138,11 @@ export function TransactionTable({
   const scrollMemory = useScrollMemory('register');
   const [showImport, setShowImport] = useState(false);
   // The rows ticked to act on together: null when not selecting
-  const [selected, setSelected] = useState<Set<string> | null>(null);
+  const [selected, setSelected] = useState<RegisterSelection | null>(null);
   // The right-click (long-press, Shift+F10, ⋯) menu: which transaction, and where
   const [menu, setMenu] = useState<{ tx: Transaction; at: MenuPoint } | null>(null);
   // The same gestures on a selected row (and the bar's More actions) open the selection's menu
   const [selectionMenu, setSelectionMenu] = useState<{ at: MenuPoint } | null>(null);
-  const { data: households = [] } = useQuery({ queryKey: ['households'], queryFn: getHouseholds });
 
   const showAccountCol = !accountId;
 
@@ -178,7 +185,7 @@ export function TransactionTable({
       month,
     ],
   );
-  const { data: transactions = [], isLoading } = useTransactions(params);
+  const { data: transactions = [], isLoading, isSuccess } = useTransactions(params);
   // Whether there are any transactions at all here, to tell "nothing yet" from "filtered out"
   const scoped = Boolean(
     categoryId ||
@@ -343,38 +350,57 @@ export function TransactionTable({
   // What sharing accepts: money out that isn't a transfer or a split's parent
   const shareable = (t: (typeof transactions)[number]) =>
     t.amount < 0 && !t.isParent && !t.transferTransactionId;
-  const toggleSelect = (id: string) =>
-    setSelected((p) => {
-      const next = new Set(p);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  // The listed rows' ids, in the register's order: what a selection is read against
+  const listedIds = useMemo(() => transactions.map((t) => t.id), [transactions]);
+  // A filter, a refresh or an edit that moves rows out of the list drops them from the selection,
+  // so a row that isn't listed is never acted on (prune hands back the same selection if nothing
+  // went, so this settles). Not while the list is still loading: it is empty then.
+  useEffect(() => {
+    if (isSuccess) setSelected((p) => (p ? prune(p, listedIds) : p));
+  }, [listedIds, isSuccess]);
   // The selected rows, in the list's order (the order the bulk request carries them in)
-  const selectedIds = selected
-    ? transactions.filter((t) => selected.has(t.id)).map((t) => t.id)
-    : [];
-  const shareableSelectedIds = selected
-    ? transactions.filter((t) => selected.has(t.id) && shareable(t)).map((t) => t.id)
+  const ticked = selected ? selectedIds(selected, listedIds) : [];
+  const shareableTicked = selected
+    ? transactions.filter((t) => isSelected(selected, t.id) && shareable(t)).map((t) => t.id)
     : [];
   // A selected row opens the selection's menu; any other row opens its own
   const openMenu = (tx: Transaction, at: MenuPoint) =>
-    selected?.has(tx.id) ? setSelectionMenu({ at }) : setMenu({ tx, at });
-  const withSelect = (tx: (typeof transactions)[number], row: React.ReactNode) =>
-    selected ? (
-      <div key={tx.id} className="flex items-stretch">
-        <div className="flex items-center pl-3 border-b border-border-light bg-surface">
-          <Checkbox
-            aria-label={`Select ${tx.payeeName ?? 'payment'} ${formatCurrency(Math.abs(tx.amount))}`}
-            checked={selected.has(tx.id)}
-            onCheckedChange={() => toggleSelect(tx.id)}
-          />
-        </div>
-        <div className="flex-1 min-w-0">{row}</div>
-      </div>
-    ) : (
-      row
+    selected && isSelected(selected, tx.id) ? setSelectionMenu({ at }) : setMenu({ tx, at });
+  // Cmd or Ctrl+click toggles a row, Shift+click selects the range from the last one toggled;
+  // neither opens the details (a plain click does). Captured, so the row and card stay as they are.
+  const modifierClick = (e: React.MouseEvent, id: string) => {
+    if (!e.shiftKey && !e.metaKey && !e.ctrlKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const range = e.shiftKey;
+    setSelected((p) =>
+      range ? selectRange(p ?? emptySelection, listedIds, id) : toggle(p ?? emptySelection, id),
     );
+  };
+  const withSelect = (tx: (typeof transactions)[number], row: React.ReactNode) => (
+    <div
+      key={tx.id}
+      className="contents"
+      // A Shift press would also select text between the two rows
+      onMouseDownCapture={(e) => e.shiftKey && e.preventDefault()}
+      onClickCapture={(e) => modifierClick(e, tx.id)}
+    >
+      {selected ? (
+        <div className="flex items-stretch">
+          <div className="flex items-center pl-3 border-b border-border-light bg-surface">
+            <Checkbox
+              aria-label={`Select ${tx.payeeName ?? 'payment'} ${formatCurrency(Math.abs(tx.amount))}`}
+              checked={isSelected(selected, tx.id)}
+              onCheckedChange={() => setSelected((p) => toggle(p ?? emptySelection, tx.id))}
+            />
+          </div>
+          <div className="flex-1 min-w-0">{row}</div>
+        </div>
+      ) : (
+        row
+      )}
+    </div>
+  );
 
   function handleCreate(data: CreateTransactionData) {
     if (data.categoryId?.startsWith('transfer:') && target) {
@@ -420,7 +446,7 @@ export function TransactionTable({
           fixedAccount={Boolean(accountId)}
         />
         {transactions.length > 0 && !selected && (
-          <Button variant="secondary" size="sm" onClick={() => setSelected(new Set())}>
+          <Button variant="secondary" size="sm" onClick={() => setSelected(emptySelection)}>
             <ListChecks size={13} /> Select
           </Button>
         )}
@@ -444,16 +470,15 @@ export function TransactionTable({
         >
           <span className="text-text-secondary">
             Tick transactions, then right-click one of them to change them all.
+            {!isPhone && ' Shift+click to select a range.'}
           </span>
-          <span className="font-medium text-text">
-            {selectedIds.length.toLocaleString()} selected
-          </span>
+          <span className="font-medium text-text">{ticked.length.toLocaleString()} selected</span>
           <Button
             variant="ghost"
             size="sm"
             aria-label="More actions"
             aria-haspopup="menu"
-            disabled={selectedIds.length === 0}
+            disabled={ticked.length === 0}
             className="w-8 px-0 max-md:w-11"
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
@@ -464,19 +489,20 @@ export function TransactionTable({
           </Button>
           <div className="flex-1" />
           <ShareWithHousehold
-            transactionIds={shareableSelectedIds}
+            transactionIds={shareableTicked}
             variant="compact"
             onShared={(sent) => {
               // What was sent is done; anything a failed batch didn't reach stays selected
-              const done = new Set(sent);
-              setSelected((p) => new Set([...(p ?? [])].filter((id) => !done.has(id))));
+              setSelected(
+                (p) => p && sent.reduce((s, id) => (isSelected(s, id) ? toggle(s, id) : s), p),
+              );
             }}
           />
           <Button
             variant="ghost"
             size="sm"
             aria-label="Clear selection"
-            onClick={() => setSelected(new Set())}
+            onClick={() => setSelected(emptySelection)}
           >
             Clear
           </Button>
@@ -710,11 +736,11 @@ export function TransactionTable({
       />
       <SelectionMenu
         menu={selectionMenu}
-        target={{ params, ids: selectedIds }}
-        count={selectedIds.length}
-        shareableIds={shareableSelectedIds}
+        target={selected ? selectionTarget(selected, params, listedIds) : { params }}
+        count={ticked.length}
+        shareableIds={shareableTicked}
         onClose={() => setSelectionMenu(null)}
-        onClearSelection={() => setSelected(new Set())}
+        onClearSelection={() => setSelected(emptySelection)}
       />
 
       {/* Phones: the entry form in a sheet (splits and transfers included) */}
