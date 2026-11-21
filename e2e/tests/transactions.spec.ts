@@ -1600,55 +1600,201 @@ test.describe('the Split transaction dialog', () => {
   });
 });
 
-test('bulk edit sets the category, notes, payee and report visibility on the whole list', async ({
-  page,
-  api,
-}) => {
-  const { checking } = await setup(api);
-  for (const [payeeName, amount] of [
-    ['Corner Grocery', -2_500],
-    ['Big Box Store', -7_000],
-  ] as const) {
-    await api.createTransaction({ accountId: checking.id, date: isoDay(), amount, payeeName });
+test.describe('Select all makes the whole list the selection', () => {
+  const bar = (page: Page) => page.getByRole('region', { name: 'Selected transactions' });
+
+  /** Mock one, two and three on checking; the list opened */
+  async function threeRows(api: Api, page: Page, path = '') {
+    const { checking } = await setup(api);
+    for (const [payeeName, amount] of [
+      ['Mock one', -100],
+      ['Mock two', -200],
+      ['Mock three', -300],
+    ] as const)
+      await api.createTransaction({ accountId: checking.id, date: isoDay(), amount, payeeName });
+    await open(page, `/accounts/${checking.id}${path}`);
+    return checking;
   }
-  await open(page, `/accounts/${checking.id}`);
-  await page.getByRole('button', { name: 'Select all 2' }).click();
-  await page.getByRole('button', { name: 'Edit 2' }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toHaveAccessibleName('Edit 2 transactions');
 
-  await chooseOption(dialog.getByRole('button', { name: /Category change$/ }), 'Set to');
-  await dialog.getByRole('button', { name: 'New category: Choose a category…' }).click();
-  await categoryOption(dialog, 'Groceries').click();
-  await dialog.getByRole('textbox', { name: 'Payee' }).fill('Corner Shop');
-  await chooseOption(dialog.getByRole('button', { name: /Notes change$/ }), 'Replace with');
-  await dialog.getByRole('textbox', { name: 'New notes' }).fill('weekly shop');
-  await chooseOption(dialog.getByRole('button', { name: /Reports$/ }), 'Hide from reports');
-  await dialog.getByRole('button', { name: 'Review changes' }).click();
+  test('Select all, then the selection menu sets the category, notes, payee and report visibility on the whole list', async ({
+    page,
+    api,
+  }) => {
+    const { checking } = await setup(api);
+    for (const [payeeName, amount] of [
+      ['Corner Grocery', -2_500],
+      ['Big Box Store', -7_000],
+    ] as const) {
+      await api.createTransaction({ accountId: checking.id, date: isoDay(), amount, payeeName });
+    }
+    await open(page, `/accounts/${checking.id}`);
+    await page.getByRole('button', { name: 'Select all 2' }).click();
 
-  await expect(dialog).toHaveAccessibleName('Does this look right?');
-  for (const line of [
-    'Category → Groceries',
-    'Payee → Corner Shop',
-    'Notes → weekly shop',
-    'Hide from reports',
-  ]) {
-    await expect(dialog.getByRole('listitem').filter({ hasText: line })).toHaveCount(1);
-  }
-  await dialog.getByRole('button', { name: 'Apply to 2' }).click();
-  await expect(dialog).toBeHidden();
+    // Every row is ticked and the bar says so; right-click either row for the selection's menu
+    await expect(bar(page)).toContainText('All 2 selected');
+    await expect(page.getByRole('checkbox', { name: /^Select / })).toHaveCount(2);
+    for (const box of await page.getByRole('checkbox', { name: /^Select / }).all())
+      await expect(box).toBeChecked();
+    const menu = page.getByRole('menu', { name: 'Actions for 2 selected transactions' });
+    const openMenu = async () => {
+      await page.getByTestId('transaction-row').first().click({ button: 'right' });
+      await expect(menu).toBeVisible();
+      return menu;
+    };
 
-  const groceries = await api.category('Groceries');
-  const rows = await api.transactions(`?account_id=${checking.id}`);
-  expect(rows).toHaveLength(2);
-  for (const tx of rows) {
-    expect(tx).toMatchObject({
-      categoryId: groceries.id,
-      payeeName: 'Corner Shop',
-      notes: 'weekly shop',
-      hiddenFromReports: 1,
+    await (await openMenu()).getByRole('menuitem', { name: 'Category…' }).click();
+    await categoryOption(page, 'Groceries', { exact: true }).click();
+    await expect(page.getByTestId('undo-toast')).toContainText('Changed 2 of 2 transactions.');
+
+    await (await openMenu()).getByRole('menuitem', { name: 'Payee…' }).click();
+    await page.getByRole('textbox', { name: 'New payee' }).fill('Corner Shop');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: 'Payee for 2 transactions' })).toBeHidden();
+
+    await (await openMenu()).getByRole('menuitem', { name: 'Replace notes…' }).click();
+    await page.getByRole('textbox', { name: 'New notes' }).fill('weekly shop');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: 'Notes for 2 transactions' })).toBeHidden();
+
+    await (await openMenu()).getByRole('menuitem', { name: 'Reports' }).hover();
+    await page
+      .getByRole('menu', { name: 'Reports' })
+      .getByRole('menuitem', { name: 'Hide from reports' })
+      .click();
+
+    const groceries = await api.category('Groceries');
+    await expect
+      .poll(async () =>
+        (await api.transactions(`?account_id=${checking.id}`)).map((tx) => ({
+          categoryId: tx.categoryId,
+          payeeName: tx.payeeName,
+          notes: tx.notes,
+          hiddenFromReports: tx.hiddenFromReports,
+        })),
+      )
+      .toEqual(
+        Array(2).fill({
+          categoryId: groceries.id,
+          payeeName: 'Corner Shop',
+          notes: 'weekly shop',
+          hiddenFromReports: 1,
+        }),
+      );
+    // Each edit refetched the list; the same filters keep the whole-list selection
+    await expect(bar(page)).toContainText('All 2 selected');
+  });
+
+  test('a row unticked after Select all is left out of a review, and the bar says 2 selected', async ({
+    page,
+    api,
+  }) => {
+    const checking = await threeRows(api, page);
+    const reviewed = async () =>
+      Object.fromEntries(
+        (await api.transactions(`?account_id=${checking.id}`)).map((t) => [
+          t.payeeName,
+          Boolean(t.reviewedAt),
+        ]),
+      );
+    await page.getByRole('button', { name: 'Select all 3' }).click();
+    await expect(bar(page)).toContainText('All 3 selected');
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock two/ }), false);
+    await expect(bar(page)).toContainText('2 selected');
+    await expect(bar(page)).not.toContainText('All 3 selected');
+
+    await bar(page).getByRole('button', { name: 'More actions' }).click();
+    await page
+      .getByRole('menu', { name: 'Actions for 2 selected transactions' })
+      .getByRole('menuitem', { name: 'Review' })
+      .hover();
+    await page
+      .getByRole('menu', { name: 'Review' })
+      .getByRole('menuitem', { name: 'Mark reviewed' })
+      .click();
+    await expect(page.getByTestId('undo-toast')).toContainText('Marked 2 reviewed.');
+    await expect
+      .poll(reviewed)
+      .toEqual({ 'Mock one': true, 'Mock two': false, 'Mock three': true });
+  });
+
+  test('a row unticked after Select all is not deleted', async ({ page, api }) => {
+    const checking = await threeRows(api, page);
+    await page.getByRole('button', { name: 'Select all 3' }).click();
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock two/ }), false);
+    await bar(page).getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Delete 2' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Delete 2 transactions' });
+    await dialog.getByLabel('Type delete to confirm').fill('delete');
+    await dialog.getByRole('button', { name: 'Delete 2', exact: true }).click();
+    await page
+      .getByRole('dialog', { name: 'Deleted' })
+      .getByRole('button', { name: 'Done' })
+      .click();
+    expect((await api.transactions(`?account_id=${checking.id}`)).map((t) => t.payeeName)).toEqual([
+      'Mock two',
+    ]);
+  });
+
+  test('changing the date range ends a whole-list selection', async ({ page, api }) => {
+    const { checking } = await setup(api);
+    await api.createTransaction({
+      accountId: checking.id,
+      date: isoDay(),
+      amount: -1_000,
+      payeeName: 'Coffee Corner',
     });
-  }
+    await api.createTransaction({
+      accountId: checking.id,
+      date: '2020-06-15',
+      amount: -2_000,
+      payeeName: 'Old Bookshop',
+    });
+    await open(page, `/accounts/${checking.id}`);
+    await page.getByRole('button', { name: 'Select all 1' }).click();
+    await expect(bar(page)).toContainText('All 1 selected');
+
+    // The whole-list selection does not carry over to a list the owner has not chosen
+    await page.getByRole('button', { name: 'All time' }).click();
+    await expect(page.getByText('2 transactions')).toBeVisible();
+    await expect(bar(page)).toContainText('0 selected');
+    await expect(bar(page)).not.toContainText('All');
+    await expect(page.getByRole('checkbox', { name: /^Select / })).toHaveCount(2);
+    for (const box of await page.getByRole('checkbox', { name: /^Select / }).all())
+      await expect(box).not.toBeChecked();
+  });
+
+  test('a one-row list reads All 1 selected, and reviewing the whole list ends selecting', async ({
+    page,
+    api,
+  }) => {
+    const { checking } = await setup(api);
+    await api.createTransaction({
+      accountId: checking.id,
+      date: isoDay(),
+      amount: -100,
+      payeeName: 'Mock one',
+    });
+    await open(page, '/transactions?range=this-month&reviewed=0');
+    await page.getByRole('button', { name: 'Select all 1' }).click();
+    await expect(bar(page)).toContainText('All 1 selected');
+    await row(page, 'Mock one').click({ button: 'right' });
+    await expect(
+      page.getByRole('menu', { name: 'Actions for 1 selected transaction' }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await bar(page).getByRole('button', { name: 'More actions' }).click();
+    await page
+      .getByRole('menu', { name: 'Actions for 1 selected transaction' })
+      .getByRole('menuitem', { name: 'Review' })
+      .hover();
+    await page
+      .getByRole('menu', { name: 'Review' })
+      .getByRole('menuitem', { name: 'Mark reviewed' })
+      .click();
+    // The list is empty now, and there is nothing left to select
+    await expect(page.getByText('No transactions found')).toBeVisible();
+    await expect(bar(page)).toHaveCount(0);
+  });
 });
 
 test('ticked transactions are marked reviewed from the right-click menu, the rest untouched', async ({
@@ -1776,6 +1922,81 @@ test('ticked transactions take a new payee from the right-click menu', async ({ 
   await expect
     .poll(payees)
     .toEqual({ '-100': 'Mock one', '-200': 'Mock two', '-300': 'Mock three' });
+});
+
+test.describe('deleting ticked transactions from the selection menu', () => {
+  async function threeRows(api: Api) {
+    const { checking } = await setup(api);
+    const ids: string[] = [];
+    for (const [payeeName, amount] of [
+      ['Mock one', -100],
+      ['Mock two', -200],
+      ['Mock three', -300],
+    ] as const)
+      ids.push(
+        (await api.createTransaction({ accountId: checking.id, date: isoDay(), amount, payeeName }))
+          .id,
+      );
+    return { checking, ids };
+  }
+  const payees = async (api: Api, accountId: string) =>
+    (await api.transactions(`?account_id=${accountId}`)).map((t) => t.payeeName).sort();
+
+  test('ticked transactions are deleted from the right-click menu after typing delete', async ({
+    page,
+    api,
+  }) => {
+    const { checking } = await threeRows(api);
+    await open(page, `/accounts/${checking.id}`);
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock one/ }));
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock two/ }));
+
+    await row(page, 'Mock one').click({ button: 'right' });
+    await page
+      .getByRole('menu', { name: 'Actions for 2 selected transactions' })
+      .getByRole('menuitem', { name: 'Delete 2' })
+      .click();
+
+    // Nothing is deleted until the word is typed
+    const dialog = page.getByRole('dialog', { name: 'Delete 2 transactions' });
+    const confirm = dialog.getByRole('button', { name: 'Delete 2', exact: true });
+    await expect(confirm).toBeDisabled();
+    await dialog.getByLabel('Type delete to confirm').fill('delete');
+    await confirm.click();
+    const finished = page.getByRole('dialog', { name: 'Deleted' });
+    await expect(finished.getByRole('status')).toContainText('Deleted 2 transactions.');
+    await finished.getByRole('button', { name: 'Done' }).click();
+
+    expect(await payees(api, checking.id)).toEqual(['Mock three']);
+    await expect(page.getByRole('region', { name: 'Selected transactions' })).toContainText(
+      '0 selected',
+    );
+  });
+
+  test('a ticked reconciled transaction is kept, and the dialog says so', async ({ page, api }) => {
+    const { checking, ids } = await threeRows(api);
+    await api.call('PUT', `/accounts/${checking.id}/reconcile`, { transactionIds: [ids[2]] });
+    await open(page, `/accounts/${checking.id}`);
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock one/ }));
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock three/ }));
+
+    await row(page, 'Mock one').click({ button: 'right' });
+    await page
+      .getByRole('menu', { name: 'Actions for 2 selected transactions' })
+      .getByRole('menuitem', { name: 'Delete 2' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'Delete 1 transactions' });
+    await expect(dialog).toContainText('1 reconciled (unlock them to delete)');
+    await dialog.getByLabel('Type delete to confirm').fill('delete');
+    await dialog.getByRole('button', { name: 'Delete 1', exact: true }).click();
+    await page
+      .getByRole('dialog', { name: 'Deleted' })
+      .getByRole('button', { name: 'Done' })
+      .click();
+    expect(await payees(api, checking.id)).toEqual(['Mock three', 'Mock two']);
+  });
 });
 
 test.describe('the selection menu makes the changes the Edit dialog did', () => {
@@ -1998,7 +2219,7 @@ test('while saving is paused the selection menu offers no change, then offers th
 
   const menu = page.getByRole('menu', { name: 'Actions for 2 selected transactions' });
   const hint = 'Saving is paused until Allotment reconnects.';
-  const writing = [/^Payee…/, /^Review/, /^Add tag/, /^Share 2 selected with/];
+  const writing = [/^Payee…/, /^Review/, /^Add tag/, /^Share 2 selected with/, /^Delete 2/];
   const openMenu = async () => {
     await row(page, 'Mock one').click({ button: 'right' });
     await expect(menu).toBeVisible();
