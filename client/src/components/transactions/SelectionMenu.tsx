@@ -10,6 +10,7 @@ import {
   Shapes,
   StickyNote,
   Tag,
+  Trash2,
   UserPen,
   Users,
   X,
@@ -30,12 +31,15 @@ import { SAVING_PAUSED } from '../connection/SavingPausedHint';
 import { HouseholdIcon } from '../household/HouseholdIcon';
 import { splitText, useShareWithHousehold } from '../household/ShareWithHousehold';
 import { ContextMenu, type MenuItem, type MenuPoint } from '../ui/ContextMenu';
+import { BulkDeleteModal } from './BulkDeleteModal';
 import { CategoryPicker } from './CategoryPicker';
 
 // The register's right-click (long-press, Shift+F10, ⋯, More actions) menu for the selected
 // transactions. Every action applies to all of them at once, with no dialog: edits go through the
 // existing bulk route (the server checks the count and skips rows an edit can't reach) and a
-// toast offers Undo. A write elsewhere in this menu goes through a hook, never a request here.
+// toast offers Undo. Delete is the exception: it opens its own dialog, which previews the delete
+// and asks for the word "delete". A write elsewhere in this menu goes through a hook, never a
+// request here.
 
 interface Props {
   /** The open menu: where it opens (null = closed) */
@@ -99,6 +103,7 @@ export function SelectionMenu({
   // The category list opens where the menu was, once the menu has closed
   const [picker, setPicker] = useState<MenuPoint | null>(null);
   const [pickerAnchor, setPickerAnchor] = useState<HTMLDivElement | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   /** The one way an edit from this menu is applied: all selected rows, then Undo in the toast */
   const apply = (
@@ -264,6 +269,16 @@ export function SelectionMenu({
           })),
         };
 
+  // Opens the dialog that previews the delete and asks for the word "delete" (never one click)
+  const del: MenuItem = {
+    key: 'delete',
+    label: `Delete ${count.toLocaleString()}`,
+    icon: <Trash2 size={14} />,
+    danger: true,
+    separatorBefore: true,
+    onSelect: () => setDeleting(true),
+  };
+
   // The items that write: one list, and one rule for all of them while saving is paused (every
   // change waits, with the reason on the item, a sub-menu's parent included). Opening /household
   // writes nothing, so that form of the share item stays as it is.
@@ -276,13 +291,13 @@ export function SelectionMenu({
     ...tagMenus,
     reports,
     review,
-    ...(shareWrites ? [shareItem] : []),
+    shareItem,
+    del,
   ];
   const whilePaused = (item: MenuItem): MenuItem =>
     canSave ? item : { ...item, disabled: true, hint: SAVING_PAUSED };
   const items: MenuItem[] = [
-    ...writing.map(whilePaused),
-    ...(shareWrites ? [] : [shareItem]),
+    ...writing.map((item) => (item === shareItem && !shareWrites ? item : whilePaused(item))),
     {
       key: 'clear',
       label: 'Clear selection',
@@ -328,6 +343,13 @@ export function SelectionMenu({
           )}
         </>
       )}
+      <BulkDeleteModal
+        params={target.params}
+        ids={target.ids}
+        excludeIds={target.excludeIds}
+        isOpen={deleting}
+        onClose={() => setDeleting(false)}
+      />
     </>
   );
 }

@@ -1778,6 +1778,81 @@ test('ticked transactions take a new payee from the right-click menu', async ({ 
     .toEqual({ '-100': 'Mock one', '-200': 'Mock two', '-300': 'Mock three' });
 });
 
+test.describe('deleting ticked transactions from the selection menu', () => {
+  async function threeRows(api: Api) {
+    const { checking } = await setup(api);
+    const ids: string[] = [];
+    for (const [payeeName, amount] of [
+      ['Mock one', -100],
+      ['Mock two', -200],
+      ['Mock three', -300],
+    ] as const)
+      ids.push(
+        (await api.createTransaction({ accountId: checking.id, date: isoDay(), amount, payeeName }))
+          .id,
+      );
+    return { checking, ids };
+  }
+  const payees = async (api: Api, accountId: string) =>
+    (await api.transactions(`?account_id=${accountId}`)).map((t) => t.payeeName).sort();
+
+  test('ticked transactions are deleted from the right-click menu after typing delete', async ({
+    page,
+    api,
+  }) => {
+    const { checking } = await threeRows(api);
+    await open(page, `/accounts/${checking.id}`);
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock one/ }));
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock two/ }));
+
+    await row(page, 'Mock one').click({ button: 'right' });
+    await page
+      .getByRole('menu', { name: 'Actions for 2 selected transactions' })
+      .getByRole('menuitem', { name: 'Delete 2' })
+      .click();
+
+    // Nothing is deleted until the word is typed
+    const dialog = page.getByRole('dialog', { name: 'Delete 2 transactions' });
+    const confirm = dialog.getByRole('button', { name: 'Delete 2', exact: true });
+    await expect(confirm).toBeDisabled();
+    await dialog.getByLabel('Type delete to confirm').fill('delete');
+    await confirm.click();
+    const finished = page.getByRole('dialog', { name: 'Deleted' });
+    await expect(finished.getByRole('status')).toContainText('Deleted 2 transactions.');
+    await finished.getByRole('button', { name: 'Done' }).click();
+
+    expect(await payees(api, checking.id)).toEqual(['Mock three']);
+    await expect(page.getByRole('region', { name: 'Selected transactions' })).toContainText(
+      '0 selected',
+    );
+  });
+
+  test('a ticked reconciled transaction is kept, and the dialog says so', async ({ page, api }) => {
+    const { checking, ids } = await threeRows(api);
+    await api.call('PUT', `/accounts/${checking.id}/reconcile`, { transactionIds: [ids[2]] });
+    await open(page, `/accounts/${checking.id}`);
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock one/ }));
+    await setToggle(page.getByRole('checkbox', { name: /^Select Mock three/ }));
+
+    await row(page, 'Mock one').click({ button: 'right' });
+    await page
+      .getByRole('menu', { name: 'Actions for 2 selected transactions' })
+      .getByRole('menuitem', { name: 'Delete 2' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'Delete 1 transactions' });
+    await expect(dialog).toContainText('1 reconciled (unlock them to delete)');
+    await dialog.getByLabel('Type delete to confirm').fill('delete');
+    await dialog.getByRole('button', { name: 'Delete 1', exact: true }).click();
+    await page
+      .getByRole('dialog', { name: 'Deleted' })
+      .getByRole('button', { name: 'Done' })
+      .click();
+    expect(await payees(api, checking.id)).toEqual(['Mock three', 'Mock two']);
+  });
+});
+
 test.describe('the selection menu makes the changes the Edit dialog did', () => {
   /** Mock one, two and three on checking; the first two ticked, their menu open for Mock one */
   async function pickTwo(api: Api, page: Page) {
@@ -1998,7 +2073,7 @@ test('while saving is paused the selection menu offers no change, then offers th
 
   const menu = page.getByRole('menu', { name: 'Actions for 2 selected transactions' });
   const hint = 'Saving is paused until Allotment reconnects.';
-  const writing = [/^Payee…/, /^Review/, /^Add tag/, /^Share 2 selected with/];
+  const writing = [/^Payee…/, /^Review/, /^Add tag/, /^Share 2 selected with/, /^Delete 2/];
   const openMenu = async () => {
     await row(page, 'Mock one').click({ button: 'right' });
     await expect(menu).toBeVisible();
