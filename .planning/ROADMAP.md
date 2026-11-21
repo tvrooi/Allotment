@@ -158,7 +158,7 @@ for them.
 **Wave 5** *(blocked on Wave 4 completion)*
 - [x] 03-13-PLAN.md
 - [x] 03-24-PLAN.md
-- [ ] 03-29-PLAN.md — UAT 03 fixes (wave 5, last): full check, docs, one version, PR to redesign
+- [x] 03-29-PLAN.md — UAT 03 fixes (wave 5, last): full check, docs, one version, PR to redesign
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [x] 03-15-PLAN.md
@@ -223,5 +223,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Settings split and good moments | 9/9 | Complete    | 2026-11-16 |
 | 2. Shared form controls | 20/20 | In Progress | - |
-| 3. Screens on shared controls | 30/31 | In Progress | - |
+| 3. Screens on shared controls | 31/31 | In Progress | - |
 | 4. Remaining screens and the guard | 0/TBD | Not started | - |
