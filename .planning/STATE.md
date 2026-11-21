@@ -2,14 +2,14 @@
 gsd_state_version: "1.0"
 milestone: v1.0
 milestone_name: Redesign finish
-current_phase: 03
-current_phase_name: Screens on shared controls
+current_phase: 3
+current_phase_name: screens-on-shared-controls
 status: executing
 stopped_at: "Completed 03-23-PLAN.md (PR #279 open, CI green, not merged)"
-last_updated: "2026-11-21T12:06:13.215Z"
+last_updated: "2026-11-21T12:42:07.195Z"
 last_activity: 2026-11-21
-last_activity_desc: Phase 02 execution started
-state_head: 734a8d823043d2b6c759bf480d44f5a2e689b49f
+last_activity_desc: Phase 3 execution started
+state_head: 4f28b3986f431d2b4a4a6fdaf233694d1e28942b
 progress:
   total_phases: 4
   completed_phases: 1
@@ -24,13 +24,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-14)
 
 **Core value:** Every figure the owner sees is right to the cent: bank money lands once, reconciles exactly, and each dollar sits in exactly one envelope.
-**Current focus:** Phase 02 — Shared form controls
+**Current focus:** Phase 3 — screens-on-shared-controls
 
 ## Current Position
-Phase: 03 (Screens on shared controls) — READY TO EXECUTE
-Plan: 25 of 25 (03-23, the G3 pull request, is next)
-Status: Ready to execute
-Last activity: 2026-11-21 — G3 screen plans 03-17 to 03-22 and 03-25 merged and reviewed (one round), fixes verified
+Phase: 3 (screens-on-shared-controls) — EXECUTING
+Plan: 26 of 31
+Status: Executing Phase 3
+Last activity: 2026-11-21 — Phase 3 execution started
 Last activity: 2026-11-17 — Phase 02 execution started
 
 Progress: [███░░░░░░░] 25%

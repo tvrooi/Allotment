@@ -131,8 +131,8 @@ for them.
 **Plans**: TBD (#267 ships G2 and G3 as separate PRs, in that order)
 **Wave 1**
 - [x] 03-01-PLAN.md
-- [ ] 03-26-PLAN.md — UAT G-03-1 (wave 1): Add transaction's phone category list like the Account list, no automatic keyboard (that caller only); phone date fields fit
-- [ ] 03-27-PLAN.md — UAT G-03-2 (wave 1): select register rows one by one; the right-click menu with Review and Share
+- [x] 03-26-PLAN.md — UAT G-03-1 (wave 1): Add transaction's phone category list like the Account list, no automatic keyboard (that caller only); phone date fields fit
+- [x] 03-27-PLAN.md — UAT G-03-2 (wave 1): select register rows one by one; the right-click menu with Review and Share
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [x] 03-02-PLAN.md
@@ -223,5 +223,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Settings split and good moments | 9/9 | Complete    | 2026-11-16 |
 | 2. Shared form controls | 20/20 | In Progress | - |
-| 3. Screens on shared controls | 25/25 | In Progress | - |
+| 3. Screens on shared controls | 27/31 | In Progress | - |
 | 4. Remaining screens and the guard | 0/TBD | Not started | - |
