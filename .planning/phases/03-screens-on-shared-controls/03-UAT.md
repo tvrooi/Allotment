@@ -342,8 +342,16 @@ blocked: 1
   severity: cosmetic
   test: 49
   observed: "Screenshot Allotment.png (iPhone Safari, 22 Nov): '26 Nov 2026' sits at the top of the Date field instead of centred like the Amount and Payee text; the field's height and width match the others. iOS calendar popover opens correctly (Allotment-2.png)."
-  artifacts: []  # Filled by diagnosis
-  missing: []    # Filled by diagnosis
+  root_cause: "On phones DatePicker renders a native <input type=date> with appearance-none and only min-h-11 (DatePicker.tsx:425). With the native look removed, iOS Safari lays the ::-webkit-date-and-time-value box at the top of the input instead of centring it the way a text input's line is, so the date sits high while Amount and Payee are centred."
+  artifacts:
+    - path: "client/src/components/ui/DatePicker.tsx"
+      issue: "native phone date input: min-h-11 + appearance-none with no fixed height or line-height, so the value box is top-aligned on iOS"
+    - path: "client/src/components/ui/DatePicker.test.ts"
+      issue: "pins the class string (text-left) but nothing about vertical alignment"
+  missing:
+    - "Give the native date input a fixed 44px height and centre its value (e.g. h-11 with ::-webkit-date-and-time-value line-height/min-height set to the inner height, or matching vertical padding), keeping text-left, min-w-0 and the fit fix from G-03-1"
+    - "Owner check on the iPhone (no test engine reproduces iOS Safari's date control); update the class-string test"
+  debug_session: ""
 
 - gap_id: G-03-4
   truth: "Selecting register rows shows no checkboxes: a selected row changes colour, and the row's content does not move when selection starts or a row is selected"
@@ -352,5 +360,18 @@ blocked: 1
   severity: minor
   test: 51
   observed: "Screenshot 12.34.18 PM (desktop, up.179 demo): Select mode adds a checkbox column at the left of every row and shifts payee, category, account and amount right; the selected Nimbus Mobile row is only lightly tinted."
-  artifacts: []  # Filled by diagnosis
-  missing: []    # Filled by diagnosis
+  root_cause: "Select mode wraps every register row in a checkbox column (TransactionTable.tsx withSelect, ~395-416): when `selected` is non-null each row gets a left cell with a shared Checkbox, which pushes payee, category, account and amount right. A plain click on a desktop row still opens details (only Shift/Cmd clicks select), and the bulk-selected state has no strong colour of its own (TransactionRow's bg-brand-50 + border-l-2 is the open-detail highlight, and the border itself shifts content 2px)."
+  artifacts:
+    - path: "client/src/components/transactions/TransactionTable.tsx"
+      issue: "withSelect adds a checkbox column in select mode; plain click doesn't toggle on desktop"
+    - path: "client/src/components/transactions/TransactionRow.tsx"
+      issue: "no distinct selected-for-action colour; border-l-2 highlight shifts content"
+    - path: "client/src/components/transactions/TransactionCard.tsx"
+      issue: "phone card selection state; confirm no checkbox and same colour treatment"
+    - path: "e2e/tests/transactions.spec.ts, e2e/tests/household.spec.ts, e2e/tests/phone/register-selection-phone.spec.ts"
+      issue: "select rows by their 'Select …' checkboxes"
+  missing:
+    - "In select mode: no checkbox; a click (desktop) or tap (phone) on a row toggles it, Shift+click selects a range, Cmd/Ctrl+click toggles; a selected row gets a clear selected background (token colour) with no layout change (no added column or border width)"
+    - "Keep it operable without a pointer: each row exposes its selected state (aria-selected in a listbox/grid pattern, or aria-pressed) with an accessible name, and Space toggles it; the right-click menu, Select all, untick and the count are unchanged"
+    - "Update the three e2e specs to select by row state instead of checkboxes, with the reason in the PR"
+  debug_session: ""
