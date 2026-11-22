@@ -133,12 +133,15 @@ for them.
 - [x] 03-01-PLAN.md
 - [x] 03-26-PLAN.md — UAT G-03-1 (wave 1): Add transaction's phone category list like the Account list, no automatic keyboard (that caller only); phone date fields fit
 - [x] 03-27-PLAN.md — UAT G-03-2 (wave 1): select register rows one by one; the right-click menu with Review and Share
+- [ ] 03-32-PLAN.md — UAT G-03-3 (wave 1): the iPhone Date field's text centred like the other fields (iOS-only value-box classes; owner's iPhone check is the gate)
+- [ ] 03-33-PLAN.md — UAT G-03-4 (wave 1): selecting register rows shows no checkbox; a selected row or card changes colour and nothing moves
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [x] 03-02-PLAN.md
 - [x] 03-04-PLAN.md
 - [x] 03-06-PLAN.md
 - [x] 03-30-PLAN.md — UAT G-03-2 (wave 2): the Edit dialog's options in the right-click menu; paused saving disables every change
+- [ ] 03-34-PLAN.md — UAT 03 round 2 (wave 2): both fixes on one branch, full check, docs, next version, PR to redesign
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [x] 03-03-PLAN.md
