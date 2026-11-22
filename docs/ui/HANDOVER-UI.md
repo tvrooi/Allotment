@@ -7,6 +7,10 @@ up.176, merged into `redesign`). Wave F entry rewritten 15 November 2026
 for the revised PR #273 (branch `wave-f`, up.174, not merged); Wave E entry 13 November 2026 (branch `feat/wave-e-navigation`, up.173); Wave D and palette entries updated 12 November 2026
 (PRs #262 and #259). Other entries last written 11 November 2026 from `redesign` (head `cf2e2f0`). Older detail: grep `docs/handover/ARCHIVE.md`.
 
+**Paused, 22 November 2026:** UAT 03 round 2 (G-03-3, G-03-4) is built and verified on unpushed
+branches but has no PR yet; the selection text below still describes round 1 (checkboxes) until that
+PR updates it. Pick up from [../handover/UAT-03-ROUND-2.md](../handover/UAT-03-ROUND-2.md).
+
 ## Done this session
 
 - UAT 03 fixes (#267; up.178, branch `feat/uat-03-selection-and-phone-pickers`, PR #280 into

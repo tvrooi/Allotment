@@ -16,7 +16,7 @@
     {
       "number": "3",
       "name": "Screens on shared controls",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "4",
@@ -27,7 +27,7 @@
   "next": {
     "command": "/gsd-progress --next",
     "label": "Advance to the next step",
-    "reason": "Phase 2 of 4 · executing"
+    "reason": "Phase 3 of 4 · executing"
   },
-  "updated_at": "2026-11-16T20:02:05.241Z"
+  "updated_at": "2026-11-22T02:41:20.616Z"
 }

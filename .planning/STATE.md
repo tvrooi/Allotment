@@ -2,19 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v1.0
 milestone_name: Redesign finish
-current_phase: 3
-current_phase_name: screens-on-shared-controls
+current_phase: 03
+current_phase_name: Screens on shared controls
 status: executing
-stopped_at: "Completed 03-23-PLAN.md (PR #279 open, CI green, not merged)"
-last_updated: "2026-11-21T12:42:07.195Z"
-last_activity: 2026-11-21
-last_activity_desc: Phase 3 execution started
-state_head: 4f28b3986f431d2b4a4a6fdaf233694d1e28942b
+stopped_at: "Paused after 03-32, 03-33 (+ review fixes) and 03-35; 03-34 (PR, docs, version) not started. Handoff: docs/handover/UAT-03-ROUND-2.md"
+last_updated: "2026-11-22T02:41:20.593Z"
+last_activity: 2026-11-22
+last_activity_desc: Phase 03 execution started
+state_head: ea272ca4c7f4138e30e381e86246e07a393fb4fb
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 78
-  completed_plans: 54
+  total_plans: 82
+  completed_plans: 60
 ---
 
 # Project State
@@ -24,13 +24,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-14)
 
 **Core value:** Every figure the owner sees is right to the cent: bank money lands once, reconciles exactly, and each dollar sits in exactly one envelope.
-**Current focus:** Phase 3 — screens-on-shared-controls
+**Current focus:** Phase 03 — Screens on shared controls
 
 ## Current Position
-Phase: 3 (screens-on-shared-controls) — EXECUTING
-Plan: 26 of 31
-Status: Executing Phase 3
-Last activity: 2026-11-21 — Phase 3 execution started
+Phase: 03 (Screens on shared controls) — EXECUTING
+Plan: 34 of 35 (03-32, 03-33, 03-35 done; 03-34 left)
+Status: Paused 2026-11-22 — owner is replacing GSD; pick up from docs/handover/UAT-03-ROUND-2.md
+Last activity: 2026-11-22 — UAT 03 round 2 code verified, PR not opened
 Last activity: 2026-11-17 — Phase 02 execution started
 
 Progress: [███░░░░░░░] 25%
