@@ -193,3 +193,13 @@ None. Only two Tailwind pseudo-element utility classes on `NativePicker`'s `<inp
 ---
 *Phase: 03-screens-on-shared-controls*
 *Completed: 2026-11-22*
+
+## Review (one round, Codex Sol 6.2 High)
+
+CR-01 (blocker): Android Chromium's chooser-only date control draws the same
+`::-webkit-date-and-time-value` box, so the two rules also applied on Android. The orchestrator
+fixed it in `fef6d53a` on `fix/uat-03-date-centre`: both utilities now carry
+`supports-[-webkit-touch-callout:none]:`, and the built CSS holds them inside
+`@supports (-webkit-touch-callout:none){...}`. The test now pins the scoped classes; it fails
+on the unscoped commit (1 failed, 20 passed) and passes with the fix. DatePicker and MonthPicker
+37/37, client tsc clean, client build ok. Review: `.git/gsd-handoff/03-32-REVIEW-sol.md`.
