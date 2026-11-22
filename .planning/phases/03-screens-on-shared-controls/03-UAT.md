@@ -3,7 +3,7 @@ status: partial
 phase: 03-screens-on-shared-controls
 source: [03-01-SUMMARY.md, 03-02-SUMMARY.md, 03-03-SUMMARY.md, 03-04-SUMMARY.md, 03-05-SUMMARY.md, 03-06-SUMMARY.md, 03-07-SUMMARY.md, 03-08-SUMMARY.md, 03-09-SUMMARY.md, 03-10-SUMMARY.md, 03-11-SUMMARY.md, 03-12-SUMMARY.md, 03-13-SUMMARY.md, 03-14-SUMMARY.md, 03-15-SUMMARY.md, 03-16-SUMMARY.md, 03-17-SUMMARY.md, 03-18-SUMMARY.md, 03-19-SUMMARY.md, 03-20-SUMMARY.md, 03-21-SUMMARY.md, 03-22-SUMMARY.md, 03-23-SUMMARY.md, 03-24-SUMMARY.md, 03-25-SUMMARY.md]
 started: 2026-11-21T00:50:16Z
-updated: 2026-11-21T15:55:19.000Z
+updated: 2026-11-22T01:36:34.112Z
 ---
 
 ## Current Test
@@ -274,30 +274,38 @@ coverage_id: 03-24 D2
 
 ### 48. On the iPhone, Add transaction's Category list opens flush with the field and without the keyboard
 expected: In Add transaction on the iPhone, tapping Category opens the list level with the field, like the Account list, with no keyboard; tapping the search field brings up the keyboard and search works. Other category pickers (the details sheet, for example) still open with search focused.
-result: [pending]
+result: pass
 source: 03-VERIFICATION.md
 
 ### 49. On the iPhone, Add transaction's Date field fits the sheet
 expected: The Date field ends inside the sheet, level with Amount, and still opens the iPhone date wheel. This is the gate for the Date part of G-03-1, because no test engine reproduces iOS Safari's date control.
-result: [pending]
+result: issue
+reported: "Pass, but the spacing of the date text within the input field appears incorrect."
+severity: cosmetic
+note: "Fit and date wheel pass: the field ends inside the sheet level with Amount and opens the iOS calendar. Only the text placement is off."
+screenshots: [~/Downloads/Allotment.png, ~/Downloads/Allotment-2.png]
 source: 03-VERIFICATION.md
 
 ### 50. Re-run of test 1 (Add transaction) after the gap fixes
 expected: As test 1, on desktop and phone, including a Private and a Cash account, with the calmer phone category list.
-result: [pending]
+result: pass
 source: 03-VERIFICATION.md
 
 ### 51. Re-run of test 2 (register selection and right-click edits) after the gap fixes
 expected: Select, then tick rows, Shift+click a range, Cmd+click, Select all and untick; right-click the selection to change category, payee, notes, tags and reports with Undo, review, share and Delete N (typing delete). Splitting a transaction still works. Check the running build is up.178 or later first.
-result: [pending]
+result: issue
+reported: "instead of adding the checkbox to the left and moving the content in the row to the right; a selected row should change colour to indicate it has been selected so the content does not move when selected. No checkbox should show up. Otherwise, the right click options pass."
+severity: minor
+note: "Right-click menu actions pass (owner, up.179 demo). Only the selection affordance is at issue."
+screenshots: [~/.local/state/herdr-core/default/files/t4x/1795311260466-Screenshot 2026-11-22 at 12.34.18 PM.png]
 source: 03-VERIFICATION.md
 
 ## Summary
 
 total: 51
-passed: 44
-issues: 2
-pending: 4
+passed: 46
+issues: 4
+pending: 0
 skipped: 0
 blocked: 1
 
@@ -305,7 +313,9 @@ blocked: 1
 
 - gap_id: G-03-1
   truth: "On phones, the Add transaction Category field opens a subtle bottom drawer like the Account list, with search available but no automatic keyboard"
-  status: failed
+  status: resolved
+  resolved_by: 03-29-PLAN
+  resolved_at: 2026-11-22
   reason: "User reported: on mobile, i like the drawer that opens when accounts is pressed. when category is pressed, another modal opens shifted to the right and the keyboard opens. it is quite busy and overloaded. can category is pressed, it should hage a similar subtle drawer open as accounts with the option to search if needed (without automatic keyboard)"
   severity: minor
   test: 1
@@ -315,10 +325,32 @@ blocked: 1
 
 - gap_id: G-03-2
   truth: "The register lets the owner select individual transactions (as well as Select all), then right-click the selection to edit category, payee, notes, tags and visibility in place, without the Edit N transactions modal"
-  status: failed
+  status: resolved
+  resolved_by: 03-31-PLAN
+  resolved_at: 2026-11-22
   reason: "User reported: I should be able to select individual transactions in addition. I do not want an edit modal as is currently present, I should be able to just right click after selecting and edit them with the same options that way"
   severity: major
   test: 2
   observed: "Screenshot (desktop Safari, wide window): the Edit 44 transactions dialog's Category, Notes, Reports and Review fields render with the native macOS select look (up/down chevrons), although BulkEditModal.tsx uses the shared Select. Check why useIsPhone takes the native branch there. Bulk delete and split were not tested in this pass."
+  artifacts: []  # Filled by diagnosis
+  missing: []    # Filled by diagnosis
+
+- gap_id: G-03-3
+  truth: "On the iPhone, the Add transaction Date field's text sits vertically centred with the same inset as the other fields (Amount, Payee, Account)"
+  status: failed
+  reason: "User reported: Pass, but the spacing of the date text within the input field appears incorrect."
+  severity: cosmetic
+  test: 49
+  observed: "Screenshot Allotment.png (iPhone Safari, 22 Nov): '26 Nov 2026' sits at the top of the Date field instead of centred like the Amount and Payee text; the field's height and width match the others. iOS calendar popover opens correctly (Allotment-2.png)."
+  artifacts: []  # Filled by diagnosis
+  missing: []    # Filled by diagnosis
+
+- gap_id: G-03-4
+  truth: "Selecting register rows shows no checkboxes: a selected row changes colour, and the row's content does not move when selection starts or a row is selected"
+  status: failed
+  reason: "User reported: instead of adding the checkbox to the left and moving the content in the row to the right; a selected row should change colour to indicate it has been selected so the content does not move when selected. No checkbox should show up. Otherwise, the right click options pass."
+  severity: minor
+  test: 51
+  observed: "Screenshot 12.34.18 PM (desktop, up.179 demo): Select mode adds a checkbox column at the left of every row and shifts payee, category, account and amount right; the selected Nimbus Mobile row is only lightly tinted."
   artifacts: []  # Filled by diagnosis
   missing: []    # Filled by diagnosis
