@@ -158,6 +158,35 @@ export function createGateway(o: GatewayOptions) {
       call.end();
     });
   }
+  /** Turns Household only mode on in a person's budget ("Start in Household only") */
+  function setBudgetMode(personId: string, householdOnly: boolean): Promise<boolean> {
+    const port = budgets.port(personId);
+    if (!port) return Promise.resolve(false);
+    const body = JSON.stringify({ householdOnly });
+    return new Promise((resolve) => {
+      const call = http.request(
+        {
+          host: '127.0.0.1',
+          port,
+          method: 'PUT',
+          path: '/api/server/mode',
+          headers: {
+            [GATEWAY_HEADER]: budgets.secret,
+            'content-type': 'application/json',
+            'content-length': Buffer.byteLength(body),
+          },
+          timeout: 10_000,
+        },
+        (answer) => {
+          answer.resume();
+          resolve(answer.statusCode === 200);
+        },
+      );
+      call.on('error', () => resolve(false));
+      call.on('timeout', () => call.destroy());
+      call.end(body);
+    });
+  }
   const retry = setInterval(() => {
     for (const id of store.pendingRevocations()) void revokeTokens(id);
   }, 30_000);
@@ -504,7 +533,9 @@ export function createGateway(o: GatewayOptions) {
 
   // A new person gets an empty budget of their own and an invitation code to pass on
   people.post('/', requireAdmin, async (req, res) => {
-    const parsed = z.object({ name: nameSchema }).safeParse(req.body);
+    const parsed = z
+      .object({ name: nameSchema, householdOnly: z.boolean().optional() })
+      .safeParse(req.body);
     if (!parsed.success)
       return res.status(400).json({ error: 'Enter a name (up to 60 characters)' });
     if (store.personByName(parsed.data.name))
@@ -520,7 +551,11 @@ export function createGateway(o: GatewayOptions) {
     } catch (e) {
       console.error('A new budget did not start:', (e as Error).message);
     }
-    res.status(201).json({ person: describe(store.person(person.id)!), inviteCode });
+    // "Start in Household only": the gateway stores nothing; the new budget keeps the setting
+    const householdOnly = parsed.data.householdOnly ? await setBudgetMode(person.id, true) : false;
+    if (parsed.data.householdOnly && !householdOnly)
+      console.error('A new budget did not take Household only mode');
+    res.status(201).json({ person: describe(store.person(person.id)!), inviteCode, householdOnly });
   });
 
   const target = (req: Request, res: Response): Person | undefined => {
