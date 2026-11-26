@@ -48,6 +48,15 @@ import {
   updateRecurringBill,
 } from '../services/householdService.js';
 import { todayIso } from '../services/mainAmountService.js';
+import {
+  ClaimError,
+  createClaim,
+  dismissClaimSuggestion,
+  listClaims,
+  removeClaim,
+  suggestClaimMatches,
+} from '../services/householdClaimService.js';
+import { gatewayPersonId } from '../config.js';
 import { logoSchema } from '../utils/logo.js';
 import { payeeKeySchema } from '../utils/payeeKey.js';
 
@@ -456,6 +465,75 @@ householdsRouter.delete('/:id/events/:eventId', (req, res) =>
   run(res, () => removeEvent(req.params.id, req.params.eventId)),
 );
 // What was added, changed, removed or settled, newest first
+// Partner links (services/householdClaimService.ts). Never reachable by an access token
+// (auth/accessTokens.ts UNREADABLE, and no assistant policy row). The gateway calls these with
+// the other side's entries as their budget has them now.
+function claimRoute(res: Response, fn: () => unknown, status = 200) {
+  try {
+    const result = fn();
+    if (status === 204) return void res.status(204).send();
+    res.status(status).json(result);
+  } catch (error) {
+    if (error instanceof ClaimError)
+      return void res.status(error.status).json({ error: error.message });
+    if (error instanceof z.ZodError) return void res.status(400).json({ error: 'Invalid claim' });
+    throw error;
+  }
+}
+const remoteId = z.string().trim().min(1).max(64);
+const remoteEntry = z.object({
+  ownerId: remoteId,
+  eventId: remoteId,
+  kind: z.enum(['expense', 'settlement']),
+  date,
+  amount: money,
+  description: z.string().max(200),
+  direction: z.enum(['out', 'in']),
+});
+householdsRouter.get('/:id/claims', (req, res) => claimRoute(res, () => listClaims(req.params.id)));
+householdsRouter.post('/:id/claims/suggestions', (req, res) =>
+  claimRoute(res, () =>
+    suggestClaimMatches(
+      req.params.id,
+      z.object({ entries: z.array(remoteEntry).max(2000) }).parse(req.body).entries,
+    ),
+  ),
+);
+householdsRouter.post('/:id/claims', (req, res) =>
+  claimRoute(
+    res,
+    () =>
+      createClaim(
+        req.params.id,
+        z
+          .object({
+            ownerId: remoteId,
+            ownerEventId: remoteId,
+            transactionId: z.string().min(1).max(64),
+            expectedAmount: money,
+            expectedDate: date,
+            expectedDirection: z.enum(['out', 'in']),
+          })
+          .parse(req.body),
+        gatewayPersonId,
+      ),
+    201,
+  ),
+);
+householdsRouter.post('/:id/claims/dismiss', (req, res) =>
+  claimRoute(
+    res,
+    () => {
+      const input = z.object({ ownerId: remoteId, ownerEventId: remoteId }).parse(req.body);
+      dismissClaimSuggestion(req.params.id, input.ownerId, input.ownerEventId);
+    },
+    204,
+  ),
+);
+householdsRouter.delete('/:id/claims/:claimId', (req, res) =>
+  claimRoute(res, () => removeClaim(req.params.id, req.params.claimId), 204),
+);
+
 householdsRouter.get('/:id/activity', (req, res) =>
   run(res, () => {
     snapshot(req.params.id);

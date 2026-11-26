@@ -5,6 +5,7 @@ import {
   accounts,
   cardFunding,
   categories,
+  householdEntryClaims,
   householdEvents,
   incomeReviews,
   paydayFundingReceipts,
@@ -78,6 +79,15 @@ export function splitTransaction(id: string, parts: SplitPart[]) {
   }
   if (db.select().from(householdEvents).where(inArray(householdEvents.transactionId, ids)).get()) {
     throw new MarkError('Remove the linked household entry before splitting this payment', 409);
+  }
+  if (
+    db
+      .select()
+      .from(householdEntryClaims)
+      .where(inArray(householdEntryClaims.transactionId, ids))
+      .get()
+  ) {
+    throw new MarkError('Remove the household claim before splitting this payment', 409);
   }
 
   if (parts.length === 1) throw new MarkError('A split needs at least two parts');
@@ -333,6 +343,15 @@ function plan(target: BulkTarget, changes: BulkChanges) {
           )
           .all()
           .map((h) => h.id!)
+          // A payment claimed for the other side's entry is held the same way
+          .concat(
+            db
+              .select({ id: householdEntryClaims.transactionId })
+              .from(householdEntryClaims)
+              .where(inArray(householdEntryClaims.transactionId, ids))
+              .all()
+              .map((c) => c.id),
+          )
       : [],
   );
   const ledger = LEDGER_FIELDS.some((f) => changes[f] !== undefined);
@@ -518,6 +537,15 @@ function deletePlan(target: BulkTarget) {
           )
           .all()
           .map((h) => h.id!)
+          // A payment claimed for the other side's entry is held the same way
+          .concat(
+            db
+              .select({ id: householdEntryClaims.transactionId })
+              .from(householdEntryClaims)
+              .where(inArray(householdEntryClaims.transactionId, ids))
+              .all()
+              .map((c) => c.id),
+          )
       : [],
   );
   const related = new Set<string>();
