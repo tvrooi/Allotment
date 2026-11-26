@@ -453,7 +453,7 @@ git commit -m "feat(gateway): compose partner claims, combined settle-up and inv
   - `PUT /api/households/:id/sort-pile/start-date` body `{ sortStartDate?: string; markOffered?: boolean }` → `{ sortStartDate, sortEarlierOffered }`
   - `POST /api/households/:id/sort-pile/dismiss` body `{ transactionId: string; dismissed: boolean }` → `{ transactionId, dismissed }`
 
-- [ ] **Step 1: Write failing tests for the sorting pile**
+- [x] **Step 1: Write failing tests for the sorting pile**
 
 Create `server/src/services/householdSortService.test.ts`:
 - Creates an AUD household with `sortStartDate: '2026-11-20'` and an AUD personal account.
@@ -463,22 +463,22 @@ Create `server/src/services/householdSortService.test.ts`:
 - Calls `setSortDismissed(groupId, a.id, true)` → `(a)` leaves the active pile and appears in `getSortPile(groupId, { dismissed: true })`; calling with `dismissed: false` (Undo / "Put back to sort") returns `(a)` to the active pile.
 - Refuses invalid date (`'2026-02-30'`) or unknown transaction ID (`400`/`404`).
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `npm test --prefix server -- src/services/householdSortService.test.ts`
 Expected: FAIL (`householdSortService.js` does not exist).
 
-- [ ] **Step 3: Implement `householdSortService.ts` and mount routes in `households.ts`**
+- [x] **Step 3: Implement `householdSortService.ts` and mount routes in `households.ts`**
 
 - Implement `getSortPile`, `updateSortStartDate`, `setSortDismissed` in `server/src/services/householdSortService.ts` with a cap of `500` items and single SQL queries (no N+1).
 - Mount the 3 routes + optional `sortStartDate` on `POST /` in `server/src/routes/households.ts`.
 
-- [ ] **Step 4: Run tests and typecheck**
+- [x] **Step 4: Run tests and typecheck**
 
 Run: `npm test --prefix server -- src/services/householdSortService.test.ts src/routes/households.test.ts && cd server && npx tsc --noEmit`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/src/services/householdSortService.ts server/src/services/householdSortService.test.ts server/src/routes/households.ts
