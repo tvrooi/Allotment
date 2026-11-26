@@ -788,7 +788,7 @@ git commit -m "feat(simple-mode): build phone-first /split screen, ING upload, s
 **Interfaces:**
 - Consumes: `e2e/playwright.config.ts` `multi-user` project (`E2E_MULTI_USER_LOG`, `MULTI_USER_PORT`), same serial multi-context pattern as `e2e/tests/multi-user/people.spec.ts`.
 
-- [ ] **Step 1: Write `e2e/tests/multi-user/household-simple-mode.spec.ts`**
+- [x] **Step 1: Write `e2e/tests/multi-user/household-simple-mode.spec.ts`**
 
 Serial spec with two isolated browser contexts — `owner` (desktop `1400×900`) and `partner` (phone `390×844`) — using mock names/data only (`Tristan`, `Alex`, mock ING CSV in memory via `Buffer.from(...)`):
 1. **Setup & create partner in Household only mode:** Owner sets up (or signs in if already set up in shared multi-user server — check how `people.spec.ts` runs against the shared `multi-user` server! Use a unique partner name e.g. `Alex` and check `auth/status` so the spec passes both standalone and after `people.spec.ts`). Owner adds `Alex` with **"Start in Household only"** checked, gets invitation code.
@@ -820,7 +820,7 @@ Serial spec with two isolated browser contexts — `owner` (desktop `1400×900`)
 8. **Settle up:** Partner taps **Settle up** → **Record** → both sides show **All square**.
 9. **Switch to full Allotment:** Partner opens `⚙` Settings → verifies `"MY GYM"` appears under `"Payments you didn't share"` → clicks **`Use the full Allotment`** → lands on normal app with sidebar/navigation, navigates to `/accounts`, and verifies the `"ING"` account exists with all 4 imported transactions intact.
 
-- [ ] **Step 2: Typecheck `e2e/` and run multi-user E2E tests**
+- [x] **Step 2: Typecheck `e2e/` and run multi-user E2E tests**
 
 Run:
 ```bash
@@ -830,7 +830,7 @@ cd e2e && npm test -- --project=multi-user tests/multi-user/people.spec.ts tests
 (Set `E2E_CHROMIUM_PATH` if the machine's Chromium differs from Playwright's default, per `CLAUDE.md`.)
 Expected: PASS (both `people.spec.ts` and `household-simple-mode.spec.ts` green, 0 TypeScript errors).
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add e2e/tests/multi-user/household-simple-mode.spec.ts
