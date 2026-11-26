@@ -190,7 +190,7 @@ git commit -m "feat(db): add household simple mode and partner claim schema (008
   - `POST /api/people` (gateway) body `{ name: string; householdOnly?: boolean }` → `201 { person, inviteCode, householdOnly: boolean }`
   - `readOnlyAllows` / `tokenAllows` (`server/src/auth/accessTokens.ts`) returns `false` for `/server/mode`, `/households/:id/claims*`, and `/households/:id/sort-pile*`.
 
-- [ ] **Step 1: Write failing tests for mode route, token refusals, and gateway person creation**
+- [x] **Step 1: Write failing tests for mode route, token refusals, and gateway person creation**
 
 - In `server/src/routes/server.test.ts`:
   - Test `GET /api/server/mode` returns `{ householdOnly: false, available: false }` when `FLYBUDGET_GATEWAY_SECRET` is unset, and `PUT /api/server/mode` returns `403`.
@@ -205,12 +205,12 @@ git commit -m "feat(db): add household simple mode and partner claim schema (008
   - Test `POST /api/people` with `{ name: 'Edward', householdOnly: true }` starts Edward's budget and calls its `PUT /api/server/mode` with `GATEWAY_HEADER`, so when Edward signs in and calls `GET /api/server/mode` it returns `{ householdOnly: true, available: true }`.
   - Test `POST /api/people` with `{ name: 'Sam' }` (omitted `householdOnly`) leaves `householdOnly: false`.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `npm test --prefix server -- src/routes/server.test.ts src/routes/accessTokens.test.ts src/gateway/gateway.test.ts`
 Expected: FAIL (404 on `/api/server/mode`, `readOnlyAllows('GET', '/households/g1/claims')` currently `true`, gateway ignores `householdOnly`).
 
-- [ ] **Step 3: Implement mode route, demo stub, token blocks, and gateway loopback call**
+- [x] **Step 3: Implement mode route, demo stub, token blocks, and gateway loopback call**
 
 - In `server/src/routes/server.ts`:
   - Export `createServerRouter(multiUser = Boolean(gatewaySecret))` and `export const serverRouter = createServerRouter();`.
@@ -224,12 +224,12 @@ Expected: FAIL (404 on `/api/server/mode`, `readOnlyAllows('GET', '/households/g
   - Extend `POST /api/people` body schema to `z.object({ name: nameSchema, householdOnly: z.boolean().optional() })`.
   - After `await budgets.start(person)`, if `parsed.data.householdOnly` is true, send a loopback `PUT /api/server/mode` with `[GATEWAY_HEADER]: budgets.secret` and `{"householdOnly":true}` (helper `setBudgetMode(port, secret, true)` modelled on `revokeTokens`). Return `{ person: describe(...), inviteCode, householdOnly: applied }`.
 
-- [ ] **Step 4: Run tests and typecheck**
+- [x] **Step 4: Run tests and typecheck**
 
 Run: `npm test --prefix server -- src/routes/server.test.ts src/routes/accessTokens.test.ts src/gateway/gateway.test.ts && cd server && npx tsc --noEmit`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/src/routes/server.ts server/src/browser/app.ts server/src/auth/accessTokens.ts server/src/gateway/app.ts server/src/routes/server.test.ts server/src/routes/accessTokens.test.ts server/src/gateway/gateway.test.ts
