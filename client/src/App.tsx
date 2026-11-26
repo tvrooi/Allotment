@@ -8,11 +8,13 @@ import BudgetPage from './pages/Budget';
 import TransactionsPage from './pages/Transactions';
 import { useSafeMode } from './utils/safeMode';
 import { CATEGORIES_PATH, CONNECTED_BANKS_PATH } from './utils/movedSections';
+import { SIMPLE_PATH, useHouseholdMode } from './hooks/useHouseholdMode';
 
 // Audit F-11: only the three pages people open first are in the main bundle; every other page
 // is its own chunk, loaded when it is first opened. The app shell stays drawn while it loads.
 const WelcomePage = lazy(() => import('./pages/Welcome'));
 const HouseholdPage = lazy(() => import('./pages/Household'));
+const HouseholdSimplePage = lazy(() => import('./pages/HouseholdSimple'));
 const PaymentPlansPage = lazy(() => import('./pages/PaymentPlans'));
 const AccountsPage = lazy(() => import('./pages/Accounts'));
 const AccountConnectionsPage = lazy(() => import('./pages/AccountConnections'));
@@ -49,6 +51,14 @@ function PageLoading() {
     </div>
   );
 }
+/** The welcome page, never shown in Household only mode (it is about setting up the full app) */
+function WelcomeRoute() {
+  const mode = useHouseholdMode();
+  if (mode.isLoading) return <PageLoading />;
+  if (mode.householdOnly) return <Navigate to={SIMPLE_PATH} replace />;
+  return page(WelcomePage);
+}
+
 /** A lazily loaded page, with its own loading state inside the app shell */
 function page(Page: LazyExoticComponent<ComponentType>) {
   return (
@@ -79,7 +89,7 @@ export default function App() {
     <AuthGate>
       <Router>
         <Routes>
-          <Route path="/welcome" element={page(WelcomePage)} />
+          <Route path="/welcome" element={<WelcomeRoute />} />
           <Route element={<AppShell />}>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/dashboard" element={<DashboardPage />} />
@@ -94,6 +104,7 @@ export default function App() {
             <Route path="/accounts/:id" element={page(AccountTransactionsPage)} />
             <Route path="/transactions" element={<TransactionsPage />} />
             <Route path="/household" element={page(HouseholdPage)} />
+            <Route path={SIMPLE_PATH} element={page(HouseholdSimplePage)} />
             <Route path="/payment-plans" element={page(PaymentPlansPage)} />
             <Route path="/recurring" element={page(RecurringTransactionsPage)} />
             <Route path="/cash-flow" element={page(CashFlowPage)} />

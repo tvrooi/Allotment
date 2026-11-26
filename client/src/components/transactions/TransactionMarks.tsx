@@ -48,6 +48,10 @@ export function RowMarks({ tx }: { tx: Transaction }) {
   const { data: tags = [] } = useTags();
   const { data: households = [] } = useHouseholds();
   const household = tx.household ? households.find((h) => h.id === tx.household!.id) : undefined;
+  // Claimed for the other person's entry (partner links)
+  const claimedFor = tx.householdClaim
+    ? households.find((h) => h.id === tx.householdClaim!.groupId)
+    : undefined;
   const marks = useReceiptMarks();
   const shown = (tx.tagIds ?? [])
     .map((id) => tags.find((t) => t.id === id))
@@ -60,6 +64,7 @@ export function RowMarks({ tx }: { tx: Transaction }) {
   );
   if (
     !household &&
+    !claimedFor &&
     !shown.length &&
     !tx.hiddenFromReports &&
     !tx.reviewedAt &&
@@ -75,6 +80,14 @@ export function RowMarks({ tx }: { tx: Transaction }) {
           logo={household.logo}
           size="xs"
           title={`${tx.household!.kind === 'expense' ? 'Shared with' : 'Linked to'} ${household.name}`}
+        />
+      )}
+      {claimedFor && (
+        <HouseholdIcon
+          name={claimedFor.name}
+          logo={claimedFor.logo}
+          size="xs"
+          title={`Claimed for ${claimedFor.name}`}
         />
       )}
       {shown.slice(0, 2).map((t) => (

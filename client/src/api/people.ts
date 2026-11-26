@@ -16,10 +16,11 @@ export interface PersonSummary {
 
 export const getPeople = () => apiFetch<PersonSummary[]>('/people');
 
-export const addPerson = (name: string) =>
-  apiFetch<{ person: PersonSummary; inviteCode: string }>('/people', {
+/** `householdOnly`: their budget starts in Household only mode ("Start in Household only") */
+export const addPerson = (name: string, householdOnly = false) =>
+  apiFetch<{ person: PersonSummary; inviteCode: string; householdOnly: boolean }>('/people', {
     method: 'POST',
-    body: JSON.stringify({ name }),
+    body: JSON.stringify(householdOnly ? { name, householdOnly } : { name }),
   });
 
 export const newInvite = (id: string) =>

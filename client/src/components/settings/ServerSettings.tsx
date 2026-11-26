@@ -4,6 +4,9 @@ import { ReadOnlyAccess } from './ReadOnlyAccess';
 import { ReminderSettings } from './ReminderSettings';
 import { PeopleSettings } from './PeopleSettings';
 import { useState, useId } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useSetHouseholdMode } from '../../hooks/useHouseholdMode';
+import { SIMPLE_PATH } from '../../utils/householdMode';
 import { formatDistanceToNow } from 'date-fns';
 import {
   AlertTriangle,
@@ -349,6 +352,37 @@ function SignedInDevices() {
   );
 }
 
+/** Multi-user: make the app only the simple household screen (Settings there switches back) */
+function HouseholdOnlySettings() {
+  const setMode = useSetHouseholdMode();
+  const navigate = useNavigate();
+  const canSave = useCanSave();
+  return (
+    <section className="pt-6 border-t border-border-light max-w-md">
+      <SectionTitle>Household only mode</SectionTitle>
+      <p className="text-xs text-text-tertiary mt-1 leading-relaxed">
+        Shows only a simple screen for sharing expenses with your household: add an expense, upload
+        your bank’s file, see who owes whom and settle up. Everything else stays as it is, and you
+        can switch back from that screen’s settings.
+      </p>
+      <Button
+        className="mt-3"
+        disabled={!canSave || setMode.isPending}
+        onClick={() =>
+          setMode.mutate(true, { onSuccess: () => navigate(SIMPLE_PATH, { replace: true }) })
+        }
+      >
+        Switch to Household only
+      </Button>
+      {setMode.isError && (
+        <p role="alert" className="text-xs mt-2 text-negative">
+          {setMode.error.message}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function SelfHostedSettings() {
   const fieldId = useId();
   const { data: auth } = useAuthStatus();
@@ -388,6 +422,7 @@ function SelfHostedSettings() {
     <div className="max-w-xl space-y-8">
       <SecurityChecks />
       {auth?.multiUser && <PeopleSettings status={auth} />}
+      {auth?.multiUser && <HouseholdOnlySettings />}
       <SignedInDevices />
       <ReadOnlyAccess />
       <ReminderSettings />

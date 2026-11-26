@@ -386,7 +386,9 @@ export function TransactionTable({
   };
   // What sharing accepts, as the row's own menu decides (whyNotShareable), and not already
   // linked to a household entry (the server leaves those alone)
-  const shareable = (t: (typeof transactions)[number]) => !whyNotShareable(t) && !t.household;
+  // (whyNotShareable also leaves out a payment claimed for the other person's entry)
+  const shareable = (t: (typeof transactions)[number]) =>
+    !whyNotShareable(t) && !t.household && !t.householdClaim;
   // The listed rows' ids, in the register's order: what a selection is read against
   const listedIds = useMemo(() => transactions.map((t) => t.id), [transactions]);
   // A filter, a refresh or an edit that moves rows out of the list drops them from the selection,
