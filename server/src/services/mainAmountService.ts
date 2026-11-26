@@ -54,6 +54,7 @@ export function getBudgetSettings(): BudgetSettings {
       remindersViaGateway: 0,
       capitalLossesCarriedIn: 0,
       capitalLossesCarriedInFy: null,
+      householdOnly: null,
       updatedAt: new Date(0).toISOString(),
     }
   );
