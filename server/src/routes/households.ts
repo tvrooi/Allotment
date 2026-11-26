@@ -420,9 +420,18 @@ householdsRouter.delete('/:id/bills/:billId', (req, res) =>
   run(res, () => deleteBill(req.params.id, req.params.billId)),
 );
 // Money received that looks like someone repaying what they owe (the owner confirms each)
-householdsRouter.get('/:id/repayment-suggestions', (req, res) =>
-  run(res, () => repaymentSuggestions(req.params.id, todayIso())),
-);
+householdsRouter.get('/:id/repayment-suggestions', (req, res) => {
+  // A combined household's balance with the partner (gateway), when the client has it
+  const combined = z
+    .object({
+      partnerPersonId: z.string().min(1).max(64),
+      owed: z.coerce.number().int().min(-1e12).max(1e12),
+    })
+    .safeParse(req.query);
+  run(res, () =>
+    repaymentSuggestions(req.params.id, todayIso(), combined.success ? combined.data : undefined),
+  );
+});
 // One shared recurring bill, person by person: shares owed and the deposits that paid them
 householdsRouter.get('/:id/recurring-bills/:scheduleId/reconciliation', (req, res) =>
   run(res, () =>

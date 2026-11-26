@@ -10,6 +10,7 @@ import { householdsRouter } from './households.js';
 import { accountsRouter } from './accounts.js';
 import { budgetSummary } from '../services/budgetService.js';
 import { insertNewTransaction } from '../services/ruleService.js';
+import { repaymentSuggestions } from '../services/householdService.js';
 import { createBackup, parseBackup, restoreBackup } from '../services/backupService.js';
 
 // Several pool accounts, default splits, sharing payments in one step, repayment suggestions
@@ -193,6 +194,39 @@ describe('repayments', () => {
     });
     expect(settled.status).toBe(201);
     expect((await call(`/households/${groupId}/repayment-suggestions`)).data).toEqual([]);
+  });
+});
+
+describe('combined repayments', () => {
+  it("matches this person's repayment against the combined balance, not their own ledger", async () => {
+    // A partner household with nothing in it: here, no one owes anyone
+    const made = await call('/households', {
+      name: 'Home with Tristan',
+      currency: 'AUD',
+      people: ['Edward', 'Tristan'],
+      selfIndex: 0,
+    });
+    const g = made.data.group.id;
+    const tristan = made.data.people.find((p: { isSelf: number }) => !p.isSelf).id;
+    tx('cr1', 'mine', -4210, 'Transfer to Tristan');
+    tx('cr2', 'mine', -5000, 'Transfer to Tristan');
+    expect(repaymentSuggestions(g, date).map((s) => s.transactionId)).not.toContain('cr1');
+    // Across both households Edward owes Tristan $42.10
+    const combined = repaymentSuggestions(g, date, { partnerPersonId: tristan, owed: -4210 });
+    expect(combined).toEqual([
+      expect.objectContaining({ kind: 'payment', transactionId: 'cr1', personId: tristan }),
+    ]);
+    // The route takes the same two numbers
+    const viaRoute = await call(
+      `/households/${g}/repayment-suggestions?partnerPersonId=${tristan}&owed=-4210`,
+    );
+    expect(viaRoute.data.map((s: { transactionId: string }) => s.transactionId)).toEqual(['cr1']);
+    // Someone not in this household can't stand in for the partner
+    expect(repaymentSuggestions(g, date, { partnerPersonId: 'nope', owed: -4210 })).toEqual(
+      repaymentSuggestions(g, date),
+    );
+    db.delete(transactions).where(eq(transactions.id, 'cr1')).run();
+    db.delete(transactions).where(eq(transactions.id, 'cr2')).run();
   });
 });
 
