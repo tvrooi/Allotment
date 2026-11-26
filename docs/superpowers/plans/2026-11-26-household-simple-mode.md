@@ -705,7 +705,7 @@ git commit -m "feat(household-ui): add partner claim list, link badges and combi
   - `simpleBalanceText(people, currency)` → `{ headline: string; amount: string | null; tone: 'owe' | 'owed' | 'square' }` (e.g. `"You owe Tristan"` + `"$42.10"`, `"Tristan owes you"` + `"$42.10"`, `"All square"`).
   - Full `/split` phone-first experience with **zero** budgeting terms ("envelope", "account", "category", "register", "reconcile", "pool").
 
-- [ ] **Step 1: Write failing unit tests for `simpleBalance` and copy guard**
+- [x] **Step 1: Write failing unit tests for `simpleBalance` and copy guard**
 
 Create `client/src/components/household/simple/simpleBalance.test.ts`:
 - `[{ isMe: true, isPartner: false, name: 'Edward', balance: -4210 }, { isMe: false, isPartner: true, name: 'Tristan', balance: 4210 }]` → `{ headline: 'You owe Tristan', amount: '$42.10', tone: 'owe' }`.
@@ -713,12 +713,12 @@ Create `client/src/components/household/simple/simpleBalance.test.ts`:
 - Both `0` → `{ headline: 'All square', amount: null, tone: 'square' }`.
 - Handles multi-person owner household (3 people where Sam owes Tristan, Edward owes `$0`): when Edward's balance is `0`, returns `'All square'` for Edward (never leaks housemate debt into Edward's simple headline).
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npm test --prefix client -- src/components/household/simple/simpleBalance.test.ts`
 Expected: FAIL (`simpleBalance.ts` does not exist).
 
-- [ ] **Step 3: Implement `simpleBalance.ts` and the 4 simple-mode sheets**
+- [x] **Step 3: Implement `simpleBalance.ts` and the 4 simple-mode sheets**
 
 - `SimpleExpenseSheet.tsx`:
   - Shared `Modal` with segmented toggle (**Expense** | **Repayment**).
@@ -752,7 +752,7 @@ Expected: FAIL (`simpleBalance.ts` does not exist).
     3. **Use the full Allotment**: button calling `setMode.mutateAsync(false)` then `navigate('/dashboard', { replace: true })`.
     4. **Sign out**: button calling `signOut()`.
 
-- [ ] **Step 4: Implement `client/src/pages/HouseholdSimple.tsx`**
+- [x] **Step 4: Implement `client/src/pages/HouseholdSimple.tsx`**
 
 - Phone-first container (`max-w-md mx-auto min-h-dvh flex flex-col`, `PAGE_GUTTER`, holds at 390 px with zero horizontal overflow).
 - Header: household title (e.g. `Home with Tristan` or `Allotment`) + `⚙` Settings button.
@@ -766,12 +766,12 @@ Expected: FAIL (`simpleBalance.ts` does not exist).
   - **Recent** list from `CombinedRegister.entries`: each row shows payee/description, `formatDay(e.date)`, payer (`You` / partner name), `formatMoney(e.amount, currency)`. Tapping opens entry detail modal: split breakdown, shared note editor (`saveSharedNote`), who recorded it, claim status, and **Edit** (`<EditEntry />`) / **Remove** (`<ConfirmModal />` → `removeHouseholdEvent`) ONLY when `e.mine` is true.
   - Sticky bottom action bar (`pb-[max(0.75rem,env(safe-area-inset-bottom))]`): `[ + Add expense ]` + `[ Upload ]` (respects `useCanSave`, shows `<SavingPausedHint />` when offline/paused).
 
-- [ ] **Step 5: Run client tests and build**
+- [x] **Step 5: Run client tests and build**
 
 Run: `npm test --prefix client && npm run build --prefix client`
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add client/src/components/household/simple/ client/src/pages/HouseholdSimple.tsx
