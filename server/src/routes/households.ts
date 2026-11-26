@@ -57,6 +57,12 @@ import {
   suggestClaimMatches,
 } from '../services/householdClaimService.js';
 import { gatewayPersonId } from '../config.js';
+import {
+  SortError,
+  getSortPile,
+  setSortDismissed,
+  updateSortStartDate,
+} from '../services/householdSortService.js';
 import { logoSchema } from '../utils/logo.js';
 import { payeeKeySchema } from '../utils/payeeKey.js';
 
@@ -71,6 +77,8 @@ const groupSchema = z.object({
   people: z.array(name).min(2).max(50),
   selfIndex: z.number().int().min(0),
   includeBills: z.boolean().default(true),
+  /** Household only mode: the sorting pile starts the day they join */
+  sortStartDate: date.optional(),
 });
 function run(res: Response, fn: () => unknown, status = 200) {
   try {
@@ -129,6 +137,7 @@ householdsRouter.post('/', (req, res) =>
         currency: input.currency,
         accountId: input.accountId,
         includeBills: input.includeBills ? 1 : 0,
+        sortStartDate: input.sortStartDate ?? null,
       };
       db.insert(groups).values(group).run();
       input.people.forEach((n, i) =>
@@ -541,6 +550,44 @@ householdsRouter.post('/:id/claims/dismiss', (req, res) =>
 );
 householdsRouter.delete('/:id/claims/:claimId', (req, res) =>
   claimRoute(res, () => removeClaim(req.params.id, req.params.claimId), 204),
+);
+
+// The sorting pile (services/householdSortService.ts); never reachable by an access token
+function sortRoute(res: Response, fn: () => unknown) {
+  try {
+    res.json(fn());
+  } catch (error) {
+    if (error instanceof SortError)
+      return void res.status(error.status).json({ error: error.message });
+    if (error instanceof z.ZodError) return void res.status(400).json({ error: 'Invalid request' });
+    throw error;
+  }
+}
+householdsRouter.get('/:id/sort-pile', (req, res) =>
+  sortRoute(res, () => getSortPile(req.params.id, { dismissed: req.query.dismissed === '1' })),
+);
+householdsRouter.put('/:id/sort-pile/start-date', (req, res) =>
+  sortRoute(res, () =>
+    updateSortStartDate(
+      req.params.id,
+      z
+        .object({
+          sortStartDate: z.string().max(10).optional(),
+          markOffered: z.boolean().optional(),
+        })
+        .strict()
+        .parse(req.body),
+    ),
+  ),
+);
+householdsRouter.post('/:id/sort-pile/dismiss', (req, res) =>
+  sortRoute(res, () => {
+    const input = z
+      .object({ transactionId: z.string().min(1).max(64), dismissed: z.boolean() })
+      .strict()
+      .parse(req.body);
+    return setSortDismissed(req.params.id, input.transactionId, input.dismissed);
+  }),
 );
 
 householdsRouter.get('/:id/activity', (req, res) =>
