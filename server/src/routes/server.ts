@@ -3,6 +3,8 @@ import { allowedHosts, appMode, gatewaySecret, trustProxy, type AppMode } from '
 import { secretCipher } from '../db/secretCrypto.js';
 import { isPasswordSet } from '../auth/sessions.js';
 import { appVersion } from '../utils/version.js';
+import { z } from 'zod';
+import { getBudgetSettings, updateBudgetSettings } from '../services/mainAmountService.js';
 
 // GET /api/server/info: how this Allotment runs, for the sidebar's server status and
 // Settings → Server. It sits behind requireSession, so in server mode only a signed-in
@@ -85,10 +87,39 @@ function checksFor(req: Request): SecurityCheck[] {
   });
 }
 
-export const serverRouter = Router();
+/**
+ * Server details, and Household only mode: behind the multi-user gateway a person can make the
+ * app just the phone-first household screen (/split). Without the gateway there is no one to
+ * split with, so the mode is not offered. `multiUser` is injectable for tests.
+ */
+export function createServerRouter(multiUser = Boolean(gatewaySecret)) {
+  const router = Router();
 
-serverRouter.get('/info', (req, res) => {
-  const info: ServerInfo = { mode: appMode, version: appVersion };
-  if (appMode === 'server') info.checks = checksFor(req);
-  res.json(info);
-});
+  router.get('/info', (req, res) => {
+    const info: ServerInfo = { mode: appMode, version: appVersion };
+    if (appMode === 'server') info.checks = checksFor(req);
+    res.json(info);
+  });
+
+  router.get('/mode', (_req, res) => {
+    res.json({
+      householdOnly: multiUser && getBudgetSettings().householdOnly === 1,
+      available: multiUser,
+    });
+  });
+
+  router.put('/mode', (req, res) => {
+    const parsed = z.object({ householdOnly: z.boolean() }).strict().safeParse(req.body);
+    if (!parsed.success) return void res.status(400).json({ error: 'Invalid mode' });
+    if (!multiUser)
+      return void res
+        .status(403)
+        .json({ error: 'Household only mode is only available in multi-user mode' });
+    updateBudgetSettings({ householdOnly: parsed.data.householdOnly ? 1 : 0 });
+    res.json({ householdOnly: parsed.data.householdOnly, available: true });
+  });
+
+  return router;
+}
+
+export const serverRouter = createServerRouter();

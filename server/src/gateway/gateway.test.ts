@@ -739,6 +739,43 @@ describe('multi-user gateway', () => {
     ).toBe(404);
   });
 
+  it('starts a new person in Household only when the administrator asks, and not otherwise', async () => {
+    const simple = await owner('POST', '/api/people', { name: 'Zoe', householdOnly: true });
+    expect(simple.status).toBe(201);
+    expect(simple.body.householdOnly).toBe(true);
+    const zoe = browser();
+    expect(
+      (
+        await zoe('POST', '/api/auth/accept-invite', {
+          name: 'Zoe',
+          code: simple.body.inviteCode,
+          password: 'zoe-pass-123',
+        })
+      ).status,
+    ).toBe(204);
+    expect((await zoe('GET', '/api/server/mode')).body).toEqual({
+      householdOnly: true,
+      available: true,
+    });
+
+    const full = await owner('POST', '/api/people', { name: 'Sam' });
+    expect(full.status).toBe(201);
+    expect(full.body.householdOnly).toBe(false);
+    const sam = browser();
+    await sam('POST', '/api/auth/accept-invite', {
+      name: 'Sam',
+      code: full.body.inviteCode,
+      password: 'sam-pass-1234',
+    });
+    expect((await sam('GET', '/api/server/mode')).body).toEqual({
+      householdOnly: false,
+      available: true,
+    });
+    expect((await owner('POST', '/api/people', { name: 'Bad', householdOnly: 'yes' })).status).toBe(
+      400,
+    );
+  }, 120_000);
+
   it('disables a person: signed out, no sign-in, budget stopped', async () => {
     expect((await owner('POST', `/api/people/${partnerId}/disable`)).body).toMatchObject({
       disabled: true,

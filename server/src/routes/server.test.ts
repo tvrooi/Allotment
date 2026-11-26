@@ -252,3 +252,65 @@ describe('cleanUserAgent / resolveVersion', () => {
     expect(resolveVersion([undefined, ''])).toBe('unknown');
   });
 });
+
+const { createServerRouter } = await import('./server.js');
+const { getBudgetSettings } = await import('../services/mainAmountService.js');
+
+describe('GET/PUT /api/server/mode (Household only mode)', () => {
+  let modeServer: Server;
+  let single: string;
+  let multi: string;
+
+  const listen = async (multiUser: boolean) => {
+    const app = express();
+    app.use(express.json());
+    app.use('/api/server', createServerRouter(multiUser));
+    const s = await new Promise<Server>((r) => {
+      const srv = app.listen(0, '127.0.0.1', () => r(srv));
+    });
+    return { s, url: `http://127.0.0.1:${(s.address() as AddressInfo).port}/api/server/mode` };
+  };
+  let singleServer: Server;
+  beforeAll(async () => {
+    const a = await listen(false);
+    singleServer = a.s;
+    single = a.url;
+    const b = await listen(true);
+    modeServer = b.s;
+    multi = b.url;
+  });
+  afterAll(() => {
+    singleServer.close();
+    modeServer.close();
+  });
+  const put = (url: string, body: unknown) =>
+    fetch(url, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  it('is not offered without the multi-user gateway', async () => {
+    expect(await (await fetch(single)).json()).toEqual({ householdOnly: false, available: false });
+    expect((await put(single, { householdOnly: true })).status).toBe(403);
+  });
+
+  it('turns on and off behind the gateway, and is stored in the budget', async () => {
+    expect(await (await fetch(multi)).json()).toEqual({ householdOnly: false, available: true });
+    const on = await put(multi, { householdOnly: true });
+    expect(on.status).toBe(200);
+    expect(await on.json()).toEqual({ householdOnly: true, available: true });
+    expect(getBudgetSettings().householdOnly).toBe(1);
+    expect(await (await fetch(multi)).json()).toEqual({ householdOnly: true, available: true });
+    expect(await (await put(multi, { householdOnly: false })).json()).toEqual({
+      householdOnly: false,
+      available: true,
+    });
+    expect(getBudgetSettings().householdOnly).toBe(0);
+  });
+
+  it('refuses a body that is not a yes or no', async () => {
+    expect((await put(multi, { householdOnly: 'yes' })).status).toBe(400);
+    expect((await put(multi, { householdOnly: true, extra: 1 })).status).toBe(400);
+  });
+});

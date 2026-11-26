@@ -27,6 +27,8 @@ const { budgetRouter } = await import('./budget.js');
 const { exportRouter } = await import('./export.js');
 const { reportsRouter } = await import('./reports.js');
 const { dashboardsRouter } = await import('./dashboards.js');
+const { householdsRouter } = await import('./households.js');
+const { createServerRouter } = await import('./server.js');
 
 let server: Server;
 let base: string;
@@ -50,6 +52,8 @@ beforeAll(async () => {
   app.use('/api/export', exportRouter);
   app.use('/api/reports', reportsRouter);
   app.use('/api/dashboards', dashboardsRouter);
+  app.use('/api/households', householdsRouter);
+  app.use('/api/server', createServerRouter(true));
   app.use('/api/access-tokens', accessTokensRouter);
   app.use('/api/mcp', mcpRouter);
   app.use(errorHandler);
@@ -166,6 +170,43 @@ describe('what a token can reach', () => {
     const { token, id } = await newToken();
     expect((await call('DELETE', `/access-tokens/${id}`, { session: true })).status).toBe(204);
     expect((await call('GET', '/accounts', { token })).status).toBe(401);
+  });
+});
+
+describe('household simple mode and partner links', () => {
+  it('are never reachable by any token, while the owner reaches them', async () => {
+    const denied: [string, string][] = [
+      ['GET', '/server/mode'],
+      ['PUT', '/server/mode'],
+      ['GET', '/households/g1/claims'],
+      ['POST', '/households/g1/claims'],
+      ['POST', '/households/g1/claims/suggestions'],
+      ['POST', '/households/g1/claims/dismiss'],
+      ['DELETE', '/households/g1/claims/c1'],
+      ['GET', '/households/g1/sort-pile'],
+      ['PUT', '/households/g1/sort-pile/start-date'],
+      ['POST', '/households/g1/sort-pile/dismiss'],
+    ];
+    for (const scope of ['read', 'categorise', 'organise'] as const) {
+      const { token } = createAccessToken(`Simple ${scope}`, 1, new Date(), scope);
+      for (const [method, path] of denied) {
+        const body = method === 'GET' ? undefined : {};
+        expect(
+          (await call(method, path, { token }, body)).status,
+          `${scope} ${method} ${path}`,
+        ).toBe(403);
+        if (method !== 'GET')
+          expect(
+            (await call(method, path, { token, direct: true }, body)).status,
+            `${scope} direct ${method} ${path}`,
+          ).toBe(403);
+      }
+      // The nearest allowed read: the household list itself
+      expect((await call('GET', '/households', { token })).status).toBe(200);
+    }
+    const mine = await call('GET', '/server/mode', { session: true });
+    expect(mine.status).toBe(200);
+    expect(mine.body).toEqual({ householdOnly: false, available: true });
   });
 });
 
