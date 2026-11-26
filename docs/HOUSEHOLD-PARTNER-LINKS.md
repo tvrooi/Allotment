@@ -1,8 +1,10 @@
 # Linking a partner's own payments to household entries
 
-Status: **design only, 5 November 2026; approach B chosen. Nothing is built.** It answers HANDOVER open item 11
-(owner's note of 3 November) and waits on the decisions at the end. No code, migration or version
-change comes with this page.
+Status: **built (option B), 26 November 2026**, with Household only mode
+(`docs/superpowers/specs/2026-11-26-household-simple-mode-design.md`; how it works: `docs/HOUSEHOLDS.md`,
+"Partner links (claims)"). The owner chose decisions 1, 2, 3 and 6 on 5 November 2026; 4, 5, 8 and 9
+were settled as recommended below; 7 (the I-8 mirror on the partner's categories) is not built yet.
+It answered HANDOVER open item 11 (owner's note of 3 November).
 
 ## The problem
 

@@ -24,17 +24,18 @@
 
 ## Review Focus
 
-1. **Combined settle-up when debt lives in the other person's ledger:** Partner owes Owner $42.10 solely from an expense Owner recorded; Partner's own budget has $0 direct balance. Recording settle-up in Partner's budget must succeed (`advance: true`), and bank payment matching for Partner's repayment must check against the combined direct balance rather than Partner's $0 local balance. *(Pinned in Task 4 tests + Task 10 E2E.)*
-2. **Owner edits a claimed entry's date (even by 1 day, still inside the 3-day window) or amount, or removes it:** Because `household_entry_claims` snapshots `owner_amount` and `owner_date` at claim time, any change to the owner's entry's amount or date (or removal) marks the claim stale (`"changed or removed, claim again"`) rather than silently staying linked. *(Pinned in Task 4 `sharing.test.ts`.)*
-3. **Retrying simple-screen invite accept, overlapping ING CSV uploads, and unrecognised CSV fallback:** Retrying accept after a transient error reuses an existing uncombined 2-person household rather than creating duplicates; overlapping ING CSVs add 0 exact duplicates and leave possible duplicates out by default with a one-line offer to add them; an unrecognised CSV falls back to `ImportModal` instead of mis-mapping columns. *(Pinned in Task 6 `csv.test.ts` + `importDuplicates.test.ts` and Task 9/10.)*
-4. **Access-token and cross-owner authorization boundaries:** `/api/households` is broadly in `READABLE` in `accessTokens.ts`, so `/households/:id/claims*` and `/households/:id/sort-pile*` must be explicitly listed in `UNREADABLE` (and `/api/server/mode` stays outside `READABLE`); an entry's owner calling `POST /api/shared-households/:linkId/claims` on their own entry must be refused with 403. *(Pinned in Task 2 `accessTokens.test.ts` and Task 4 `sharing.test.ts`.)*
-5. **All sibling paths on a claimed transaction:** Editing amount/date/account, splitting, linking as a transfer, running "Share with household", or applying a share rule on a claimed payment must be refused/skipped, while editing category/notes/payee succeeds, undoing an import batch preserves claimed rows, and **deleting** the payment removes the claim so the owner's entry becomes unlinked again. *(Pinned in Task 3 `householdClaimService.test.ts`.)*
+1. **Combined settle-up when debt lives in the other person's ledger:** Partner owes Owner $42.10 solely from an expense Owner recorded; Partner's own budget has $0 direct balance. Recording settle-up in Partner's budget must succeed (`advance: true`), and bank payment matching for Partner's repayment must check against the combined direct balance rather than Partner's $0 local balance. _(Pinned in Task 4 tests + Task 10 E2E.)_
+2. **Owner edits a claimed entry's date (even by 1 day, still inside the 3-day window) or amount, or removes it:** Because `household_entry_claims` snapshots `owner_amount` and `owner_date` at claim time, any change to the owner's entry's amount or date (or removal) marks the claim stale (`"changed or removed, claim again"`) rather than silently staying linked. _(Pinned in Task 4 `sharing.test.ts`.)_
+3. **Retrying simple-screen invite accept, overlapping ING CSV uploads, and unrecognised CSV fallback:** Retrying accept after a transient error reuses an existing uncombined 2-person household rather than creating duplicates; overlapping ING CSVs add 0 exact duplicates and leave possible duplicates out by default with a one-line offer to add them; an unrecognised CSV falls back to `ImportModal` instead of mis-mapping columns. _(Pinned in Task 6 `csv.test.ts` + `importDuplicates.test.ts` and Task 9/10.)_
+4. **Access-token and cross-owner authorization boundaries:** `/api/households` is broadly in `READABLE` in `accessTokens.ts`, so `/households/:id/claims*` and `/households/:id/sort-pile*` must be explicitly listed in `UNREADABLE` (and `/api/server/mode` stays outside `READABLE`); an entry's owner calling `POST /api/shared-households/:linkId/claims` on their own entry must be refused with 403. _(Pinned in Task 2 `accessTokens.test.ts` and Task 4 `sharing.test.ts`.)_
+5. **All sibling paths on a claimed transaction:** Editing amount/date/account, splitting, linking as a transfer, running "Share with household", or applying a share rule on a claimed payment must be refused/skipped, while editing category/notes/payee succeeds, undoing an import batch preserves claimed rows, and **deleting** the payment removes the claim so the owner's entry becomes unlinked again. _(Pinned in Task 3 `householdClaimService.test.ts`.)_
 
 ---
 
 ## File Structure
 
 ### Server & Gateway
+
 - **Create:** `server/src/db/migrations/0089_household_simple_mode_claims.sql` — additive columns (`budget_settings.household_only`, `household_groups.sort_start_date`, `household_groups.sort_earlier_offered`, `transactions.household_sort_dismissed`) and tables (`household_entry_claims`, `household_claim_dismissals`).
 - **Modify:** `server/src/db/migrations/meta/_journal.json` — entry `idx: 89`, `when: 1797350400000`, `tag: "0089_household_simple_mode_claims"`.
 - **Modify:** `server/src/db/schema.ts` — Drizzle definitions for the new columns and tables.
@@ -51,6 +52,7 @@
 - **Modify:** `server/src/routes/transactions.ts`, `server/src/services/transactionHelpers.ts`, `server/src/services/transactionEdits.ts`, `server/src/services/transferService.ts`, `server/src/services/ruleService.ts`, `server/src/services/importBatches.ts` — sibling guards and `householdClaim` field on claimed transactions.
 
 ### Client
+
 - **Modify:** `client/src/utils/csv.ts` — `detectCsvPreset` (`ing-au` preset).
 - **Modify:** `client/src/components/transactions/ImportModal.tsx` — auto-apply `detectCsvPreset` to skip column mapping when recognised; optional `initialFile` prop for simple-mode fallback.
 - **Modify:** `client/src/api/server.ts`, `client/src/api/people.ts`, `client/src/api/households.ts`, `client/src/api/sharedHouseholds.ts`, `client/src/types/index.ts` — typed API functions and response shapes.
@@ -63,6 +65,7 @@
 - **Create:** `client/src/pages/HouseholdSimple.tsx` and `client/src/components/household/simple/` (`simpleBalance.ts`, `SimpleExpenseSheet.tsx`, `SimpleUpload.tsx`, `SimpleSortPile.tsx`, `SimpleSettingsSheet.tsx`) — the phone-first `/split` screen and its sheets.
 
 ### Tests & Docs
+
 - **Create:** `server/src/db/householdSimpleMigration.test.ts`, `server/src/services/householdClaimService.test.ts`, `server/src/services/householdSortService.test.ts`, `client/src/components/household/simple/simpleBalance.test.ts`, `e2e/tests/multi-user/household-simple-mode.spec.ts`.
 - **Modify:** `server/src/routes/server.test.ts`, `server/src/routes/accessTokens.test.ts`, `server/src/gateway/gateway.test.ts`, `server/src/gateway/sharing.test.ts`, `server/src/routes/importDuplicates.test.ts`, `server/src/routes/backup.test.ts` (+ 15 server tests & 2 e2e tests bumping expected backup version 34 → 35), `client/src/utils/csv.test.ts`.
 - **Modify:** `docs/HOUSEHOLDS.md`, `docs/HOUSEHOLD-PARTNER-LINKS.md`, `docs/MULTI-USER-PLAN.md`, `homeassistant/DOCS.md`, `docs/ui/MAP.md`, `HANDOVER.md`, `CHANGELOG.md`, plus `release:prepare` version files.
@@ -72,6 +75,7 @@
 ### Task 1: Additive Schema Migration `0089`, Drizzle Schema & Backup v35
 
 **Files:**
+
 - Create: `server/src/db/migrations/0089_household_simple_mode_claims.sql`
 - Modify: `server/src/db/migrations/meta/_journal.json:620-629`
 - Modify: `server/src/db/schema.ts:150-179,1300-1360,1445-1475`
@@ -81,6 +85,7 @@
 - Test: `server/src/db/householdSimpleMigration.test.ts`, `server/src/routes/backup.test.ts`
 
 **Interfaces:**
+
 - Produces (schema tables/columns in `server/src/db/schema.ts`):
   - `budgetSettings.householdOnly: integer('household_only')` (nullable `0 | 1 | null`)
   - `householdGroups.sortStartDate: text('sort_start_date')` (nullable `YYYY-MM-DD`)
@@ -93,12 +98,14 @@
 - [x] **Step 1: Write failing migration and backup tests**
 
 Create `server/src/db/householdSimpleMigration.test.ts` (following `server/src/db/loanDetails.test.ts`):
+
 - Runs migrations on an empty DB AND on a pre-populated DB (inserting a `budget_settings` row, `household_groups` row, `accounts` row, `transactions` row before running `0089` or verifying existing rows get defaults `householdOnly: null`, `sortStartDate: null`, `sortEarlierOffered: 0`, `householdSortDismissed: 0`).
 - Inserts into `householdEntryClaims`, verifies unique constraint on `transactionId` and unique constraint on `(groupId, ownerId, ownerEventId)`, and verifies deleting the transaction cascades deletion of the claim row.
 - Inserts into `householdClaimDismissals`, verifies composite PK `(groupId, ownerId, ownerEventId)` and cascade on group delete.
 - Verifies `CHECK` constraints reject `householdOnly = 2`, `sortEarlierOffered = 2`, `householdSortDismissed = 2`, `ownerAmount <= 0`.
 
 In `server/src/routes/backup.test.ts`, add a test:
+
 - Sets `budgetSettings.householdOnly = 1`, `householdGroups.sortStartDate = '2026-11-26'`, `transactions.householdSortDismissed = 1`, inserts a `householdEntryClaims` row and a `householdClaimDismissals` row, runs `createBackup()`, checks `version === 35` and both tables present, wipes/changes state, runs `restoreBackup(parseBackup(backup))`, and asserts every new column and table row round-tripped identically.
 - Strips `householdEntryClaims`, `householdClaimDismissals`, `householdOnly`, `sortStartDate`, `sortEarlierOffered`, `householdSortDismissed` and sets `version: 34` (simulating an older backup), runs `restoreBackup(parseBackup(older))`, and asserts it succeeds cleanly with `householdOnly: null`, `householdSortDismissed: 0`, and empty claim tables.
 
@@ -110,6 +117,7 @@ Expected: FAIL (missing schema exports `householdEntryClaims`, `householdClaimDi
 - [x] **Step 3: Write migration `0089_household_simple_mode_claims.sql` and update `_journal.json`**
 
 Create `server/src/db/migrations/0089_household_simple_mode_claims.sql` with `--> statement-breakpoint` between every statement:
+
 ```sql
 ALTER TABLE `budget_settings` ADD `household_only` integer CHECK (`household_only` IS NULL OR `household_only` IN (0, 1));
 --> statement-breakpoint
@@ -147,6 +155,7 @@ CREATE TABLE `household_claim_dismissals` (
 	FOREIGN KEY (`group_id`) REFERENCES `household_groups`(`id`) ON UPDATE no action ON DELETE cascade
 );
 ```
+
 Append entry `idx: 89`, `version: "6"`, `when: 1797350400000`, `tag: "0089_household_simple_mode_claims"`, `breakpoints: true` to `server/src/db/migrations/meta/_journal.json`.
 
 - [x] **Step 4: Update `schema.ts`, `mainAmountService.ts`, `backupService.ts` and backup-version assertions**
@@ -176,6 +185,7 @@ git commit -m "feat(db): add household simple mode and partner claim schema (008
 ### Task 2: Household-Only Mode Route, Access-Token Refusals & Gateway Person Creation
 
 **Files:**
+
 - Modify: `server/src/routes/server.ts:85-94`
 - Modify: `server/src/browser/app.ts:42-48`
 - Modify: `server/src/auth/accessTokens.ts:162-168`
@@ -183,6 +193,7 @@ git commit -m "feat(db): add household simple mode and partner claim schema (008
 - Test: `server/src/routes/server.test.ts`, `server/src/routes/accessTokens.test.ts`, `server/src/gateway/gateway.test.ts`
 
 **Interfaces:**
+
 - Consumes: `getBudgetSettings`, `updateBudgetSettings` (`server/src/services/mainAmountService.ts`), `gatewaySecret` (`server/src/config.ts`).
 - Produces:
   - `GET /api/server/mode` → `{ householdOnly: boolean; available: boolean }`
@@ -241,6 +252,7 @@ git commit -m "feat(server): add household-only mode route, token blocks and gat
 ### Task 3: Partner Links (Claims) Service, Budget Routes & Sibling Transaction Guards
 
 **Files:**
+
 - Create: `server/src/services/householdClaimService.ts`
 - Modify: `server/src/routes/households.ts:50-77,150-165`
 - Modify: `server/src/services/householdService.ts:347-415,1390-1420`
@@ -253,6 +265,7 @@ git commit -m "feat(server): add household-only mode route, token blocks and gat
 - Test: `server/src/services/householdClaimService.test.ts`
 
 **Interfaces:**
+
 - Consumes: `matchExistingRows`, `DUPLICATE_WINDOW_DAYS` (`server/src/services/importDuplicates.ts`), `snapshot`, `allPoolAccountIds`, `poolGroupOf` (`server/src/services/householdService.ts`), `budgetCurrency` (`server/src/services/mainAmountService.ts`), `gatewayPersonId` (`server/src/config.ts`).
 - Produces (`server/src/services/householdClaimService.ts`):
   - `export class ClaimError extends Error { status: number }`
@@ -275,6 +288,7 @@ git commit -m "feat(server): add household-only mode route, token blocks and gat
 - [x] **Step 1: Write failing unit, property, and sibling-guard tests**
 
 Create `server/src/services/householdClaimService.test.ts` (using Vitest + `fast-check` + migrations):
+
 - **Happy path:** `createClaim` links a personal-account AUD payment matching amount, direction, and date within 3 days (`±3` days accepted); `listClaims` returns it; `removeClaim` removes it.
 - **Every refusal from `docs/HOUSEHOLD-PARTNER-LINKS.md`:**
   - Owner claiming their own entry (`ownerId === selfGatewayId`) → throws `ClaimError` with status `403`.
@@ -328,7 +342,7 @@ Expected: FAIL (`householdClaimService.js` does not exist).
   - In `GET /`: `leftJoin(householdEntryClaims, eq(householdEntryClaims.transactionId, transactions.id))` and return `householdClaim`.
 - `server/src/services/transactionHelpers.ts`: in `deleteTransactionRow`, `tx.delete(householdEntryClaims).where(inArray(householdEntryClaims.transactionId, ids)).run()` before deleting `transactions`.
 - `server/src/services/transactionEdits.ts`: in `splitTransaction`, check `householdEntryClaims` and throw `MarkError('Remove the household claim before splitting this payment', 409)`. In `plan` (bulkEdit) and `deletePlan` (bulkDelete), include `householdEntryClaims.transactionId` in the `household` set (for bulkEdit, claimed rows skip ledger fields; for bulkDelete, keep claimed rows skipped as `'household'` so accidental bulk delete doesn't silently drop claims while single-row delete removes the claim).
-- `server/src/services/transferService.ts`: add `sql\`not exists (select 1 from household_entry_claims hc where hc.transaction_id = ${transactions.id})\`` to `eligible`, and check `householdEntryClaims` in `ineligibleReason`.
+- `server/src/services/transferService.ts`: add `sql\`not exists (select 1 from household_entry_claims hc where hc.transaction_id = ${transactions.id})\``to`eligible`, and check `householdEntryClaims`in`ineligibleReason`.
 - `server/src/services/ruleService.ts`: include `householdEntryClaims.transactionId` in `shared` so share rules skip claimed payments.
 - `server/src/services/importBatches.ts`: include `householdEntryClaims.transactionId` in `linkedToHousehold` so undoing an import keeps claimed payments.
 
@@ -349,12 +363,14 @@ git commit -m "feat(households): add partner links claim service, routes and tra
 ### Task 4: Gateway Combined Claims, Stale Detection, Combined Settle-Up & Invite Metadata
 
 **Files:**
+
 - Modify: `server/src/services/householdService.ts:1380-1575`
 - Modify: `server/src/routes/households.ts:413-417`
 - Modify: `server/src/gateway/sharing.ts:26-165,184-260,339-421`
 - Test: `server/src/gateway/sharing.test.ts`, `server/src/routes/householdSharing.test.ts`
 
 **Interfaces:**
+
 - Consumes: `householdLedger` (`server/src/services/householdLedger.ts` — already calls `suggestSettlements`), budget claim routes from Task 3.
 - Produces (`SharedExport` in `server/src/services/householdService.ts`):
   - Adds `claims: Array<{ id: string; ownerId: string; ownerEventId: string; ownerAmount: number; ownerDate: string; claimedAt: string; merchant: { name: string; logo: string | null } | null }>`.
@@ -378,6 +394,7 @@ git commit -m "feat(households): add partner links claim service, routes and tra
 - [x] **Step 1: Write failing tests for gateway claims, combined settle-up, and combined repayment matching**
 
 In `server/src/gateway/sharing.test.ts`:
+
 - **Combined settle-up:** `combine('E', [tristan, edward], [])` returns `settlements` computed from combined `direct` balances (matching `suggestSettlements`) — e.g. when Tristan paid $90 split 3 ways (Tristan/Edward/Sam) and Edward paid $200 split 2 ways (Edward/Tristan), combined `direct` has Tristan `-4000`, Edward `+7000`, Sam `-3000`, and `settlements` clears them in 2 transfers summing to `$70.00`.
 - **Active claim in both directions:**
   - Edward claims Tristan's expense where Edward was payer (`T:e2`, `$90`, `2026-10-05`): combined entry shows `merchant: { name: 'Woolworths', logo: 'data:...' }`, `claim: { claimantId: 'E', claimantName: 'Edward', stale: false, ... }`, `possibleDuplicate: false` (even if a same-day/same-amount entry exists), and `unclaimedByPartner: false`.
@@ -435,11 +452,13 @@ git commit -m "feat(gateway): compose partner claims, combined settle-up and inv
 ### Task 5: Sorting Pile Service & Routes
 
 **Files:**
+
 - Create: `server/src/services/householdSortService.ts`
 - Modify: `server/src/routes/households.ts:58-65,117-140,450-464`
 - Test: `server/src/services/householdSortService.test.ts`
 
 **Interfaces:**
+
 - Consumes: `snapshot`, `allPoolAccountIds` (`server/src/services/householdService.ts`), `budgetCurrency` (`server/src/services/mainAmountService.ts`), `isoDate` (`server/src/utils/validation.ts`), `todayIso` (`server/src/utils/date.ts`).
 - Produces (`server/src/services/householdSortService.ts`):
   - `export interface SortPileItem { id: string; date: string; amount: number; payeeName: string | null; importedPayee: string | null; notes: string | null; }` (`amount` is positive cents `-tx.amount`)
@@ -456,6 +475,7 @@ git commit -m "feat(gateway): compose partner claims, combined settle-up and inv
 - [x] **Step 1: Write failing tests for the sorting pile**
 
 Create `server/src/services/householdSortService.test.ts`:
+
 - Creates an AUD household with `sortStartDate: '2026-11-20'` and an AUD personal account.
 - Inserts: (a) money out `-9000` on `2026-11-24`, (b) money out `-2500` on `2026-11-20`, (c) money out `-1500` on `2026-11-19` (before start date), (d) money in `+5000` on `2026-11-22`, (e) transfer leg `-3000` on `2026-11-23`, (f) split parent `-4000` on `2026-11-23`, (g) pool-account payment `-6000` on `2026-11-23`, (h) already-shared payment `-1200` on `2026-11-22`, (i) already-claimed payment `-3500` on `2026-11-22`.
 - Asserts `getSortPile(groupId)` returns ONLY `(a)` then `(b)` (newest first, positive `amount`: `9000`, `2500`), `hasEarlierPayments: true`, `sortEarlierOffered: false`.
@@ -490,11 +510,13 @@ git commit -m "feat(households): add sorting pile service and routes"
 ### Task 6: ING Australia CSV Preset in Importer
 
 **Files:**
+
 - Modify: `client/src/utils/csv.ts:540-565`
 - Modify: `client/src/components/transactions/ImportModal.tsx:66-75,245-275,300-360`
 - Test: `client/src/utils/csv.test.ts`, `server/src/routes/importDuplicates.test.ts`
 
 **Interfaces:**
+
 - Produces (`client/src/utils/csv.ts`):
   ```ts
   export interface CsvPreset {
@@ -558,6 +580,7 @@ git commit -m "feat(import): add ING Australia CSV preset skipping column mappin
 ### Task 7: Client APIs, Hooks, Household-Only Shell, Admin Option & Register Claim Badges
 
 **Files:**
+
 - Modify: `client/src/api/server.ts:15-39`
 - Modify: `client/src/api/people.ts:17-25`
 - Modify: `client/src/api/households.ts:125-205,435-447`
@@ -575,6 +598,7 @@ git commit -m "feat(import): add ING Australia CSV preset skipping column mappin
 - Create (stub page so routes compile before Task 9): `client/src/pages/HouseholdSimple.tsx`
 
 **Interfaces:**
+
 - Consumes: Task 2 `/api/server/mode`, Task 3 `/api/households/:id/claims*`, Task 4 `/api/shared-households/*`, Task 5 `/api/households/:id/sort-pile*`.
 - Produces:
   - `client/src/hooks/useHouseholdMode.ts`: `useHouseholdMode()`, `useSetHouseholdMode()`, `SIMPLE_PATH = '/split'`.
@@ -585,6 +609,7 @@ git commit -m "feat(import): add ING Australia CSV preset skipping column mappin
 - [x] **Step 1: Write failing unit tests for mode routing guard and transaction shareability**
 
 Create `client/src/hooks/useHouseholdMode.test.ts` testing a pure helper `simpleModeRedirect(householdOnly: boolean, pathname: string): string | null`:
+
 - Returns `'/split'` when `householdOnly` is `true` and `pathname` is `'/'`, `'/dashboard'`, `'/welcome'`, `'/budget'`, `'/household'`, `'/settings'`.
 - Returns `null` when `householdOnly` is `true` and `pathname === '/split'`.
 - Returns `null` when `householdOnly` is `false` for any path.
@@ -630,6 +655,7 @@ git commit -m "feat(client): add household-only shell, admin option and register
 ### Task 8: Full Household Page — Claim List, Partner-Link Badges & Combined Settle-Up
 
 **Files:**
+
 - Create: `client/src/components/household/ClaimList.tsx`
 - Modify: `client/src/components/household/SettleUp.tsx:17-140`
 - Modify: `client/src/components/household/CombinedHousehold.tsx:180-443`
@@ -637,6 +663,7 @@ git commit -m "feat(client): add household-only shell, admin option and register
 - Test: `client/src/components/household/SettleUp.test.ts` (or pure helper test) + client test suite & build
 
 **Interfaces:**
+
 - Consumes: `getClaimSuggestions`, `createSharedClaim`, `dismissSharedClaim`, `CombinedRegister`, `CombinedEntry` (`client/src/api/sharedHouseholds.ts`), `removeClaim`, `recordSettleUp`, `getRepaymentSuggestions` (`client/src/api/households.ts`), `useCanSave`, `SavingPausedHint`, `undoStore.push`.
 - Produces:
   - `ClaimList({ linkId, groupId, currency, partnerName, staleClaims })`: renders pending claim suggestions (each with **Claim** / **Not mine** buttons) and stale-claim warnings (`"<partner>'s entry changed or was removed — claim again"` with **Clear** button calling `removeClaim`).
@@ -645,6 +672,7 @@ git commit -m "feat(client): add household-only shell, admin option and register
 - [x] **Step 1: Write failing unit test for combined settle-up mapping helper**
 
 Add a small pure helper `mapCombinedSettlements(register, localPeople)` in `client/src/components/household/combinedSettleUp.ts` (mapping gateway `fromId`/`toId` keys onto the local budget's `people` IDs for transfers involving `isMe` and `isPartner`, filtering out third-party housemate-only transfers that don't exist in a 2-person budget) and test it in `client/src/components/household/combinedSettleUp.test.ts`:
+
 - Maps `{ fromId: 'E', toId: 'T', amount: 4210 }` for viewer `'E'` to `{ fromId: localSelfId, toId: localPartnerId, amount: 4210 }`, and computes `combinedDirect = { partnerPersonId: localPartnerId, owed: -4210 }`.
 - Ignores housemate-to-owner transfers when housemate is not in viewer's local household.
 
@@ -691,6 +719,7 @@ git commit -m "feat(household-ui): add partner claim list, link badges and combi
 ### Task 9: Household Simple Screen (`/split`), ING Upload, Sorting Pile & Settings Sheet
 
 **Files:**
+
 - Create: `client/src/components/household/simple/simpleBalance.ts`
 - Create: `client/src/components/household/simple/simpleBalance.test.ts`
 - Create: `client/src/components/household/simple/SimpleExpenseSheet.tsx`
@@ -700,6 +729,7 @@ git commit -m "feat(household-ui): add partner claim list, link badges and combi
 - Modify: `client/src/pages/HouseholdSimple.tsx` (full implementation)
 
 **Interfaces:**
+
 - Consumes: `useAuthStatus`, `useSignOut`, `useCanSave`, `useHouseholdMode`, `useSetHouseholdMode`, `useHouseholds`, `useAccounts`, `detectCsvPreset` & `buildImportRows` (`client/src/utils/csv.ts`), `ImportModal`, `EditEntry`, `SplitEditor`, `SettleUp`, `mapCombinedSettlements`, `CurrencyInput`, `DatePicker`, `Input`, `Select`, `Button`, `Modal`, `ConfirmModal`, `PayeeIcon`, `PAGE_GUTTER`, `undoStore.push`.
 - Produces:
   - `simpleBalanceText(people, currency)` → `{ headline: string; amount: string | null; tone: 'owe' | 'owed' | 'square' }` (e.g. `"You owe Tristan"` + `"$42.10"`, `"Tristan owes you"` + `"$42.10"`, `"All square"`).
@@ -708,6 +738,7 @@ git commit -m "feat(household-ui): add partner claim list, link badges and combi
 - [x] **Step 1: Write failing unit tests for `simpleBalance` and copy guard**
 
 Create `client/src/components/household/simple/simpleBalance.test.ts`:
+
 - `[{ isMe: true, isPartner: false, name: 'Edward', balance: -4210 }, { isMe: false, isPartner: true, name: 'Tristan', balance: 4210 }]` → `{ headline: 'You owe Tristan', amount: '$42.10', tone: 'owe' }`.
 - Positive balance `4210` → `{ headline: 'Tristan owes you', amount: '$42.10', tone: 'owed' }`.
 - Both `0` → `{ headline: 'All square', amount: null, tone: 'square' }`.
@@ -783,14 +814,17 @@ git commit -m "feat(simple-mode): build phone-first /split screen, ING upload, s
 ### Task 10: Multi-User E2E Suite (390 px Simple Mode + Two-Way Partner Links)
 
 **Files:**
+
 - Create: `e2e/tests/multi-user/household-simple-mode.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `e2e/playwright.config.ts` `multi-user` project (`E2E_MULTI_USER_LOG`, `MULTI_USER_PORT`), same serial multi-context pattern as `e2e/tests/multi-user/people.spec.ts`.
 
 - [x] **Step 1: Write `e2e/tests/multi-user/household-simple-mode.spec.ts`**
 
 Serial spec with two isolated browser contexts — `owner` (desktop `1400×900`) and `partner` (phone `390×844`) — using mock names/data only (`Tristan`, `Alex`, mock ING CSV in memory via `Buffer.from(...)`):
+
 1. **Setup & create partner in Household only mode:** Owner sets up (or signs in if already set up in shared multi-user server — check how `people.spec.ts` runs against the shared `multi-user` server! Use a unique partner name e.g. `Alex` and check `auth/status` so the spec passes both standalone and after `people.spec.ts`). Owner adds `Alex` with **"Start in Household only"** checked, gets invitation code.
 2. **Partner lands directly on `/split` at 390 px:** Alex accepts invitation → lands straight on `/split` (NO `/welcome`, NO sidebar, NO phone tab bar, NO budgeting terms `"envelope"`, `"account"`, `"category"`, `"register"`, `"reconcile"`, `"pool"` in visible page text). Assert `document.documentElement.scrollWidth <= 390`. Navigating to `/budget` or `/welcome` redirects back to `/split`.
 3. **One-step combine:** Owner creates household (`Home with Alex`, AUD, `[Tristan, Alex]`) and sends combine request. Partner refreshes/sees invite on `/split`, clicks `"Join Home with Alex"` → combined immediately.
@@ -823,10 +857,12 @@ Serial spec with two isolated browser contexts — `owner` (desktop `1400×900`)
 - [x] **Step 2: Typecheck `e2e/` and run multi-user E2E tests**
 
 Run:
+
 ```bash
 cd e2e && npx tsc --noEmit
 cd e2e && npm test -- --project=multi-user tests/multi-user/people.spec.ts tests/multi-user/household-simple-mode.spec.ts
 ```
+
 (Set `E2E_CHROMIUM_PATH` if the machine's Chromium differs from Playwright's default, per `CLAUDE.md`.)
 Expected: PASS (both `people.spec.ts` and `household-simple-mode.spec.ts` green, 0 TypeScript errors).
 
@@ -842,6 +878,7 @@ git commit -m "test(e2e): add multi-user household simple mode and two-way claim
 ### Task 11: Docs, Lint, Prettier, `release:prepare` & Full Verification
 
 **Files:**
+
 - Modify: `docs/HOUSEHOLDS.md`
 - Modify: `docs/HOUSEHOLD-PARTNER-LINKS.md`
 - Modify: `docs/MULTI-USER-PLAN.md`
@@ -850,7 +887,7 @@ git commit -m "test(e2e): add multi-user household simple mode and two-way claim
 - Modify: `HANDOVER.md`
 - Modify (via `release:prepare` + manual entry): `package.json`, `package-lock.json`, `homeassistant/config.yaml`, `CHANGELOG.md`
 
-- [ ] **Step 1: Update documentation**
+- [x] **Step 1: Update documentation**
 
 - `docs/HOUSEHOLDS.md`: add sections documenting **Household only mode** (`/split`, Settings sheet, switching to full Allotment), **ING Australia upload & sorting pile** (sorting start date, "Not shared", Undo), **Combined settle-up**, and **Partner links (claims)** (matching, badges, stale-claim handling, stop/re-combine lifecycle).
 - `docs/HOUSEHOLD-PARTNER-LINKS.md`: update Status line from "design only; nothing is built" to **built** (option B), noting owner's decisions 1, 2, 3, 6 and settled defaults 4, 5, 7 (I-8 mirror deferred), 8, 9.
@@ -858,17 +895,20 @@ git commit -m "test(e2e): add multi-user household simple mode and two-way claim
 - `docs/ui/MAP.md`: add the `/split` row (`HouseholdSimple.tsx`, `household/simple`, `useHouseholdMode`, `useHouseholds`, `multi-user/household-simple-mode`).
 - `HANDOVER.md`: update **State** (note `0.2.0-up.179` Household simple mode & partner links on `feat/household-simple-mode` targeting `redesign`, not tagged) and update **Open items** #5 to note partner links are built (I-8 mirror deferred).
 
-- [ ] **Step 2: Run `release:prepare` and update `CHANGELOG.md`**
+- [x] **Step 2: Run `release:prepare` and update `CHANGELOG.md`**
 
 Check current version in `package.json` (`0.2.0-up.178`) and run:
+
 ```bash
 npm run release:prepare -- 0.2.0-up.179
 ```
+
 Verify `package.json`, `package-lock.json`, and `homeassistant/config.yaml` all show `0.2.0-up.179`, and add the user-facing `## 0.2.0-up.179` entry at the top of `CHANGELOG.md` describing Household only mode, ING Australia CSV preset & sorting pile, combined settle-up, and partner payment claims. **Never tag, push, merge, or publish.**
 
-- [ ] **Step 3: Format with Prettier and run all verification gates from `CLAUDE.md`**
+- [x] **Step 3: Format with Prettier and run all verification gates from `CLAUDE.md`**
 
 Run:
+
 ```bash
 npx prettier --write .
 npm test --prefix server && (cd server && npx tsc --noEmit)
@@ -877,15 +917,18 @@ npm test --prefix client && npm run build --prefix client
 (cd e2e && npx tsc --noEmit)
 npm run format:check
 ```
+
 And re-run the affected E2E specs without `E2E_SKIP_BUILD`:
+
 ```bash
 cd e2e && npm test -- --project=multi-user tests/multi-user/people.spec.ts tests/multi-user/household-simple-mode.spec.ts
 cd e2e && npm test -- --project=desktop tests/data.spec.ts tests/household.spec.ts
 cd e2e && npm test -- --project=demo tests/demo/category-goals.spec.ts
 ```
+
 Expected: ALL PASS, 0 lint errors, warnings at or below cap, Prettier clean.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add docs/HOUSEHOLDS.md docs/HOUSEHOLD-PARTNER-LINKS.md docs/MULTI-USER-PLAN.md homeassistant/DOCS.md docs/ui/MAP.md HANDOVER.md package.json package-lock.json homeassistant/config.yaml CHANGELOG.md

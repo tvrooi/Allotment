@@ -1,5 +1,14 @@
 # Changes
 
+## 0.2.0-up.184
+
+- **Household only mode.** With separate sign-ins (multi-user), someone who only splits costs with you can use Allotment as one simple phone screen: who owes whom, recent entries, Add expense, Upload and Settle up, with none of the budgeting words. Tick **Start in Household only** when adding them in Settings → Server → People, or use **Switch to Household only** there. Your request to combine households shows on their screen as one **Join** button. **Use the full Allotment** in that screen's settings switches back, with everything they did already in place.
+- **Upload an ING Australia file.** An ING CSV export goes straight in with no column mapping, from a phone or a computer. Payments already there are left out; ones that only look like them are left out with a one-line offer to add them. Any other file opens the usual import screens.
+- **Sort new payments.** After an upload, each new payment out is one card: **Share 50/50**, **Change split…**, **Not shared**, or **Yes, that's it** when the other person already recorded it as paid by you. Each has Undo, and **Payments you didn't share** lists the ones set aside.
+- **Claim your payment for the other person's entry.** When someone you combined with records "you paid", your own bank payment can be claimed for it instead of being shared a second time, from either side. The combined view shows the claimed entry with the payer's own payee and logo, drops the possible-duplicate flag, says when an entry isn't matched yet, and asks to claim again if its amount or date changes. A claimed payment keeps its amount, date and account; deleting it unlinks the entry.
+- **Settle up across both households.** A combined household suggests who pays whom from both ledgers together, and your matching bank payment is offered even when the debt was recorded in the other person's budget.
+- Backups are format 35 (claims and the new settings); older backups still restore.
+
 ## 0.2.0-up.183
 
 - **Tablets show the buttons that hover shows on a computer.** On an iPad or other touch screen with the wide layout, Rules' Apply, Duplicate, Edit and Delete and a saved report's Delete are always drawn. Before, they were invisible but still answered a tap. Payees' rows get the phone's ⋮ menu there (Rename, Remove image, Delete), and the list no longer has an invisible × on each logo; on phones Remove image is in the same menu. A payee's own page keeps the × on its logo. Removing an image offers Undo.

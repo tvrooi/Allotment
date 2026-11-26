@@ -119,7 +119,10 @@ a budget only they can open, each with their own password.
   turning **multi_user** off again goes back to that budget and its old password.
 - **Adding someone:** **Settings → Server → People → Add person** creates an empty budget for
   them and shows an invitation code. Give them the code; on the sign-in page they choose
-  **I have an invitation**, enter their name and the code, and choose their password.
+  **I have an invitation**, enter their name and the code, and choose their password. Tick
+  **Start in Household only** for someone who only shares expenses with you (a partner): they see
+  just a simple screen to add expenses, upload their bank's file and settle up, and can switch to
+  the full app later from that screen's settings.
 - **Nobody sees anyone else's budget** through Allotment: each budget runs as its own process with
   its own database and encryption key, and every request goes to the signed-in person's budget
   only. The administrator can add people, stop someone signing in, or issue a reset code, but
