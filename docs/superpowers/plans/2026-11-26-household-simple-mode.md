@@ -272,7 +272,7 @@ git commit -m "feat(server): add household-only mode route, token blocks and gat
 - Produces (`GET /api/transactions` row field):
   - `householdClaim: { id: string; groupId: string; ownerId: string; ownerEventId: string } | null`
 
-- [ ] **Step 1: Write failing unit, property, and sibling-guard tests**
+- [x] **Step 1: Write failing unit, property, and sibling-guard tests**
 
 Create `server/src/services/householdClaimService.test.ts` (using Vitest + `fast-check` + migrations):
 - **Happy path:** `createClaim` links a personal-account AUD payment matching amount, direction, and date within 3 days (`±3` days accepted); `listClaims` returns it; `removeClaim` removes it.
@@ -303,12 +303,12 @@ Create `server/src/services/householdClaimService.test.ts` (using Vitest + `fast
   - `DELETE /api/transactions/:id` (and `deleteTransactionRow`) **succeeds** and removes the `household_entry_claims` row so the entry becomes unlinked again.
   - `GET /api/transactions` returns `householdClaim: { id, groupId, ownerId, ownerEventId }` on claimed rows and `null` on unclaimed rows.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `npm test --prefix server -- src/services/householdClaimService.test.ts`
 Expected: FAIL (`householdClaimService.js` does not exist).
 
-- [ ] **Step 3: Implement `server/src/services/householdClaimService.ts`**
+- [x] **Step 3: Implement `server/src/services/householdClaimService.ts`**
 
 - Implement `suggestClaimMatches(groupId, remoteEntries)`:
   - Load group, existing claims & dismissals for `groupId`, `allPoolAccountIds()`, `budgetCurrency()`.
@@ -319,7 +319,7 @@ Expected: FAIL (`householdClaimService.js` does not exist).
   - Map results back to `ClaimSuggestion[]`.
 - Implement `createClaim`, `removeClaim`, `dismissClaimSuggestion`, `listClaims` inside `db.transaction(...)` enforcing every refusal above.
 
-- [ ] **Step 4: Mount routes in `households.ts` and add sibling guards**
+- [x] **Step 4: Mount routes in `households.ts` and add sibling guards**
 
 - `server/src/routes/households.ts`: add Zod-validated routes for `GET /:id/claims`, `POST /:id/claims/suggestions`, `POST /:id/claims`, `DELETE /:id/claims/:claimId`, `POST /:id/claims/dismiss` (mapping `ClaimError.status` cleanly).
 - `server/src/services/householdService.ts`: in `recordEvent` (where `events.transactionId` is checked) also check `householdEntryClaims.transactionId` and throw `'Bank payment is already claimed by a household entry'`; in `repaymentSuggestions` add claimed transaction IDs to `linked`.
@@ -332,12 +332,12 @@ Expected: FAIL (`householdClaimService.js` does not exist).
 - `server/src/services/ruleService.ts`: include `householdEntryClaims.transactionId` in `shared` so share rules skip claimed payments.
 - `server/src/services/importBatches.ts`: include `householdEntryClaims.transactionId` in `linkedToHousehold` so undoing an import keeps claimed payments.
 
-- [ ] **Step 5: Run tests and typecheck**
+- [x] **Step 5: Run tests and typecheck**
 
 Run: `npm test --prefix server -- src/services/householdClaimService.test.ts src/routes/households.test.ts src/routes/householdShare.test.ts src/routes/transferPairs.test.ts src/routes/importBatches.test.ts src/routes/transactionSelection.test.ts && cd server && npx tsc --noEmit`
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add server/src/services/householdClaimService.ts server/src/services/householdClaimService.test.ts server/src/routes/households.ts server/src/services/householdService.ts server/src/routes/transactions.ts server/src/services/transactionHelpers.ts server/src/services/transactionEdits.ts server/src/services/transferService.ts server/src/services/ruleService.ts server/src/services/importBatches.ts
