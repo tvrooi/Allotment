@@ -642,18 +642,18 @@ git commit -m "feat(client): add household-only shell, admin option and register
   - `ClaimList({ linkId, groupId, currency, partnerName, staleClaims })`: renders pending claim suggestions (each with **Claim** / **Not mine** buttons) and stale-claim warnings (`"<partner>'s entry changed or was removed — claim again"` with **Clear** button calling `removeClaim`).
   - `SettleUp`: gains optional props `advance?: boolean` (passed to `recordSettleUp` for combined ledgers) and `combinedDirect?: { partnerPersonId: string; owed: number }` (passed to `getRepaymentSuggestions` so combined settle-up offers the caller's matching bank payment).
 
-- [ ] **Step 1: Write failing unit test for combined settle-up mapping helper**
+- [x] **Step 1: Write failing unit test for combined settle-up mapping helper**
 
 Add a small pure helper `mapCombinedSettlements(register, localPeople)` in `client/src/components/household/combinedSettleUp.ts` (mapping gateway `fromId`/`toId` keys onto the local budget's `people` IDs for transfers involving `isMe` and `isPartner`, filtering out third-party housemate-only transfers that don't exist in a 2-person budget) and test it in `client/src/components/household/combinedSettleUp.test.ts`:
 - Maps `{ fromId: 'E', toId: 'T', amount: 4210 }` for viewer `'E'` to `{ fromId: localSelfId, toId: localPartnerId, amount: 4210 }`, and computes `combinedDirect = { partnerPersonId: localPartnerId, owed: -4210 }`.
 - Ignores housemate-to-owner transfers when housemate is not in viewer's local household.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npm test --prefix client -- src/components/household/combinedSettleUp.test.ts`
 Expected: FAIL (`combinedSettleUp.ts` does not exist).
 
-- [ ] **Step 3: Implement `combinedSettleUp.ts`, `ClaimList.tsx`, and update `SettleUp.tsx`, `CombinedHousehold.tsx`, and `Household.tsx`**
+- [x] **Step 3: Implement `combinedSettleUp.ts`, `ClaimList.tsx`, and update `SettleUp.tsx`, `CombinedHousehold.tsx`, and `Household.tsx`**
 
 - `client/src/components/household/SettleUp.tsx`:
   - Accept optional `advance?: boolean` and `combinedDirect?: { partnerPersonId: string; owed: number }`.
@@ -674,12 +674,12 @@ Expected: FAIL (`combinedSettleUp.ts` does not exist).
 - `client/src/pages/Household.tsx`:
   - Reads active combined link & its register query (only when `auth?.multiUser` and an active link exists for `group.id`); on any of the owner's own entries that has an active claim from the partner, renders a quiet `<Badge>` `"Linked on ${partnerName}'s side"`.
 
-- [ ] **Step 4: Run client tests and build**
+- [x] **Step 4: Run client tests and build**
 
 Run: `npm test --prefix client && npm run build --prefix client`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add client/src/components/household/combinedSettleUp.ts client/src/components/household/combinedSettleUp.test.ts client/src/components/household/ClaimList.tsx client/src/components/household/SettleUp.tsx client/src/components/household/CombinedHousehold.tsx client/src/pages/Household.tsx
