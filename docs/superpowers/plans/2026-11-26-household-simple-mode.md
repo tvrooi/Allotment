@@ -582,19 +582,19 @@ git commit -m "feat(import): add ING Australia CSV preset skipping column mappin
   - `client/src/api/households.ts`: `createHousehold`, `removeClaim`, `getSortPile`, `updateSortStartDate`, `setSortDismissed`, `shareTransactions(groupId, transactionIds, split?)`, `recordSettleUp(..., advance?)`, `getRepaymentSuggestions(groupId, combined?)`.
   - `client/src/api/people.ts`: `addPerson(name: string, householdOnly?: boolean)`.
 
-- [ ] **Step 1: Write failing unit tests for mode routing guard and transaction shareability**
+- [x] **Step 1: Write failing unit tests for mode routing guard and transaction shareability**
 
 Create `client/src/hooks/useHouseholdMode.test.ts` testing a pure helper `simpleModeRedirect(householdOnly: boolean, pathname: string): string | null`:
 - Returns `'/split'` when `householdOnly` is `true` and `pathname` is `'/'`, `'/dashboard'`, `'/welcome'`, `'/budget'`, `'/household'`, `'/settings'`.
 - Returns `null` when `householdOnly` is `true` and `pathname === '/split'`.
 - Returns `null` when `householdOnly` is `false` for any path.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npm test --prefix client -- src/hooks/useHouseholdMode.test.ts`
 Expected: FAIL (`useHouseholdMode.ts` does not exist).
 
-- [ ] **Step 3: Implement client APIs, `useHouseholdMode`, `AppShell` `<SimpleShell />`, `App.tsx`, settings toggles, and register claim badges**
+- [x] **Step 3: Implement client APIs, `useHouseholdMode`, `AppShell` `<SimpleShell />`, `App.tsx`, settings toggles, and register claim badges**
 
 - Add API wrappers in `client/src/api/server.ts`, `people.ts`, `households.ts`, `sharedHouseholds.ts` matching exact server routes from Tasks 2–5.
 - Create `client/src/hooks/useHouseholdMode.ts` (`queryKey: ['server-mode']`, `staleTime: 60_000`, `simpleModeRedirect`, `useSetHouseholdMode` invalidating `['server-mode']`).
@@ -613,12 +613,12 @@ Expected: FAIL (`useHouseholdMode.ts` does not exist).
   - Add `householdClaim?: { id: string; groupId: string; ownerId: string; ownerEventId: string } | null` on `Transaction`.
   - Treat `tx.householdClaim` as non-shareable in `TransactionTable` (`!t.household && !t.householdClaim`), show a `"Claimed for <household>"` badge in `TransactionMarks` & `TransactionDetailPanel` (with an **Unclaim** button in `TransactionDetailPanel` calling `removeClaim`), and keep `TransactionContextMenu` from showing "Share with household" on claimed rows.
 
-- [ ] **Step 4: Run client tests and build**
+- [x] **Step 4: Run client tests and build**
 
 Run: `npm test --prefix client && npm run build --prefix client`
 Expected: PASS, 0 TypeScript/Vite build errors.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add client/src/api/ client/src/hooks/useHouseholdMode.ts client/src/hooks/useHouseholdMode.test.ts client/src/types/index.ts client/src/App.tsx client/src/components/layout/AppShell.tsx client/src/components/settings/PeopleSettings.tsx client/src/components/settings/ServerSettings.tsx client/src/components/transactions/ client/src/pages/HouseholdSimple.tsx
