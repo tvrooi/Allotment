@@ -31,6 +31,8 @@ interface Props {
   defaultSplit: HouseholdSplit | null;
   onChangeSplit: () => void;
   onSeeAll: () => void;
+  /** Combined: your entries the other person linked their own payment to, with their name */
+  partnerLinked?: Map<string, string>;
 }
 
 const RECENT = 4;
@@ -43,6 +45,7 @@ export function QuickExpense({
   defaultSplit,
   onChangeSplit,
   onSeeAll,
+  partnerLinked,
 }: Props) {
   const qc = useQueryClient();
   const canSave = useCanSave();
@@ -208,6 +211,11 @@ export function QuickExpense({
                     {formatDay(e.date)} · {name(e.payerId)} paid ·{' '}
                     {e.shares.map((s) => `${name(s.personId)} ${money(s.amount)}`).join(' · ')}
                   </p>
+                  {partnerLinked?.has(e.id) && (
+                    <p className="text-xs text-text-tertiary">
+                      Linked on {partnerLinked.get(e.id)}'s side
+                    </p>
+                  )}
                 </div>
                 <span className="shrink-0 tabular-nums font-medium text-text">
                   {money(e.amount)}

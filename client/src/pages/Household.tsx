@@ -590,6 +590,7 @@ export default function HouseholdPage() {
                     defaultSplit={state.group.defaultSplit}
                     onChangeSplit={() => showTab('settings')}
                     onSeeAll={() => showTab('activity')}
+                    partnerLinked={partnerLinked}
                   />
                 )}
 
