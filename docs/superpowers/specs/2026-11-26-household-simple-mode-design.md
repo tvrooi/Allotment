@@ -184,7 +184,7 @@ later uploads with older history do not refill the pile.
 As specified in `docs/HOUSEHOLD-PARTNER-LINKS.md`, option B, with these points fixed:
 
 - Table `household_entry_claims(id, group_id, owner_id, owner_event_id, transaction_id unique,
-  claimed_at)` in the claimant's budget, additive migration, in `BACKUP_TABLES`; older backups
+claimed_at)` in the claimant's budget, additive migration, in `BACKUP_TABLES`; older backups
   restore without it. A service next to `householdService` does suggest/claim/unclaim in one DB
   transaction; a claimed payment is guarded against edits that break it (amount, date, account,
   split, transfer structure) like a linked payment, and **Share with household** refuses it.

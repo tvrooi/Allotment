@@ -80,6 +80,9 @@ a problem.
 - **First run:** the existing setup code (printed in the app's Log) creates the first person, who
   becomes the **administrator**. The administrator can add people. Adding someone creates an empty
   budget and a one-time invitation code, which that person enters to set their own password.
+  **Start in Household only** (built 26 November 2026) makes that budget open on the simple
+  household screen (`docs/HOUSEHOLDS.md`, "Household only mode"): the gateway stores nothing new,
+  it sets the mode through the new budget's `PUT /api/server/mode` once it has started.
 - **Upgrading an existing install:** the current budget becomes the administrator's budget, moved
   into `/data/budgets/<id>/` with its key. This is a migration of a live budget, so per CLAUDE.md it
   needs the owner's explicit go-ahead and a verified cold backup that includes the encryption key.

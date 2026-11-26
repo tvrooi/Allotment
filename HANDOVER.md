@@ -24,6 +24,10 @@ Last updated: 22 November 2026 (UAT 03 round 2 paused before its PR; the UAT 03 
   `POST /api/transactions/review` route are gone), and Add transaction's phone category list opens
   without the keyboard. After the owner merges it and re-runs UAT tests 1 and 2, Phase 4 (Settings,
   bank connections, the shelved pages, the lint rule) starts (`docs/ui/HANDOVER-UI.md`).
+- **Household only mode and partner links (up.184, 26 November 2026):** built on
+  `feat/household-simple-mode` for a PR into `redesign` (spec and plan under `docs/superpowers/`);
+  not tagged. The partner's phone-first `/split` screen, ING Australia upload and sorting pile,
+  combined settle-up and claims both ways (`docs/HOUSEHOLDS.md`). Migration 0089, backup format 35.
 - **Paused, 22 November 2026: UAT 03 round 2** (G-03-3 iPhone date centring, G-03-4 colour-only
   selection). The code is done and verified on two unpushed branches; the PR, docs and version (plan
   03-34) are left. Pick up from [docs/handover/UAT-03-ROUND-2.md](docs/handover/UAT-03-ROUND-2.md),
@@ -73,7 +77,8 @@ The full wording of each item, as of 10 November 2026, is in the archive under "
    and tokens. Email codes need the owner's `smtp_` options.
 3. Larger features: D4b car expenses next; Budgeting review Phase 2; reconcile `redesign` with `main`.
 4. Depreciating assets and Files: ask the owner to try them on real records (archive items 7 and 8).
-5. Household partner links (`docs/HOUSEHOLD-PARTNER-LINKS.md`): decisions 4, 5, 7, 8 and 9 open; no code.
+5. Household partner links are built (up.184, with Household only mode); the I-8 mirror on the
+   partner's categories (decision 7) is still to do.
 6. UI items: GitHub issues listed in `docs/ui/HANDOVER-UI.md`.
 
 ## Gotchas learned the hard way

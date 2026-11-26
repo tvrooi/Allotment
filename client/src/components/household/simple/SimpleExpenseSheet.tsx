@@ -175,7 +175,6 @@ export function SimpleExpenseSheet(props: Props) {
               value={amount}
               onChange={setAmount}
               currency={currency}
-              autoFocus
             />
           </div>
         )}
