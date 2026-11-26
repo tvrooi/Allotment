@@ -90,7 +90,7 @@
   - `householdClaimDismissals` (composite PK `(groupId, ownerId, ownerEventId)`, `dismissedAt`)
 - Produces (`server/src/services/backupService.ts`): `BACKUP_VERSION = 35`, `TABLES.householdEntryClaims`, `TABLES.householdClaimDismissals`.
 
-- [ ] **Step 1: Write failing migration and backup tests**
+- [x] **Step 1: Write failing migration and backup tests**
 
 Create `server/src/db/householdSimpleMigration.test.ts` (following `server/src/db/loanDetails.test.ts`):
 - Runs migrations on an empty DB AND on a pre-populated DB (inserting a `budget_settings` row, `household_groups` row, `accounts` row, `transactions` row before running `0089` or verifying existing rows get defaults `householdOnly: null`, `sortStartDate: null`, `sortEarlierOffered: 0`, `householdSortDismissed: 0`).
@@ -102,12 +102,12 @@ In `server/src/routes/backup.test.ts`, add a test:
 - Sets `budgetSettings.householdOnly = 1`, `householdGroups.sortStartDate = '2026-11-26'`, `transactions.householdSortDismissed = 1`, inserts a `householdEntryClaims` row and a `householdClaimDismissals` row, runs `createBackup()`, checks `version === 35` and both tables present, wipes/changes state, runs `restoreBackup(parseBackup(backup))`, and asserts every new column and table row round-tripped identically.
 - Strips `householdEntryClaims`, `householdClaimDismissals`, `householdOnly`, `sortStartDate`, `sortEarlierOffered`, `householdSortDismissed` and sets `version: 34` (simulating an older backup), runs `restoreBackup(parseBackup(older))`, and asserts it succeeds cleanly with `householdOnly: null`, `householdSortDismissed: 0`, and empty claim tables.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `npm test --prefix server -- src/db/householdSimpleMigration.test.ts src/routes/backup.test.ts`
 Expected: FAIL (missing schema exports `householdEntryClaims`, `householdClaimDismissals`, columns, and `BACKUP_VERSION` still `34`).
 
-- [ ] **Step 3: Write migration `0089_household_simple_mode_claims.sql` and update `_journal.json`**
+- [x] **Step 3: Write migration `0089_household_simple_mode_claims.sql` and update `_journal.json`**
 
 Create `server/src/db/migrations/0089_household_simple_mode_claims.sql` with `--> statement-breakpoint` between every statement:
 ```sql
@@ -149,7 +149,7 @@ CREATE TABLE `household_claim_dismissals` (
 ```
 Append entry `idx: 89`, `version: "6"`, `when: 1797350400000`, `tag: "0089_household_simple_mode_claims"`, `breakpoints: true` to `server/src/db/migrations/meta/_journal.json`.
 
-- [ ] **Step 4: Update `schema.ts`, `mainAmountService.ts`, `backupService.ts` and backup-version assertions**
+- [x] **Step 4: Update `schema.ts`, `mainAmountService.ts`, `backupService.ts` and backup-version assertions**
 
 - In `server/src/db/schema.ts`: add the 4 columns and export `householdEntryClaims` and `householdClaimDismissals` matching the SQL exactly.
 - In `server/src/services/mainAmountService.ts`: add `householdOnly: null` to the default object returned by `getBudgetSettings()`.
@@ -159,12 +159,12 @@ Append entry `idx: 89`, `version: "6"`, `when: 1797350400000`, `tag: "0089_house
   - In `parseBackup`: validate `budgetSettings.householdOnly` (`null` or `0`/`1`), `householdGroups.sortStartDate` (`null` or `isoDate`), `householdGroups.sortEarlierOffered` (`undefined` or `0`/`1`), `transactions.householdSortDismissed` (`undefined` or `0`/`1`), `householdEntryClaims` (`ownerAmount > 0`, `isoDate` on `ownerDate` and `claimedAt.slice(0, 10)`, `transactionId` in `transactionIds`, non-empty `ownerId`/`ownerEventId`), and `householdClaimDismissals` (`isoDate` on `dismissedAt.slice(0, 10)`).
 - Update the 18 existing tests asserting backup version `34` → `35`.
 
-- [ ] **Step 5: Run tests and typecheck**
+- [x] **Step 5: Run tests and typecheck**
 
 Run: `npm test --prefix server -- src/db/householdSimpleMigration.test.ts src/routes/backup.test.ts && cd server && npx tsc --noEmit`
 Expected: PASS, 0 TypeScript errors.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add server/src/db/migrations/0089_household_simple_mode_claims.sql server/src/db/migrations/meta/_journal.json server/src/db/schema.ts server/src/db/householdSimpleMigration.test.ts server/src/services/mainAmountService.ts server/src/services/backupService.ts server/src/routes/*.test.ts server/src/services/*.test.ts e2e/tests/data.spec.ts e2e/tests/demo/category-goals.spec.ts
