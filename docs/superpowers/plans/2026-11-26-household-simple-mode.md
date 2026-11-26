@@ -513,7 +513,7 @@ git commit -m "feat(households): add sorting pile service and routes"
   - Optional prop `initialFile?: File | null` so simple-mode upload can fall back to `ImportModal` with the already-selected unrecognised file without forcing the user to pick it twice.
   - When a CSV matches `detectCsvPreset(headers)` and no conflicting saved settings exist on the account, skips the `'map'` step and goes straight to `runPreview(...)`, saving the preset's `ImportSettings` on confirm.
 
-- [ ] **Step 1: Write failing unit and server overlap tests**
+- [x] **Step 1: Write failing unit and server overlap tests**
 
 - In `client/src/utils/csv.test.ts`:
   - Mock ING Australia CSV:
@@ -529,24 +529,24 @@ git commit -m "feat(households): add sorting pile service and routes"
 - In `server/src/routes/importDuplicates.test.ts`:
   - Add a test importing mock ING rows via `POST /api/transactions/import/preview` + `/confirm`, then importing an overlapping second mock ING export (2 overlapping rows + 1 new row): assert preview marks the 2 overlapping rows `isDuplicate: true` and `/confirm` inserts only the 1 new row (`imported: 1, skipped: 2`), and re-importing the same file adds `0`.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `npm test --prefix client -- src/utils/csv.test.ts && npm test --prefix server -- src/routes/importDuplicates.test.ts`
 Expected: client test FAILS (`detectCsvPreset` not exported).
 
-- [ ] **Step 3: Implement `detectCsvPreset` and wire into `ImportModal.tsx`**
+- [x] **Step 3: Implement `detectCsvPreset` and wire into `ImportModal.tsx`**
 
 - In `client/src/utils/csv.ts`: implement `detectCsvPreset(headers: string[])` checking for the exact 5 ING Australia headers (`date`, `description`, `credit`, `debit`, `balance`, ignoring trailing empty columns, refusing unknown extra columns) and returning the mapped `CsvPreset`.
 - In `client/src/components/transactions/ImportModal.tsx`:
   - When `loadCsv` runs on a newly selected file and `!savedSettings`, check `detectCsvPreset(h)`. If matched, apply its `roles`, `dateFormatChoice = preset.dateFormat`, `numberFormatChoice = preset.numberFormat`, build rows via `buildImportRows`, and call `runPreview(...)` directly (skipping `'map'`).
   - Support optional `initialFile?: File | null` prop (when `isOpen && initialFile`, load it on open).
 
-- [ ] **Step 4: Run tests and client build**
+- [x] **Step 4: Run tests and client build**
 
 Run: `npm test --prefix client -- src/utils/csv.test.ts && npm test --prefix server -- src/routes/importDuplicates.test.ts && npm run build --prefix client`
 Expected: PASS, client build succeeds.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add client/src/utils/csv.ts client/src/utils/csv.test.ts client/src/components/transactions/ImportModal.tsx server/src/routes/importDuplicates.test.ts
