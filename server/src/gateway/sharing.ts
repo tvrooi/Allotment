@@ -20,6 +20,7 @@ const id = z.string().min(1).max(64);
 
 class Invalid extends Error {}
 class Unavailable extends Error {}
+class Forbidden extends Error {}
 /** A household changed under the link (a person removed): it must be combined again */
 export class Relink extends Error {}
 
@@ -53,6 +54,30 @@ export interface CombinedEntry {
   note: { text: string; updatedBy: string; updatedAt: string } | null;
   /** The other person recorded an expense on the same day for the same amount */
   possibleDuplicate: boolean;
+  /**
+   * A partner link: the person this entry names as payer (or in a repayment) claimed their own
+   * bank payment for it. `stale` = the owner changed its amount or date since: claim again.
+   */
+  claim: {
+    id: string;
+    claimantId: string;
+    claimantName: string;
+    mine: boolean;
+    merchant: { name: string; logo: string | null } | null;
+    stale: boolean;
+  } | null;
+  /** Names the other person as payer (or in a repayment) and they haven't claimed it yet */
+  unclaimedByPartner: boolean;
+}
+
+export interface StaleClaim {
+  id: string;
+  ownerId: string;
+  ownerEventId: string;
+  ownerAmount: number;
+  ownerDate: string;
+  merchant: { name: string; logo: string | null } | null;
+  reason: 'changed' | 'removed';
 }
 
 /**
@@ -91,10 +116,37 @@ export function combine(viewerId: string, sides: [Side, Side], notes: HouseholdN
     return (personId: string | null) => (personId ? (map.get(personId) ?? null) : null);
   });
   const noteOf = new Map(notes.map((n) => [`${n.ownerId}:${n.eventId}`, n]));
+  // Each side's claims on the other side's entries (older budgets send none)
+  const claimOf = new Map<string, { c: SharedExport['claims'][number]; claimant: Side['person'] }>(
+    sides.flatMap((s) => {
+      const other = sides.find((o) => o !== s)!;
+      return (s.data.claims ?? [])
+        .filter((c) => c.ownerId === other.person.id)
+        .map((c): [string, { c: typeof c; claimant: Side['person'] }] => [
+          `${c.ownerId}:${c.ownerEventId}`,
+          { c, claimant: s.person },
+        ]);
+    }),
+  );
   const entries: CombinedEntry[] = sides.flatMap((s, i) =>
     s.data.events.map((e) => {
       const key = `${s.person.id}:${e.id}`;
       const note = noteOf.get(key);
+      const found = claimOf.get(key);
+      const claim = found
+        ? {
+            id: found.c.id,
+            claimantId: found.claimant.id,
+            claimantName: found.claimant.name,
+            mine: found.claimant.id === viewerId,
+            merchant: found.c.merchant,
+            stale: found.c.ownerAmount !== e.amount || found.c.ownerDate !== e.date,
+          }
+        : null;
+      const active = !!claim && !claim.stale;
+      const otherId = sides[1 - i].person.id;
+      const payer = keyOf[i](e.payerId);
+      const recipient = keyOf[i](e.recipientId);
       return {
         key,
         ownerId: s.person.id,
@@ -104,9 +156,10 @@ export function combine(viewerId: string, sides: [Side, Side], notes: HouseholdN
         date: e.date,
         description: e.description,
         amount: e.amount,
-        payer: keyOf[i](e.payerId),
-        recipient: keyOf[i](e.recipientId),
-        merchant: e.merchant,
+        payer,
+        recipient,
+        // A claimed entry shows the claimant's payee and logo ("Alex's payment")
+        merchant: active ? (claim.merchant ?? e.merchant) : e.merchant,
         fromBank: e.fromBank,
         reviewReason: e.reviewReason,
         reverses: e.reversesId ? `${s.person.id}:${e.reversesId}` : null,
@@ -119,23 +172,59 @@ export function combine(viewerId: string, sides: [Side, Side], notes: HouseholdN
             }
           : null,
         possibleDuplicate: false,
+        claim,
+        unclaimedByPartner:
+          !active &&
+          !e.fromBank &&
+          ((e.kind === 'expense' && payer === otherId) ||
+            (e.kind === 'settlement' && (payer === otherId || recipient === otherId))),
       };
     }),
   );
-  // The same expense recorded by both: same day and amount, one on each side
+  // The same expense recorded by both: same day and amount, one on each side. A claimed entry
+  // is linked to the claimant's own payment, so it is not one recorded twice.
+  const claimed = (e: CombinedEntry) => !!e.claim && !e.claim.stale;
   for (const e of entries)
     e.possibleDuplicate =
       e.kind === 'expense' &&
+      !claimed(e) &&
       entries.some(
         (o) =>
           o.ownerId !== e.ownerId &&
           o.kind === 'expense' &&
+          !claimed(o) &&
           o.date === e.date &&
           o.amount === e.amount,
       );
+  // The viewer's own claims whose entry the owner changed or removed: claim again
+  const viewerSide = sides.find((s) => s.person.id === viewerId);
+  const otherSide = sides.find((s) => s.person.id !== viewerId);
+  const staleClaims: StaleClaim[] = (viewerSide?.data.claims ?? [])
+    .filter((c) => otherSide && c.ownerId === otherSide.person.id)
+    .flatMap((c) => {
+      const e = otherSide!.data.events.find((x) => x.id === c.ownerEventId);
+      const reason = !e
+        ? ('removed' as const)
+        : e.amount !== c.ownerAmount || e.date !== c.ownerDate
+          ? ('changed' as const)
+          : null;
+      return reason
+        ? [
+            {
+              id: c.id,
+              ownerId: c.ownerId,
+              ownerEventId: c.ownerEventId,
+              ownerAmount: c.ownerAmount,
+              ownerDate: c.ownerDate,
+              merchant: c.merchant,
+              reason,
+            },
+          ]
+        : [];
+    });
   entries.sort((a, b) => b.date.localeCompare(a.date) || a.key.localeCompare(b.key));
   // Each side's pool stays its own: a pool payment moves no one's balance
-  const { balances } = householdLedger(
+  const { balances, direct, settlements } = householdLedger(
     [...people.values()].map((p) => ({ id: p.key })),
     entries.map((e) => ({
       id: e.key,
@@ -152,7 +241,12 @@ export function combine(viewerId: string, sides: [Side, Side], notes: HouseholdN
     currency: sides[0].data.group.currency,
     households: sides.map((s) => ({ ownerId: s.person.id, name: s.data.group.name })),
     people: [...people.values()].map((p) => ({ ...p, balance: balances[p.key] ?? 0 })),
+    // What people paid for each other, across both ledgers, and who pays whom to clear it (the
+    // same suggestSettlements as one budget's settle-up, keyed by gateway person)
+    direct,
+    settlements,
     entries,
+    staleClaims,
     // Each person's household log, merged: "Alex: Removed “Groceries” ($84.10)"
     activity: sides
       .flatMap((s) =>
@@ -181,8 +275,8 @@ export function sharingRouter(o: {
     next();
   });
 
-  /** A person's shared export of one household, from their own budget (started if needed) */
-  async function exportOf(person: Person, groupId: string): Promise<SharedExport> {
+  /** A person's budget port (the budget is started if needed) */
+  async function portOf(person: Person): Promise<number> {
     if (person.disabled) throw new Unavailable(`${person.name}'s budget isn't available`);
     try {
       await budgets.start(person);
@@ -191,8 +285,14 @@ export function sharingRouter(o: {
     }
     const port = budgets.port(person.id);
     if (!port) throw new Unavailable(`${person.name}'s budget isn't available right now`);
-    const { status, body } = await get(
-      port,
+    return port;
+  }
+
+  /** A person's shared export of one household, from their own budget (started if needed) */
+  async function exportOf(person: Person, groupId: string): Promise<SharedExport> {
+    const { status, body } = await requestBudget(
+      await portOf(person),
+      'GET',
       `/api/households/${encodeURIComponent(groupId)}/shared-export`,
       budgets.secret,
     );
@@ -242,16 +342,36 @@ export function sharingRouter(o: {
     return link;
   }
 
-  router.get('/', (_req, res) => {
-    const me = res.locals.person as Person;
-    res.json({
-      people: store
-        .people()
-        .filter((p) => p.id !== me.id && !p.disabled && p.hasPassword)
-        .map((p) => ({ id: p.id, name: p.name })),
-      links: store.householdLinks(me.id).map((l) => describe(l, me)),
-    });
-  });
+  router.get('/', (_req, res) =>
+    handle(res, async () => {
+      const me = res.locals.person as Person;
+      // A request waiting for this person names the inviter's household, so accepting it from
+      // the simple screen can make a household to match (best effort: null if unavailable)
+      const links = await Promise.all(
+        store.householdLinks(me.id).map(async (l) => {
+          const described = describe(l, me);
+          if (l.acceptedAt || l.inviteeId !== me.id) return described;
+          const inviter = store.person(l.inviterId);
+          const theirs = inviter ? await exportOf(inviter, l.inviterGroup).catch(() => null) : null;
+          return {
+            ...described,
+            partnerGroupName: theirs?.group.name ?? null,
+            currency: theirs?.group.currency ?? null,
+          };
+        }),
+      );
+      return [
+        200,
+        {
+          people: store
+            .people()
+            .filter((p) => p.id !== me.id && !p.disabled && p.hasPassword)
+            .map((p) => ({ id: p.id, name: p.name })),
+          links,
+        },
+      ];
+    }),
+  );
 
   // Ask someone to combine one of your households with one of theirs
   router.post('/', (req, res) =>
@@ -367,6 +487,110 @@ export function sharingRouter(o: {
     }),
   );
 
+  // ─── Partner links (docs/HOUSEHOLD-PARTNER-LINKS.md, option B) ───────────────
+  // A claim lives in the claimant's own budget. The gateway reads the entry from its owner's
+  // budget each time, so the amount, date and direction a claim is checked against are the
+  // owner's, never the caller's word, and only the person an entry names can claim it.
+
+  /** The caller's side and the other side of an active link */
+  async function claimSides(link: HouseholdLink, me: Person) {
+    const sides = await sidesOf(link);
+    const mine = sides.find((s) => s.person.id === me.id)!;
+    const theirs = sides.find((s) => s.person.id !== me.id)!;
+    return { mine, theirs };
+  }
+
+  /** The other side's entries naming the caller as payer, or in a repayment */
+  function claimTargets(theirs: Side) {
+    const me = theirs.partnerPersonId;
+    return theirs.data.events.flatMap((e) => {
+      const direction =
+        e.kind === 'expense' && e.payerId === me && e.amount > 0
+          ? ('out' as const)
+          : e.kind === 'settlement' && e.payerId === me
+            ? ('out' as const)
+            : e.kind === 'settlement' && e.recipientId === me
+              ? ('in' as const)
+              : null;
+      return direction
+        ? [
+            {
+              ownerId: theirs.person.id,
+              eventId: e.id,
+              kind: e.kind as 'expense' | 'settlement',
+              date: e.date,
+              amount: e.amount,
+              description: e.description,
+              direction,
+            },
+          ]
+        : [];
+    });
+  }
+
+  /** The entry the caller asks about, refused unless it is the other side's and names them */
+  function targetOf(theirs: Side, me: Person, ownerId: string, eventId: string) {
+    if (ownerId !== theirs.person.id) throw new Forbidden('Only the other person’s entries');
+    if (!theirs.data.events.some((e) => e.id === eventId))
+      throw new Invalid('That entry is no longer in the household');
+    const target = claimTargets(theirs).find((t) => t.eventId === eventId);
+    if (!target) throw new Forbidden(`That entry doesn’t name ${me.name} as paying or paid`);
+    return target;
+  }
+
+  async function forward(person: Person, groupId: string, sub: string, body: unknown) {
+    const { status, body: answer } = await requestBudget(
+      await portOf(person),
+      'POST',
+      `/api/households/${encodeURIComponent(groupId)}/claims${sub}`,
+      budgets.secret,
+      body,
+    );
+    return [status, status === 204 ? undefined : answer] as [number, unknown];
+  }
+
+  router.get('/:id/claim-suggestions', (req, res) =>
+    handle(res, async () => {
+      const me = res.locals.person as Person;
+      const link = linkFor(req, res);
+      if (!link) return;
+      const { mine, theirs } = await claimSides(link, me);
+      return forward(me, mine.data.group.id, '/suggestions', { entries: claimTargets(theirs) });
+    }),
+  );
+
+  router.post('/:id/claims', (req, res) =>
+    handle(res, async () => {
+      const me = res.locals.person as Person;
+      const link = linkFor(req, res);
+      if (!link) return;
+      const body = z
+        .object({ ownerId: id, ownerEventId: id, transactionId: id })
+        .strict()
+        .parse(req.body);
+      const { mine, theirs } = await claimSides(link, me);
+      const target = targetOf(theirs, me, body.ownerId, body.ownerEventId);
+      return forward(me, mine.data.group.id, '', {
+        ...body,
+        expectedAmount: target.amount,
+        expectedDate: target.date,
+        expectedDirection: target.direction,
+      });
+    }),
+  );
+
+  router.post('/:id/claims/dismiss', (req, res) =>
+    handle(res, async () => {
+      const me = res.locals.person as Person;
+      const link = linkFor(req, res);
+      if (!link) return;
+      const body = z.object({ ownerId: id, ownerEventId: id }).strict().parse(req.body);
+      const { mine, theirs } = await claimSides(link, me);
+      targetOf(theirs, me, body.ownerId, body.ownerEventId);
+      return forward(me, mine.data.group.id, '/dismiss', body);
+    }),
+  );
+
   return router;
 }
 
@@ -381,22 +605,36 @@ async function handle(res: Response, fn: () => Promise<[number, unknown] | undef
     if (res.headersSent) return;
     if (e instanceof z.ZodError) res.status(400).json({ error: 'Invalid request' });
     else if (e instanceof Invalid) res.status(400).json({ error: e.message });
+    else if (e instanceof Forbidden) res.status(403).json({ error: e.message });
     else if (e instanceof Unavailable) res.status(503).json({ error: e.message });
     else if (e instanceof Relink) res.status(409).json({ error: e.message });
     else res.status(500).json({ error: 'Something went wrong' });
   }
 }
 
-/** A GET to a budget on loopback, with the gateway's secret */
-function get(port: number, path: string, secret: string) {
+/** A request to a budget on loopback, with the gateway's secret */
+function requestBudget(
+  port: number,
+  method: 'GET' | 'POST',
+  path: string,
+  secret: string,
+  body?: unknown,
+) {
+  const payload = body === undefined ? undefined : JSON.stringify(body);
   return new Promise<{ status: number; body: unknown }>((resolve, reject) => {
     const call = http.request(
       {
         host: '127.0.0.1',
         port,
-        method: 'GET',
+        method,
         path,
-        headers: { [GATEWAY_HEADER]: secret, accept: 'application/json' },
+        headers: {
+          [GATEWAY_HEADER]: secret,
+          accept: 'application/json',
+          ...(payload
+            ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload) }
+            : {}),
+        },
         timeout: 15_000,
       },
       (answer) => {
@@ -416,6 +654,6 @@ function get(port: number, path: string, secret: string) {
     );
     call.on('timeout', () => call.destroy(new Error('timeout')));
     call.on('error', () => reject(new Unavailable("A budget didn't answer")));
-    call.end();
+    call.end(payload);
   });
 }
