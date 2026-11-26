@@ -7,6 +7,7 @@ import {
   columnKeys,
   columnRolesFor,
   decodeCsvBytes,
+  detectCsvPreset,
   detectDateFormat,
   detectDelimiter,
   detectNumberFormat,
@@ -693,5 +694,61 @@ describe('category columns (YNAB register export)', () => {
       [-120050, { group: 'Bills', name: 'Rent' }],
       [500, null],
     ]);
+  });
+});
+
+// ING Australia's export (mock rows): Date,Description,Credit,Debit,Balance, day-first dates
+describe('ING Australia preset', () => {
+  const ING = [
+    'Date,Description,Credit,Debit,Balance',
+    '03/04/2026,WOOLWORTHS 1234,,-90.00,1210.00',
+    '04/04/2026,SALARY PAYMENT,2500.00,,3710.00',
+    '05/04/2026,LOCAL CAFE,,14.50,3695.50',
+  ].join('\n');
+
+  it("recognises ING's header and maps its columns", () => {
+    const [headers] = parseCsvRecords(ING);
+    expect(detectCsvPreset(headers)).toEqual({
+      id: 'ing-au',
+      name: 'ING Australia',
+      delimiter: ',',
+      skipRows: 0,
+      roles: ['date', 'payee', 'inflow', 'outflow', 'skip'],
+      dateFormat: 'dmy',
+      numberFormat: 'dot',
+      outWord: null,
+    });
+  });
+
+  it('ignores case, spacing and a trailing empty column, and nothing else', () => {
+    expect(detectCsvPreset([' date', 'DESCRIPTION ', 'Credit', 'debit', 'Balance'])?.id).toBe(
+      'ing-au',
+    );
+    expect(
+      detectCsvPreset(['Date', 'Description', 'Credit', 'Debit', 'Balance', ''])?.roles,
+    ).toEqual(['date', 'payee', 'inflow', 'outflow', 'skip', 'skip']);
+    expect(detectCsvPreset(['Date', 'Payee', 'Amount'])).toBeNull();
+    expect(
+      detectCsvPreset(['Date', 'Description', 'Credit', 'Debit', 'Balance', 'Account']),
+    ).toBeNull();
+    expect(detectCsvPreset(['Date', 'Description', 'Credit', 'Debit'])).toBeNull();
+  });
+
+  it('reads day-first dates, debits as money out and stable import ids', () => {
+    const [headers, ...rows] = parseCsvRecords(ING);
+    const preset = detectCsvPreset(headers)!;
+    const built = buildImportRows(rows, preset.roles, {
+      dateFormat: preset.dateFormat,
+      numberFormat: preset.numberFormat,
+    });
+    if (typeof built === 'string') throw new Error(built);
+    expect(built.rows.map((r) => [r.date, r.amount, r.payeeName])).toEqual([
+      ['2026-04-03', -9000, 'WOOLWORTHS 1234'],
+      ['2026-04-04', 250000, 'SALARY PAYMENT'],
+      ['2026-04-05', -1450, 'LOCAL CAFE'],
+    ]);
+    const again = buildImportRows(rows, preset.roles, { dateFormat: 'dmy', numberFormat: 'dot' });
+    if (typeof again === 'string') throw new Error(again);
+    expect(again.rows.map((r) => r.importedId)).toEqual(built.rows.map((r) => r.importedId));
   });
 });
