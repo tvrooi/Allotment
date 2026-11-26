@@ -17,6 +17,7 @@ import { db } from '../db/index.js';
 import {
   accounts,
   documentLinks,
+  householdEntryClaims,
   householdEvents,
   importBatches,
   transactions,
@@ -145,6 +146,15 @@ export function undoImportBatch(id: string): UndoImportResult {
             .where(inArray(householdEvents.transactionId, rowIds))
             .all()
             .map((r) => r.id)
+            // Claimed for the other side's entry: kept too
+            .concat(
+              db
+                .select({ id: householdEntryClaims.transactionId })
+                .from(householdEntryClaims)
+                .where(inArray(householdEntryClaims.transactionId, rowIds))
+                .all()
+                .map((r) => r.id),
+            )
         : [],
     );
     const withFile = new Set(

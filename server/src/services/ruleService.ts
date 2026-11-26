@@ -1,6 +1,7 @@
 import { db } from '../db/index.js';
 import {
   categories,
+  householdEntryClaims,
   householdEvents,
   householdGroups,
   payees,
@@ -345,13 +346,19 @@ export function planRules(opts: PlanOptions): PlannedChange[] {
       );
 
   const existingTags = tagsByTransaction(candidates(opts).map((t) => t.id));
-  const shared = new Set(
-    db
+  // Linked to a household entry, or claimed for the other side's (partner links)
+  const shared = new Set([
+    ...db
       .select({ id: householdEvents.transactionId })
       .from(householdEvents)
       .all()
       .map((e) => e.id),
-  );
+    ...db
+      .select({ id: householdEntryClaims.transactionId })
+      .from(householdEntryClaims)
+      .all()
+      .map((c) => c.id),
+  ]);
   const claimed = new Set(claimedIds());
   return candidates(opts).flatMap((t): PlannedChange[] => {
     const { tx, split, tags: ruleTags, share, taxLabel } = runRules(txState(t), selected, ctx);

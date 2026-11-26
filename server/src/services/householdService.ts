@@ -18,6 +18,7 @@ import {
   householdPoolAccounts as poolAccounts,
   householdRecurringBills as recurringBills,
   householdActivity as activity,
+  householdEntryClaims as entryClaims,
   schedules,
   scheduleOccurrences,
 } from '../db/schema.js';
@@ -409,6 +410,8 @@ export function recordEvent(
       throw new Error('Bank payment direction does not match this event');
     if (db.select().from(events).where(eq(events.transactionId, tx.id)).get())
       throw new Error('Bank payment is already linked');
+    if (db.select().from(entryClaims).where(eq(entryClaims.transactionId, tx.id)).get())
+      throw new Error('Bank payment is already claimed by a household entry');
   }
   const row = {
     id,
@@ -1395,14 +1398,20 @@ export function repaymentSuggestions(groupId: string, today: string) {
   const creditors = state.people.filter((p) => !p.isSelf && (state.direct[p.id] ?? 0) > 0);
   const owedBySelf = -owedToSelf;
   const since = addDaysIso(today, -REPAYMENT_DAYS);
-  const linked = new Set(
-    db
+  const linked = new Set([
+    ...db
       .select({ id: events.transactionId })
       .from(events)
       .where(isNotNull(events.transactionId))
       .all()
       .map((e) => e.id),
-  );
+    // A payment claimed for the other side's entry is spoken for, like a linked one
+    ...db
+      .select({ id: entryClaims.transactionId })
+      .from(entryClaims)
+      .all()
+      .map((c) => c.id),
+  ]);
   const recent = db
     .select()
     .from(transactions)
