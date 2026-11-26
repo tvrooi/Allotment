@@ -169,7 +169,13 @@ export const setSortDismissed = (groupId: string, transactionId: string, dismiss
     { method: 'POST', body: JSON.stringify({ transactionId, dismissed }) },
   );
 
-export const recordRepayment = (groupId: string, s: RepaymentSuggestion, selfId: string) =>
+/** `advance`: a combined household's repayment, owed across both budgets rather than in this one */
+export const recordRepayment = (
+  groupId: string,
+  s: RepaymentSuggestion,
+  selfId: string,
+  advance = false,
+) =>
   apiFetch<unknown>(`/households/${groupId}/events`, {
     method: 'POST',
     body: JSON.stringify(
@@ -191,6 +197,7 @@ export const recordRepayment = (groupId: string, s: RepaymentSuggestion, selfId:
               payerId: selfId,
               recipientId: s.personId,
               transactionId: s.transactionId,
+              ...(advance ? { advance: true } : {}),
             }
           : {
               kind: 'settlement',
@@ -200,6 +207,7 @@ export const recordRepayment = (groupId: string, s: RepaymentSuggestion, selfId:
               payerId: s.personId,
               recipientId: selfId,
               transactionId: s.transactionId,
+              ...(advance ? { advance: true } : {}),
             },
     ),
   });

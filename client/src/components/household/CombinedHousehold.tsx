@@ -20,6 +20,11 @@ import { Combobox } from '../ui/Combobox';
 import { Textarea } from '../ui/Textarea';
 import { ConfirmModal } from '../ui/ConfirmModal';
 import { PayeeIcon } from '../payees/PayeeIcon';
+import { removeClaim } from '../../api/households';
+import { useCanSave } from '../../hooks/useConnection';
+import { ClaimList, refreshClaims } from './ClaimList';
+import { SettleUp } from './SettleUp';
+import { mapCombinedSettlements } from './combinedSettleUp';
 
 // Household → Combine (multi-user mode only): join this household with one another person
 // keeps in their own budget. Each sees both households' entries, splits and payees, and
@@ -183,7 +188,12 @@ export function CombinedHousehold({ group, people }: Props) {
               Stop combining
             </Button>
           </div>
-          <Register linkId={link.id} />
+          <Register
+            linkId={link.id}
+            group={group}
+            people={people}
+            partnerPersonId={link.partnerPersonId}
+          />
         </>
       )}
 
@@ -204,7 +214,17 @@ export function CombinedHousehold({ group, people }: Props) {
 }
 
 /** Both households' entries, newest first, with combined balances */
-function Register({ linkId }: { linkId: string }) {
+function Register({
+  linkId,
+  group,
+  people,
+  partnerPersonId,
+}: {
+  linkId: string;
+  group: Props['group'];
+  people: Props['people'];
+  partnerPersonId: string | null;
+}) {
   const { data, error, isLoading } = useQuery({
     queryKey: ['shared-households', linkId, 'register'],
     queryFn: () => getCombinedRegister(linkId),
@@ -219,6 +239,12 @@ function Register({ linkId }: { linkId: string }) {
     );
   if (!data) return null;
   const money = (n: number) => formatMoney(n, data.currency);
+  const self = people.find((p) => p.isSelf);
+  // Settle up across both ledgers, recorded here as this person's own entry
+  const combined =
+    self && partnerPersonId
+      ? mapCombinedSettlements(data, { selfId: self.id, partnerPersonId })
+      : { settlements: [], combinedDirect: null };
   const nameOf = (key: string | null, ownerId: string) =>
     key
       ? (data.people.find((p) => p.key === key)?.name ?? '?')
@@ -244,6 +270,26 @@ function Register({ linkId }: { linkId: string }) {
           ))}
         </ul>
       </div>
+
+      {combined.settlements.length > 0 && (
+        <SettleUp
+          groupId={group.id}
+          currency={data.currency}
+          people={people}
+          settlements={combined.settlements}
+          poolOwed={[]}
+          advance
+          combinedDirect={combined.combinedDirect}
+        />
+      )}
+
+      <ClaimList
+        linkId={linkId}
+        groupId={group.id}
+        currency={data.currency}
+        partnerName={data.link.partner.name}
+        staleClaims={data.staleClaims ?? []}
+      />
 
       <div>
         <h3 className="text-sm font-semibold text-text">Entries</h3>
@@ -271,6 +317,13 @@ function Register({ linkId }: { linkId: string }) {
                       {formatDay(e.date)} · {KIND[e.kind]} ·{' '}
                       {e.mine ? 'Yours' : `${data.link.partner.name}'s`}
                       {e.note && ' · Note'}
+                      {e.claim &&
+                        !e.claim.stale &&
+                        ` · ${e.claim.mine ? 'Your' : `${e.claim.claimantName}'s`} payment`}
+                      {e.claim?.stale && ' · Changed or removed — claim again'}
+                      {!e.claim &&
+                        e.unclaimedByPartner &&
+                        ` · Not matched yet on ${e.mine ? `${data.link.partner.name}'s` : 'your'} side`}
                     </span>
                   </span>
                   {e.possibleDuplicate && (
@@ -344,6 +397,13 @@ function EntryDetail({
     onError: (err: Error) => setError(err.message),
   });
   const original = e.reverses ? register.entries.find((o) => o.key === e.reverses) : undefined;
+  const canSave = useCanSave();
+  const unclaim = useMutation({
+    // A claim of yours lives in your household of the link
+    mutationFn: () => removeClaim(register.link.groupId!, e.claim!.id),
+    onSuccess: () => refreshClaims(qc),
+    onError: (err: Error) => setError(err.message),
+  });
   return (
     <div className="mb-3 ml-9 rounded-md bg-surface-alt p-3 text-xs text-text-secondary space-y-2">
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
@@ -392,6 +452,30 @@ function EntryDetail({
           </tbody>
         </table>
       )}
+      {e.claim && !e.claim.stale && (
+        <p className="flex flex-wrap items-center gap-2">
+          <span>
+            Linked to {e.claim.mine ? 'your' : `${e.claim.claimantName}'s`} payment
+            {e.claim.merchant ? ` at ${e.claim.merchant.name}` : ''}.
+          </span>
+          {e.claim.mine && (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!canSave || unclaim.isPending}
+              onClick={() => unclaim.mutate()}
+            >
+              Unclaim
+            </Button>
+          )}
+        </p>
+      )}
+      {e.claim?.stale && (
+        <p className="text-caution">
+          {e.mine ? 'You' : register.link.partner.name} changed or removed this entry since it was
+          claimed: {e.claim.mine ? 'claim it again' : `${e.claim.claimantName} can claim it again`}.
+        </p>
+      )}
       {e.reviewReason && <p className="text-caution">Needs review: {e.reviewReason}</p>}
       {e.possibleDuplicate && (
         <p className="text-caution">
@@ -432,5 +516,30 @@ function EntryDetail({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * Your own entries in this household that the other person claimed their payment for (partner
+ * links), by entry id, with who claimed it. Empty unless the household is combined.
+ */
+export function usePartnerLinked(groupId: string): Map<string, string> {
+  const { data: auth } = useAuthStatus();
+  const multiUser = Boolean(auth?.multiUser);
+  const { data: sharing } = useQuery({
+    queryKey: ['shared-households'],
+    queryFn: getSharing,
+    enabled: multiUser,
+  });
+  const link = sharing?.links.find((l) => l.groupId === groupId && l.status === 'active');
+  const { data } = useQuery({
+    queryKey: ['shared-households', link?.id, 'register'],
+    queryFn: () => getCombinedRegister(link!.id),
+    enabled: !!link,
+  });
+  return new Map(
+    (data?.entries ?? [])
+      .filter((e) => e.mine && e.claim && !e.claim.stale)
+      .map((e) => [e.eventId, e.claim!.claimantName]),
   );
 }

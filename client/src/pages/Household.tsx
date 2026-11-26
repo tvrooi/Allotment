@@ -26,7 +26,7 @@ import { HouseholdSharing } from '../components/household/HouseholdSharing';
 import { HouseholdBills } from '../components/household/HouseholdBills';
 import { QuickExpense } from '../components/household/QuickExpense';
 import { HouseholdIcon } from '../components/household/HouseholdIcon';
-import { CombinedHousehold } from '../components/household/CombinedHousehold';
+import { CombinedHousehold, usePartnerLinked } from '../components/household/CombinedHousehold';
 import { RecurringBills } from '../components/household/RecurringBills';
 import { SettleUp } from '../components/household/SettleUp';
 import { ReconcileBalances } from '../components/household/ReconcileBalances';
@@ -289,6 +289,14 @@ export default function HouseholdPage() {
         (!to || e.date <= to),
     ) ?? [];
   const self = state?.people.find((p) => p.isSelf);
+  // Combined: your entries the other person linked their own payment to
+  const partnerLinked = usePartnerLinked(selected);
+  const linkedMark = (eventId: string) =>
+    partnerLinked.has(eventId) && (
+      <span className="block text-xs text-text-tertiary">
+        Linked on {partnerLinked.get(eventId)}'s side
+      </span>
+    );
   const total = expenses.reduce(
     (sum, e) =>
       sum +
@@ -1431,6 +1439,7 @@ export default function HouseholdPage() {
                                     Needs review: {e.reviewReason}
                                   </span>
                                 )}
+                                {linkedMark(e.id)}
                               </td>
                               <td className="py-2 pr-3 text-right tabular-nums">
                                 {money(e.amount)}
@@ -1486,6 +1495,7 @@ export default function HouseholdPage() {
                                     Needs review: {e.reviewReason}
                                   </span>
                                 )}
+                                {linkedMark(e.id)}
                               </td>
                               <td className="py-2 pr-3 text-right tabular-nums">
                                 {money(e.amount)}
