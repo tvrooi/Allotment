@@ -36,6 +36,7 @@ export function whyNotShareable(tx: Transaction): string | null {
   if (tx.transferTransactionId) return "A transfer can't be shared";
   if (tx.isParent) return "A split payment can't be shared as a whole";
   if (tx.amount >= 0) return 'Only money out can be shared';
+  if (tx.householdClaim) return 'Claimed for the other person’s household entry';
   return null;
 }
 

@@ -4,6 +4,7 @@ import { BellRing, Loader2, UserPlus, Users } from 'lucide-react';
 import * as peopleApi from '../../api/people';
 import type { AuthStatus, CodeChannel, Destination } from '../../api/auth';
 import { Button } from '../ui/Button';
+import { Checkbox } from '../ui/Checkbox';
 
 // Multi-user mode (docs/MULTI-USER-PLAN.md), Settings → Server. Everyone chooses where their
 // password codes go (their phone, email or both); the administrator adds people and lets them back in. Nobody can open
@@ -315,6 +316,8 @@ function People() {
     queryFn: peopleApi.getPeople,
   });
   const [name, setName] = useState('');
+  // "Start in Household only": their first sign-in lands on the simple household screen
+  const [householdOnly, setHouseholdOnly] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const done = (text: string) => {
     setMessage({ ok: true, text });
@@ -322,9 +325,10 @@ function People() {
   };
   const fail = (e: Error) => setMessage({ ok: false, text: e.message });
   const add = useMutation({
-    mutationFn: () => peopleApi.addPerson(name.trim()),
+    mutationFn: () => peopleApi.addPerson(name.trim(), householdOnly),
     onSuccess: ({ person, inviteCode }) => {
       setName('');
+      setHouseholdOnly(false);
       done(
         `${person.name} has a budget of their own. Give them this invitation code (it works once, for 7 days): ${inviteCode}`,
       );
@@ -421,6 +425,14 @@ function People() {
           <UserPlus size={14} /> Add person
         </Button>
       </form>
+      <Checkbox
+        className="mt-2"
+        checked={householdOnly}
+        onCheckedChange={setHouseholdOnly}
+        description="They only see a simple screen for sharing expenses with you, and can switch to the full app later."
+      >
+        Start in Household only
+      </Checkbox>
       {message && (
         <p
           role="status"

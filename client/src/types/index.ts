@@ -228,6 +228,11 @@ export interface Transaction {
    */
   household?: { id: string; eventId: string; kind: string } | null;
   /**
+   * Partner links: claimed for an entry the other person recorded in their budget (this
+   * household; the other person's id and entry); null = not claimed. Not shared again.
+   */
+  householdClaim?: { id: string; groupId: string; ownerId: string; ownerEventId: string } | null;
+  /**
    * An Up purchase's round-up (server roundUps.ts): the debit (negative, boost included), its own
    * row, the Saver it went to once linked, and Up's boost within it; null = none
    */

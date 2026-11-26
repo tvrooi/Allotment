@@ -13,6 +13,9 @@ export interface HouseholdLink {
   groupId: string | null;
   /** Their household person who stands for the partner */
   partnerPersonId: string | null;
+  /** A request waiting for you: the inviter's household name and currency (null if unknown) */
+  partnerGroupName?: string | null;
+  currency?: string | null;
 }
 
 export interface SharingState {
@@ -41,6 +44,40 @@ export interface CombinedEntry {
   shares: { person: string; amount: number }[];
   note: { text: string; updatedBy: string; updatedAt: string } | null;
   possibleDuplicate: boolean;
+  /** Partner links: the payer claimed their own bank payment for this entry */
+  claim: {
+    id: string;
+    claimantId: string;
+    claimantName: string;
+    mine: boolean;
+    merchant: { name: string; logo: string | null } | null;
+    /** The owner changed its amount or date since: claim again */
+    stale: boolean;
+  } | null;
+  /** Names the other person as payer (or in a repayment) and they haven't claimed it */
+  unclaimedByPartner: boolean;
+}
+
+export interface StaleClaim {
+  id: string;
+  ownerId: string;
+  ownerEventId: string;
+  ownerAmount: number;
+  ownerDate: string;
+  merchant: { name: string; logo: string | null } | null;
+  reason: 'changed' | 'removed';
+}
+
+export interface ClaimSuggestion {
+  ownerId: string;
+  ownerEventId: string;
+  kind: 'expense' | 'settlement';
+  date: string;
+  amount: number;
+  description: string;
+  direction: 'out' | 'in';
+  /** Your payment it may be (amount signed as the bank has it), or null */
+  match: { transactionId: string; date: string; amount: number; payeeName: string | null } | null;
 }
 
 export interface CombinedRegister {
@@ -49,6 +86,12 @@ export interface CombinedRegister {
   households: { ownerId: string; name: string }[];
   people: { key: string; name: string; isMe: boolean; isPartner: boolean; balance: number }[];
   entries: CombinedEntry[];
+  /** What people paid for each other across both ledgers (gateway person keys) */
+  direct: Record<string, number>;
+  /** Who pays whom to clear `direct` */
+  settlements: { fromId: string; toId: string; amount: number }[];
+  /** Your claims whose entry the other person changed or removed */
+  staleClaims: StaleClaim[];
   /** Both households' activity logs, newest first */
   activity: { time: string; kind: string; summary: string; by: string; mine: boolean }[];
 }
@@ -80,5 +123,25 @@ export const saveSharedNote = (
 ) =>
   apiFetch<void>(`/shared-households/${encodeURIComponent(id)}/notes`, {
     method: 'PUT',
+    body: JSON.stringify(body),
+  });
+
+export const getClaimSuggestions = (id: string) =>
+  apiFetch<ClaimSuggestion[]>(`/shared-households/${encodeURIComponent(id)}/claim-suggestions`);
+
+/** Claims your payment for the other person's entry (checked against their budget) */
+export const createSharedClaim = (
+  id: string,
+  body: { ownerId: string; ownerEventId: string; transactionId: string },
+) =>
+  apiFetch<{ id: string; groupId: string }>(`/shared-households/${encodeURIComponent(id)}/claims`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+
+/** "Not mine": stop suggesting the entry */
+export const dismissSharedClaim = (id: string, body: { ownerId: string; ownerEventId: string }) =>
+  apiFetch<void>(`/shared-households/${encodeURIComponent(id)}/claims/dismiss`, {
+    method: 'POST',
     body: JSON.stringify(body),
   });
