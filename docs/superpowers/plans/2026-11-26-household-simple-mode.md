@@ -375,7 +375,7 @@ git commit -m "feat(households): add partner links claim service, routes and tra
 - Produces (`repaymentSuggestions` in `householdService.ts` + `GET /api/households/:id/repayment-suggestions`):
   - Optional query `?partnerPersonId=<id>&owed=<signedDirectCents>` (negative = self owes partner, positive = partner owes self) so combined settle-up can match the caller's own bank payment against the combined direct balance!
 
-- [ ] **Step 1: Write failing tests for gateway claims, combined settle-up, and combined repayment matching**
+- [x] **Step 1: Write failing tests for gateway claims, combined settle-up, and combined repayment matching**
 
 In `server/src/gateway/sharing.test.ts`:
 - **Combined settle-up:** `combine('E', [tristan, edward], [])` returns `settlements` computed from combined `direct` balances (matching `suggestSettlements`) — e.g. when Tristan paid $90 split 3 ways (Tristan/Edward/Sam) and Edward paid $200 split 2 ways (Edward/Tristan), combined `direct` has Tristan `-4000`, Edward `+7000`, Sam `-3000`, and `settlements` clears them in 2 transfers summing to `$70.00`.
@@ -395,12 +395,12 @@ In `server/src/gateway/sharing.test.ts`:
 - In `server/src/routes/householdSharing.test.ts`:
   - Test `repaymentSuggestions(groupId, today, { partnerPersonId, owed: -4210 })` matches Partner's own `-$42.10` payment to Tristan even when Partner's local ledger balance is `$0`, and refuses amounts `> 4210` (SPL-02 rule).
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `npm test --prefix server -- src/gateway/sharing.test.ts src/routes/householdSharing.test.ts`
 Expected: FAIL (`settlements`, `claim`, `staleClaims`, `unclaimedByPartner` missing; `repaymentSuggestions` ignores override).
 
-- [ ] **Step 3: Implement `sharedExport` claims, `combine()` updates, gateway claim routes, and `repaymentSuggestions` override**
+- [x] **Step 3: Implement `sharedExport` claims, `combine()` updates, gateway claim routes, and `repaymentSuggestions` override**
 
 - In `server/src/services/householdService.ts`:
   - In `sharedExport(id)`: query `householdEntryClaims` for `groupId = id`, left-join `transactions` and `payees` to attach `merchant: r.payeeName ? { name: r.payeeName, logo: r.payeeLogo } : null` (prefer `payees.name`, fallback `transactions.payeeName`, logo from `payees.logo`), return `claims` array without `transactionId`.
@@ -418,12 +418,12 @@ Expected: FAIL (`settlements`, `claim`, `staleClaims`, `unclaimedByPartner` miss
   - In `GET /`: for pending links where `l.inviteeId === me.id`, best-effort fetch inviter's `sharedExport` to populate `partnerGroupName` and `currency` (catch `Unavailable` → `null`).
   - Add `GET /:id/claim-suggestions`, `POST /:id/claims`, and `POST /:id/claims/dismiss` on `sharingRouter`, enforcing `ownerId === otherSide.person.id` (403 if `ownerId === me.id`), verifying `me.id` is payer (expense) or payer/recipient (settlement) on the authoritative remote event, and forwarding to `mySide`'s `/api/households/:myGroupId/claims*`.
 
-- [ ] **Step 4: Run tests and typecheck**
+- [x] **Step 4: Run tests and typecheck**
 
 Run: `npm test --prefix server -- src/gateway/sharing.test.ts src/routes/householdSharing.test.ts src/routes/households.test.ts && cd server && npx tsc --noEmit`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/src/services/householdService.ts server/src/routes/households.ts server/src/gateway/sharing.ts server/src/gateway/sharing.test.ts server/src/routes/householdSharing.test.ts
