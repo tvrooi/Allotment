@@ -557,6 +557,45 @@ export function guessColumnRoles(headers: string[]): ColumnRole[] {
   });
 }
 
+/**
+ * A bank whose CSV export Allotment knows: its columns are mapped with no mapping screen
+ * (Household only mode's upload). Only an exact header matches; anything else goes through the
+ * usual import screens, so a changed format is never mis-read.
+ */
+export interface CsvPreset {
+  id: 'ing-au';
+  name: 'ING Australia';
+  delimiter: Delimiter;
+  skipRows: number;
+  roles: ColumnRole[];
+  dateFormat: DateFormat;
+  numberFormat: NumberFormat;
+  outWord: null;
+}
+
+const ING_AU_HEADERS = ['date', 'description', 'credit', 'debit', 'balance'];
+
+/** The preset for these headers, or null (trailing empty columns are allowed) */
+export function detectCsvPreset(headers: string[]): CsvPreset | null {
+  const keys = headers.map((h) => h.trim().toLowerCase());
+  let end = keys.length;
+  while (end > 0 && keys[end - 1] === '') end--;
+  const named = keys.slice(0, end);
+  if (named.length !== ING_AU_HEADERS.length || named.some((k, i) => k !== ING_AU_HEADERS[i]))
+    return null;
+  return {
+    id: 'ing-au',
+    name: 'ING Australia',
+    delimiter: ',',
+    skipRows: 0,
+    // The balance (and any empty trailing column) is not imported
+    roles: keys.map((_, i) => (['date', 'payee', 'inflow', 'outflow'] as const)[i] ?? 'skip'),
+    dateFormat: 'dmy',
+    numberFormat: 'dot',
+    outWord: null,
+  };
+}
+
 /** A category as a file names it: its group (when the file has one) and its own name */
 export interface FileCategory {
   group: string | null;

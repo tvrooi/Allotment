@@ -187,6 +187,32 @@ describe('file import against rows the account already has', () => {
     expect(result).toMatchObject({ imported: 1, possibleDuplicates: 0 });
   });
 
+  it('adds nothing twice when two ING exports overlap (Household only upload)', async () => {
+    const a = await newAccount('Mock ING');
+    // Stable ids, as the client makes them from date, amount and description
+    const ing = (date: string, amount: number, payeeName: string) => ({
+      date,
+      amount,
+      payeeName,
+      importedId: `ing|${date}|${amount}|${payeeName}`,
+    });
+    const first = [ing('2026-11-20', -9_000, 'WOOLWORTHS 1234'), ing('2026-11-21', -1_450, 'CAFE')];
+    expect(
+      (await call('POST', '/transactions/import/confirm', { accountId: a, rows: first })).body,
+    ).toMatchObject({ imported: 2 });
+    const second = [...first, ing('2026-11-22', -3_000, 'CHEMIST WAREHOUSE')];
+    expect((await preview(a, second)).map((r) => r.isDuplicate)).toEqual([true, true, false]);
+    expect(
+      (await call('POST', '/transactions/import/confirm', { accountId: a, rows: second })).body,
+    ).toMatchObject({ imported: 1, skipped: 2 });
+    expect(
+      (await call('POST', '/transactions/import/confirm', { accountId: a, rows: second })).body,
+    ).toMatchObject({ imported: 0, skipped: 3 });
+    expect(db.select().from(transactions).where(eq(transactions.accountId, a)).all()).toHaveLength(
+      3,
+    );
+  });
+
   it('copes with a large file', async () => {
     const a = await newAccount('Large');
     const rows = Array.from({ length: 3_000 }, (_, i) => row('2026-10-01', -(i + 1), `Payee ${i}`));
