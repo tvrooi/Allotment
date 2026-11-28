@@ -1,29 +1,33 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as serverApi from '../api/server';
+import { useOfflineCopy } from '../offline/snapshot';
+import { resolveHouseholdMode } from '../utils/householdMode';
 import { useAuthStatus } from './useServer';
 
 export { SIMPLE_PATH, simpleModeRedirect } from '../utils/householdMode';
 
 // Household only mode (docs/HOUSEHOLDS.md): behind the multi-user gateway a person's whole app
 // can be the phone-first household screen. The setting is stored in their budget (server side),
-// so it follows them from phone to computer.
+// so it follows them from phone to computer, and is saved in their offline copy so an offline
+// reload stays in Household only mode with their cached balances and recent entries.
 
 /** Whether the mode is on; only asked in multi-user mode (it isn't offered anywhere else) */
 export function useHouseholdMode() {
   const { data: auth } = useAuthStatus();
-  const multiUser = !!auth?.multiUser;
+  const offlineRestored = useOfflineCopy((s) => s.restored);
+  const multiUser = auth ? !!auth.multiUser : undefined;
   const query = useQuery({
     queryKey: ['server-mode'],
     queryFn: serverApi.getServerMode,
     staleTime: 60_000,
-    enabled: multiUser,
+    enabled: multiUser === true,
   });
-  return {
-    householdOnly: multiUser && !!query.data?.householdOnly,
-    available: multiUser && !!query.data?.available,
-    /** Still finding out: a multi-user page waits rather than flash the full app */
-    isLoading: multiUser && query.isLoading,
-  };
+  return resolveHouseholdMode({
+    multiUser,
+    mode: query.data,
+    isLoading: query.isLoading,
+    offlineRestored,
+  });
 }
 
 export function useSetHouseholdMode() {

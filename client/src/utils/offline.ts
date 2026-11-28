@@ -19,6 +19,8 @@ export const OFFLINE_QUERY_KEYS: ReadonlySet<string> = new Set([
   'custom-reports',
   'dashboards',
   'goals',
+  'household-sort-pile',
+  'households',
   'payees',
   'reports',
   'rules',
@@ -26,6 +28,8 @@ export const OFFLINE_QUERY_KEYS: ReadonlySet<string> = new Set([
   'schedule-occurrences',
   'schedule-summary',
   'schedules',
+  'server-mode',
+  'shared-households',
   'tags',
   'transactions',
 ]);
