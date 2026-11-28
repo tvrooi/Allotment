@@ -60,6 +60,16 @@ function groupOf(groupId: string) {
   return group;
 }
 
+export function isClaimedTransaction(transactionId: string): boolean {
+  return Boolean(
+    db
+      .select({ id: claims.id })
+      .from(claims)
+      .where(eq(claims.transactionId, transactionId))
+      .get(),
+  );
+}
+
 export function listClaims(groupId: string): {
   claims: ClaimRow[];
   dismissed: Array<{ ownerId: string; ownerEventId: string }>;
