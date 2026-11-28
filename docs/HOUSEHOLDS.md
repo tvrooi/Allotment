@@ -322,14 +322,16 @@ payment") and no possible-duplicate flag; an entry naming the other person that 
 claimed says "Not matched yet on Alex's side". Your own entries the other person claimed say
 "Linked on Alex's side".
 
-A claimed payment is held like a linked one: its amount, date and account can't change, it can't be
-split, made a transfer, shared again or shared by a rule, and undoing its file import keeps it.
-Its category, notes and payee can change. Deleting it removes the claim, and the entry is unlinked
-again. If the owner changes the entry's amount, date, payer or repayment direction, or removes it,
-the claim shows "changed or removed, claim again" (**Clear** removes it). Stopping combining hides
-claims; combining again
+A claimed payment is held like a linked one: its amount, date and account can't change (including
+from bank sync modifications), it can't be split, made a transfer, shared again or shared by a
+rule, and undoing its file import keeps it.
+Its category, notes and payee can change. Deleting it (or bank sync removal) removes the claim,
+and the entry is unlinked again. If the owner changes the entry's amount, date, payer or repayment
+direction, or removes it, the claim shows "changed or removed, claim again" (**Clear** removes it).
+Stopping combining hides claims; combining again
 shows them. Only the person an entry names can claim it, never the entry's owner on their behalf,
-and the gateway checks the amount, date and direction against the owner's budget. Claims and the
+and claim writes are only accepted through the gateway's validated `/api/shared-households` path,
+which checks the amount, date and direction against the owner's budget. Claims and the
 sorting pile are never reachable by an access token. They are part of backups (format 35).
 
 ## Household only mode
@@ -346,8 +348,13 @@ gateway or in the demo. Every other page goes to `/split`.
   named as theirs with the two of you, split equally, starting the sorting pile today, and accepts
   in the same step (a retry reuses the household made last time).
 - **The screen:** who owes whom across both ledgers ("You owe Tristan $42.10", "All square") with
-  **Settle up**; recent entries of both (tap for the split, the shared note, and Edit or Remove for
-  your own); **Add expense** (amount, what, who paid, the date, Change split; or a repayment).
+  **Settle up**; **Repayments to match** when an incoming or outgoing repayment matches your bank
+  payment (shown even when the balance is square); **Matches to clear** when the other person
+  changed or removed a claimed entry (plus **Clear match** on the entry itself); recent entries of
+  both (tap for the split, the shared note, and Edit or Remove for your own); **Add expense**
+  (amount, what, who paid, the date, Change split with equal, percentage, weight or exact amounts;
+  or a repayment). The mode and its household data stay in the person-scoped offline copy, so an
+  offline reload keeps `/split` and its cached balance and recent entries.
 - **Upload:** a CSV from ING Australia (`Date,Description,Credit,Debit,Balance`, day-first dates)
   imports with no mapping screen, into a record of the bank named "ING" made on the first upload.
   Exact repeats are left out by their stable ids; lookalikes are left out too, with "N looked like
