@@ -16,21 +16,32 @@ export function simpleModeRedirect(householdOnly: boolean, pathname: string): st
 export function resolveHouseholdMode(input: {
   /** Live auth.multiUser, or undefined when auth-status has not loaded (e.g. offline reload) */
   multiUser: boolean | undefined;
+  /** True when auth-status failed (server unreachable) */
+  authError: boolean;
   mode: { householdOnly: boolean; available: boolean } | undefined;
-  isLoading: boolean;
+  /** True while server-mode is waiting for its live answer on this load */
+  modePending: boolean;
   offlineRestored: boolean;
 }): { householdOnly: boolean; available: boolean; isLoading: boolean } {
   if (input.multiUser === false) {
     return { householdOnly: false, available: false, isLoading: false };
   }
   if (input.multiUser === true) {
+    if (input.modePending) {
+      return { householdOnly: false, available: false, isLoading: true };
+    }
     return {
       householdOnly: !!input.mode?.householdOnly,
       available: !!input.mode?.available,
-      isLoading: input.isLoading,
+      isLoading: false,
     };
   }
   if (input.offlineRestored && input.mode) {
+    // While auth-status is still in flight on an online reload, wait rather than prematurely
+    // redirecting on a cached householdOnly flag (e.g. right after turning the mode off).
+    if (!input.authError && input.mode.householdOnly) {
+      return { householdOnly: false, available: !!input.mode.available, isLoading: true };
+    }
     return {
       householdOnly: !!input.mode.householdOnly,
       available: !!input.mode.available,

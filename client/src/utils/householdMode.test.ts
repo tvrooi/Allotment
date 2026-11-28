@@ -15,19 +15,33 @@ describe('resolveHouseholdMode', () => {
     expect(
       resolveHouseholdMode({
         multiUser: undefined,
+        authError: true,
         mode: { householdOnly: true, available: true },
-        isLoading: false,
+        modePending: false,
         offlineRestored: true,
       }),
     ).toEqual({ householdOnly: true, available: true, isLoading: false });
+  });
+
+  it('waits while online auth is still loading when the restored copy had householdOnly on', () => {
+    expect(
+      resolveHouseholdMode({
+        multiUser: undefined,
+        authError: false,
+        mode: { householdOnly: true, available: true },
+        modePending: false,
+        offlineRestored: true,
+      }),
+    ).toEqual({ householdOnly: false, available: true, isLoading: true });
   });
 
   it('stays in full mode on an offline reload when the saved copy had householdOnly off or unset', () => {
     expect(
       resolveHouseholdMode({
         multiUser: undefined,
+        authError: true,
         mode: { householdOnly: false, available: true },
-        isLoading: false,
+        modePending: false,
         offlineRestored: true,
       }),
     ).toEqual({ householdOnly: false, available: true, isLoading: false });
@@ -35,8 +49,9 @@ describe('resolveHouseholdMode', () => {
     expect(
       resolveHouseholdMode({
         multiUser: undefined,
+        authError: true,
         mode: undefined,
-        isLoading: false,
+        modePending: false,
         offlineRestored: true,
       }),
     ).toEqual({ householdOnly: false, available: false, isLoading: false });
@@ -46,8 +61,9 @@ describe('resolveHouseholdMode', () => {
     expect(
       resolveHouseholdMode({
         multiUser: false,
+        authError: false,
         mode: { householdOnly: true, available: true },
-        isLoading: false,
+        modePending: false,
         offlineRestored: true,
       }),
     ).toEqual({ householdOnly: false, available: false, isLoading: false });
@@ -57,9 +73,10 @@ describe('resolveHouseholdMode', () => {
     expect(
       resolveHouseholdMode({
         multiUser: true,
-        mode: undefined,
-        isLoading: true,
-        offlineRestored: false,
+        authError: false,
+        mode: { householdOnly: true, available: true },
+        modePending: true,
+        offlineRestored: true,
       }),
     ).toEqual({ householdOnly: false, available: false, isLoading: true });
   });
