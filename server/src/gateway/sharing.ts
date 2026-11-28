@@ -3,6 +3,7 @@ import http from 'http';
 import { z } from 'zod';
 import { householdLedger } from '../services/householdLedger.js';
 import type { SharedExport } from '../services/householdService.js';
+import { GATEWAY_HEADER, GATEWAY_INTERNAL_HEADER } from '../config.js';
 import type { Budgets } from './budgets.js';
 import type { GatewayStore, HouseholdLink, HouseholdNote, Person } from './store.js';
 
@@ -13,8 +14,6 @@ import type { GatewayStore, HouseholdLink, HouseholdNote, Person } from './store
 // it's asked for, so stopping a link ends the other person's view at once. Only the gateway
 // knows both people; each budget only answers for its own household.
 
-/** As in gateway/app.ts and routes/auth.ts */
-const GATEWAY_HEADER = 'x-flybudget-gateway';
 const MAX_NOTE = 2000;
 const id = z.string().min(1).max(64);
 
@@ -630,6 +629,7 @@ function requestBudget(
         path,
         headers: {
           [GATEWAY_HEADER]: secret,
+          [GATEWAY_INTERNAL_HEADER]: '1',
           accept: 'application/json',
           ...(payload
             ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload) }

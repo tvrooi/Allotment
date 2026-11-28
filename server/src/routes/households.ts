@@ -498,6 +498,13 @@ function claimRoute(res: Response, fn: () => unknown, status = 200) {
     throw error;
   }
 }
+function requireGatewayInternal(res: Response, fn: () => unknown, status = 200) {
+  if (!res.locals.gatewayInternal)
+    return void res
+      .status(403)
+      .json({ error: 'Claims can only be created through a combined household' });
+  return claimRoute(res, fn, status);
+}
 const remoteId = z.string().trim().min(1).max(64);
 const remoteEntry = z.object({
   ownerId: remoteId,
@@ -510,7 +517,7 @@ const remoteEntry = z.object({
 });
 householdsRouter.get('/:id/claims', (req, res) => claimRoute(res, () => listClaims(req.params.id)));
 householdsRouter.post('/:id/claims/suggestions', (req, res) =>
-  claimRoute(res, () =>
+  requireGatewayInternal(res, () =>
     suggestClaimMatches(
       req.params.id,
       z.object({ entries: z.array(remoteEntry).max(2000) }).parse(req.body).entries,
@@ -518,7 +525,7 @@ householdsRouter.post('/:id/claims/suggestions', (req, res) =>
   ),
 );
 householdsRouter.post('/:id/claims', (req, res) =>
-  claimRoute(
+  requireGatewayInternal(
     res,
     () =>
       createClaim(
@@ -539,7 +546,7 @@ householdsRouter.post('/:id/claims', (req, res) =>
   ),
 );
 householdsRouter.post('/:id/claims/dismiss', (req, res) =>
-  claimRoute(
+  requireGatewayInternal(
     res,
     () => {
       const input = z.object({ ownerId: remoteId, ownerEventId: remoteId }).parse(req.body);

@@ -353,6 +353,8 @@ describe('claim routes', () => {
     app.use(express.json());
     app.get('/api/households/:g/shared-export', (_req, res) => res.json(exportOf()));
     app.post('/api/households/:g/claims/suggestions', (req, res) => {
+      if (req.headers['x-flybudget-gateway-internal'] !== '1')
+        return void res.status(403).json({ error: 'Internal only' });
       received.push({ person: who(), path: req.path, body: req.body });
       res.json(
         req.body.entries.map((e: { eventId: string }) => ({
@@ -362,10 +364,14 @@ describe('claim routes', () => {
       );
     });
     app.post('/api/households/:g/claims/dismiss', (req, res) => {
+      if (req.headers['x-flybudget-gateway-internal'] !== '1')
+        return void res.status(403).json({ error: 'Internal only' });
       received.push({ person: who(), path: req.path, body: req.body });
       res.status(204).send();
     });
     app.post('/api/households/:g/claims', (req, res) => {
+      if (req.headers['x-flybudget-gateway-internal'] !== '1')
+        return void res.status(403).json({ error: 'Internal only' });
       received.push({ person: who(), path: req.path, body: req.body });
       res.status(201).json({ id: 'new-claim', ...req.body });
     });

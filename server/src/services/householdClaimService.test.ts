@@ -62,6 +62,14 @@ beforeAll(async () => {
   const app = express();
   app.use(express.json());
   app.use('/api/households', householdsRouter);
+  app.use(
+    '/api/internal/households',
+    (_req, res, next) => {
+      res.locals.gatewayInternal = true;
+      next();
+    },
+    householdsRouter,
+  );
   app.use('/api/transactions', transactionsRouter);
   app.use(errorHandler);
   server = await new Promise<Server>((r) => {
@@ -428,23 +436,46 @@ describe('a claimed payment elsewhere in the app', () => {
 });
 
 describe('routes', () => {
-  it('claim, list, suggest, dismiss and unclaim through /api/households', async () => {
+  it('refuses direct browser/unvalidated POSTs to claim creation, suggestions and dismiss', async () => {
     const id = tx(-9000, '2026-10-05');
-    const suggested = await send('POST', `/households/${groupId}/claims/suggestions`, {
+    expect(
+      (await send('POST', `/households/${groupId}/claims/suggestions`, { entries: [entry()] }))
+        .status,
+    ).toBe(403);
+    expect((await send('POST', `/households/${groupId}/claims`, claimInput(id))).status).toBe(403);
+    expect(
+      (
+        await send('POST', `/households/${groupId}/claims/dismiss`, {
+          ownerId: OTHER,
+          ownerEventId: 'e5',
+        })
+      ).status,
+    ).toBe(403);
+    expect(listClaims(groupId).claims).toEqual([]);
+  });
+
+  it('allows gateway-validated internal claim routes, plus owner GET and DELETE', async () => {
+    const id = tx(-9000, '2026-10-05');
+    const suggested = await send('POST', `/internal/households/${groupId}/claims/suggestions`, {
       entries: [entry()],
     });
     expect(suggested.status).toBe(200);
     expect(suggested.body[0].match.transactionId).toBe(id);
-    const made = await send('POST', `/households/${groupId}/claims`, claimInput(id));
+    const made = await send('POST', `/internal/households/${groupId}/claims`, claimInput(id));
     expect(made.status).toBe(201);
     expect((await send('GET', `/households/${groupId}/claims`)).body.claims).toHaveLength(1);
     expect(
-      (await send('POST', `/households/${groupId}/claims`, claimInput(id, { ownerEventId: 'e9' })))
-        .status,
+      (
+        await send(
+          'POST',
+          `/internal/households/${groupId}/claims`,
+          claimInput(id, { ownerEventId: 'e9' }),
+        )
+      ).status,
     ).toBe(409);
     expect(
       (
-        await send('POST', `/households/${groupId}/claims/dismiss`, {
+        await send('POST', `/internal/households/${groupId}/claims/dismiss`, {
           ownerId: OTHER,
           ownerEventId: 'e5',
         })
@@ -458,7 +489,7 @@ describe('routes', () => {
     );
     expect(
       (
-        await send('POST', `/households/${groupId}/claims`, {
+        await send('POST', `/internal/households/${groupId}/claims`, {
           ...claimInput(id),
           expectedAmount: -1,
         })
