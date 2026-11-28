@@ -25,7 +25,12 @@ const suggestions: ClaimSuggestion[] = [
     amount: 5000,
     description: 'Repayment to Alex',
     direction: 'in',
-    match: { transactionId: 'tx-in', date: '2026-10-06', amount: 5000, payeeName: 'TRISTAN REPAYMENT' },
+    match: {
+      transactionId: 'tx-in',
+      date: '2026-10-06',
+      amount: 5000,
+      payeeName: 'TRISTAN REPAYMENT',
+    },
   },
   {
     ownerId: 'T',
