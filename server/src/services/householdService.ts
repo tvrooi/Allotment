@@ -1581,6 +1581,7 @@ export function sharedExport(id: string) {
       ownerAmount: entryClaims.ownerAmount,
       ownerDate: entryClaims.ownerDate,
       claimedAt: entryClaims.claimedAt,
+      txAmount: transactions.amount,
       payee: payees.name,
       typed: transactions.payeeName,
       logo: payees.logo,
@@ -1613,9 +1614,13 @@ export function sharedExport(id: string) {
       })),
     // What was added, changed, removed or settled (SPL-04): a combined partner sees it too
     activity: householdActivity(id, 50).map(({ time, kind, summary }) => ({ time, kind, summary })),
-    claims: claimed.map(({ payee, typed, logo, ...c }) => {
+    claims: claimed.map(({ txAmount, payee, typed, logo, ...c }) => {
       const name = payee ?? typed;
-      return { ...c, merchant: name ? { name, logo: payee ? logo : null } : null };
+      return {
+        ...c,
+        direction: txAmount < 0 ? ('out' as const) : ('in' as const),
+        merchant: name ? { name, logo: payee ? logo : null } : null,
+      };
     }),
   };
 }

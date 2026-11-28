@@ -80,6 +80,35 @@ export interface StaleClaim {
 }
 
 /**
+ * Whether `e` (in its owner's export) is claimable by `partnerPersonId` (their person id in
+ * the owner's household), and in which direction ('out' = they paid, 'in' = they received).
+ * Single source of truth used when suggesting/validating claims and when checking staleness.
+ */
+function claimDirectionOf(
+  e: Pick<SharedExport['events'][number], 'kind' | 'payerId' | 'recipientId' | 'amount'>,
+  partnerPersonId: string,
+): 'out' | 'in' | null {
+  if (e.kind === 'expense' && e.payerId === partnerPersonId && e.amount > 0) return 'out';
+  if (e.kind === 'settlement' && e.payerId === partnerPersonId) return 'out';
+  if (e.kind === 'settlement' && e.recipientId === partnerPersonId) return 'in';
+  return null;
+}
+
+/** Whether a stored claim no longer matches its remote entry (removed, or amount/date/payer/direction changed) */
+function claimStaleReason(
+  c: SharedExport['claims'][number],
+  ownerSide: Side,
+  e: SharedExport['events'][number] | undefined,
+): 'changed' | 'removed' | null {
+  if (!e) return 'removed';
+  if (e.amount !== c.ownerAmount || e.date !== c.ownerDate) return 'changed';
+  const expected = claimDirectionOf(e, ownerSide.partnerPersonId);
+  if (!expected) return 'changed';
+  if (c.direction && c.direction !== expected) return 'changed';
+  return null;
+}
+
+/**
  * The two households as one register, seen by `viewerId`. People who are the two linked
  * people in either household become one person each (their gateway id); everyone else keeps
  * their own household's entry (`${ownerId}:${householdPersonId}`). Balances add both ledgers.
@@ -139,11 +168,10 @@ export function combine(viewerId: string, sides: [Side, Side], notes: HouseholdN
             claimantName: found.claimant.name,
             mine: found.claimant.id === viewerId,
             merchant: found.c.merchant,
-            stale: found.c.ownerAmount !== e.amount || found.c.ownerDate !== e.date,
+            stale: claimStaleReason(found.c, s, e) !== null,
           }
         : null;
       const active = !!claim && !claim.stale;
-      const otherId = sides[1 - i].person.id;
       const payer = keyOf[i](e.payerId);
       const recipient = keyOf[i](e.recipientId);
       return {
@@ -172,11 +200,7 @@ export function combine(viewerId: string, sides: [Side, Side], notes: HouseholdN
           : null,
         possibleDuplicate: false,
         claim,
-        unclaimedByPartner:
-          !active &&
-          !e.fromBank &&
-          ((e.kind === 'expense' && payer === otherId) ||
-            (e.kind === 'settlement' && (payer === otherId || recipient === otherId))),
+        unclaimedByPartner: !active && !e.fromBank && claimDirectionOf(e, s.partnerPersonId) !== null,
       };
     }),
   );
@@ -202,11 +226,7 @@ export function combine(viewerId: string, sides: [Side, Side], notes: HouseholdN
     .filter((c) => otherSide && c.ownerId === otherSide.person.id)
     .flatMap((c) => {
       const e = otherSide!.data.events.find((x) => x.id === c.ownerEventId);
-      const reason = !e
-        ? ('removed' as const)
-        : e.amount !== c.ownerAmount || e.date !== c.ownerDate
-          ? ('changed' as const)
-          : null;
+      const reason = claimStaleReason(c, otherSide!, e);
       return reason
         ? [
             {
@@ -501,16 +521,8 @@ export function sharingRouter(o: {
 
   /** The other side's entries naming the caller as payer, or in a repayment */
   function claimTargets(theirs: Side) {
-    const me = theirs.partnerPersonId;
     return theirs.data.events.flatMap((e) => {
-      const direction =
-        e.kind === 'expense' && e.payerId === me && e.amount > 0
-          ? ('out' as const)
-          : e.kind === 'settlement' && e.payerId === me
-            ? ('out' as const)
-            : e.kind === 'settlement' && e.recipientId === me
-              ? ('in' as const)
-              : null;
+      const direction = claimDirectionOf(e, theirs.partnerPersonId);
       return direction
         ? [
             {

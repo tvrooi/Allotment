@@ -33,6 +33,7 @@ const claim = (c: Partial<Side['data']['claims'][number]> & { ownerEventId: stri
   ownerAmount: 9_000,
   ownerDate: '2026-10-05',
   claimedAt: '2026-10-06T00:00:00.000Z',
+  direction: 'out' as const,
   merchant: { name: 'Woolworths', logo: 'data:image/png;base64,AAAA' },
   ...c,
 });
@@ -305,7 +306,16 @@ describe('partner links in the combined register', () => {
   it('sends only the payee name and logo of a claimed payment', () => {
     const keys = Object.keys(claim({ ownerEventId: 'e2' })).sort();
     expect(keys).toEqual(
-      ['claimedAt', 'id', 'merchant', 'ownerAmount', 'ownerDate', 'ownerEventId', 'ownerId'].sort(),
+      [
+        'claimedAt',
+        'direction',
+        'id',
+        'merchant',
+        'ownerAmount',
+        'ownerDate',
+        'ownerEventId',
+        'ownerId',
+      ].sort(),
     );
   });
 
@@ -325,6 +335,67 @@ describe('partner links in the combined register', () => {
     removed[0].data.events = removed[0].data.events.filter((x) => x.id !== 'e2');
     expect(combine('E', removed, []).staleClaims).toEqual([
       expect.objectContaining({ id: 'c-e2', reason: 'removed' }),
+    ]);
+  });
+
+  it('marks a claim stale when the owner changes payer or flips a settlement direction', () => {
+    // Expense: owner changes payer from partner (Edward) to self (Tristan), same amount & date
+    const payerChanged = combine(
+      'E',
+      withPartnerPaid([claim({ ownerEventId: 'e2' })], { payerId: 't-self' }),
+      [],
+    );
+    const exp = payerChanged.entries.find((x) => x.key === 'T:e2')!;
+    expect(exp.payer).toBe('T');
+    expect(exp.claim?.stale).toBe(true);
+    expect(exp.merchant).toBeNull();
+    expect(exp.unclaimedByPartner).toBe(false);
+    expect(payerChanged.staleClaims).toEqual([
+      expect.objectContaining({ id: 'c-e2', reason: 'changed' }),
+    ]);
+
+    // Settlement: claimed as Edward paying Tristan ('out'), owner flips to Tristan paying Edward ('in')
+    const flippedSides = withPartnerPaid([
+      claim({ ownerEventId: 's1', ownerAmount: 4_210, ownerDate: '2026-10-08', direction: 'out' }),
+    ]);
+    flippedSides[0].data.events.push(
+      event({
+        id: 's1',
+        kind: 'settlement',
+        date: '2026-10-08',
+        description: 'Repayment',
+        amount: 4_210,
+        payerId: 't-self',
+        recipientId: 't-partner',
+      }),
+    );
+    const flipped = combine('E', flippedSides, []);
+    const s = flipped.entries.find((x) => x.key === 'T:s1')!;
+    expect(s.claim?.stale).toBe(true);
+    expect(s.merchant).toBeNull();
+    expect(flipped.staleClaims).toEqual([
+      expect.objectContaining({ id: 'c-s1', reason: 'changed' }),
+    ]);
+
+    // Settlement edited so partner is no longer payer or recipient (Tristan -> Sam)
+    const thirdPartySides = withPartnerPaid([
+      claim({ ownerEventId: 's2', ownerAmount: 4_210, ownerDate: '2026-10-08', direction: 'out' }),
+    ]);
+    thirdPartySides[0].data.events.push(
+      event({
+        id: 's2',
+        kind: 'settlement',
+        date: '2026-10-08',
+        description: 'Repayment',
+        amount: 4_210,
+        payerId: 't-self',
+        recipientId: 't-sam',
+      }),
+    );
+    const thirdParty = combine('E', thirdPartySides, []);
+    expect(thirdParty.entries.find((x) => x.key === 'T:s2')!.claim?.stale).toBe(true);
+    expect(thirdParty.staleClaims).toEqual([
+      expect.objectContaining({ id: 'c-s2', reason: 'changed' }),
     ]);
   });
 
