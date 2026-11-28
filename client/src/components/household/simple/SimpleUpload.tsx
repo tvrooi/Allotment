@@ -24,6 +24,8 @@ import { refreshSimple } from './SimpleExpenseSheet';
 
 export interface UploadResult {
   imported: number;
+  /** Imported money-out rows that belong in the sorting pile */
+  outflows: number;
   /** Rows that looked like ones already there, left out (the person can add them) */
   possibleDuplicates: ImportRow[];
   accountId: string;
@@ -96,7 +98,12 @@ export function SimpleUpload({ onDone }: { onDone: (result: UploadResult) => voi
         outWord: null,
       }).catch(() => {});
       await refreshSimple(qc);
-      onDone({ imported: clean.length, possibleDuplicates: lookalikes, accountId });
+      onDone({
+        imported: clean.length,
+        outflows: clean.filter((r) => r.amount < 0).length,
+        possibleDuplicates: lookalikes,
+        accountId,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not read this file');
     } finally {
@@ -143,7 +150,12 @@ export function SimpleUpload({ onDone }: { onDone: (result: UploadResult) => voi
           onClose={() => setFallback(null)}
           onImported={() => {
             void refreshSimple(qc);
-            onDone({ imported: 0, possibleDuplicates: [], accountId: fallback.accountId });
+            onDone({
+              imported: 0,
+              outflows: 0,
+              possibleDuplicates: [],
+              accountId: fallback.accountId,
+            });
           }}
         />
       )}

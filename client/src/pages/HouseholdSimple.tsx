@@ -14,6 +14,8 @@ import {
 import { importConfirm } from '../api/transactions';
 import {
   acceptCombine,
+  dismissSharedClaim,
+  getClaimSuggestions,
   getCombinedRegister,
   getSharing,
   saveSharedNote,
@@ -35,10 +37,11 @@ import { PAGE_GUTTER } from '../components/ui/pageGutter';
 import { PayeeIcon } from '../components/payees/PayeeIcon';
 import { SavingPausedHint } from '../components/connection/SavingPausedHint';
 import { EditEntry } from '../components/household/EditEntry';
-import { refreshClaims } from '../components/household/ClaimList';
+import { refreshClaims, useClaim } from '../components/household/ClaimList';
 import { SettleUp } from '../components/household/SettleUp';
 import { mapCombinedSettlements } from '../components/household/combinedSettleUp';
 import { simpleBalanceText } from '../components/household/simple/simpleBalance';
+import { SimpleRepaymentClaims } from '../components/household/simple/SimpleRepaymentClaims';
 import { SimpleStaleClaims } from '../components/household/simple/SimpleStaleClaims';
 import {
   refreshSimple,
@@ -203,6 +206,7 @@ function Combined({ link, group }: { link: HouseholdLink; group: HouseholdSummar
   const [lastUpload, setLastUpload] = useState<UploadResult | null>(null);
   const [open, setOpen] = useState<CombinedEntry | null>(null);
   const [staleError, setStaleError] = useState('');
+  const [repaymentClaimError, setRepaymentClaimError] = useState('');
   const { data: register } = useQuery({
     queryKey: ['shared-households', link.id, 'register'],
     queryFn: () => getCombinedRegister(link.id),
@@ -210,6 +214,20 @@ function Combined({ link, group }: { link: HouseholdLink; group: HouseholdSummar
   const { data: pile } = useQuery({
     queryKey: sortPileKey(group.id),
     queryFn: () => getSortPile(group.id),
+  });
+  const { data: claimSuggestions = [] } = useQuery({
+    queryKey: ['shared-households', link.id, 'claim-suggestions'],
+    queryFn: () => getClaimSuggestions(link.id),
+  });
+  const claimRepayment = useClaim(link.id, group.id);
+  const dismissRepayment = useMutation({
+    mutationFn: (s: { ownerId: string; ownerEventId: string }) => dismissSharedClaim(link.id, s),
+    onSuccess: async () => {
+      setRepaymentClaimError('');
+      await refreshSimple(qc);
+      await refreshClaims(qc);
+    },
+    onError: (err: Error) => setRepaymentClaimError(err.message),
   });
   const addLookalikes = useMutation({
     mutationFn: (u: UploadResult) => importConfirm(u.accountId, u.possibleDuplicates),
@@ -294,6 +312,34 @@ function Combined({ link, group }: { link: HouseholdLink; group: HouseholdSummar
           </p>
         )}
 
+        <SimpleRepaymentClaims
+          suggestions={claimSuggestions}
+          partnerName={partnerName}
+          currency={currency}
+          canSave={canSave}
+          busy={claimRepayment.isPending || dismissRepayment.isPending}
+          error={repaymentClaimError}
+          onClaim={(s) =>
+            claimRepayment.mutate(
+              {
+                ownerId: s.ownerId,
+                ownerEventId: s.ownerEventId,
+                transactionId: s.match.transactionId,
+              },
+              {
+                onSuccess: () => {
+                  setRepaymentClaimError('');
+                  void refreshSimple(qc);
+                },
+                onError: (err: Error) => setRepaymentClaimError(err.message),
+              },
+            )
+          }
+          onDismiss={(s) =>
+            dismissRepayment.mutate({ ownerId: s.ownerId, ownerEventId: s.ownerEventId })
+          }
+        />
+
         {register && (
           <SimpleStaleClaims
             staleClaims={register.staleClaims}
@@ -356,7 +402,7 @@ function Combined({ link, group }: { link: HouseholdLink; group: HouseholdSummar
           <SimpleUpload
             onDone={(u) => {
               setLastUpload(u);
-              if (u.imported > 0) setSorting(true);
+              if (u.outflows > 0) setSorting(true);
             }}
           />
         </div>
