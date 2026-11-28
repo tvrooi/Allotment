@@ -15,9 +15,11 @@ interface Props {
   /** What "Equal" means here, e.g. "Equal" or "The household's default split" */
   equalLabel?: string;
   saving?: boolean;
-  /** Offer fixed amounts (a recurring bill, where each payment is the same) */
+  /** Offer fixed/exact amounts (for a single expense or a recurring bill) */
   allowFixed?: boolean;
-  /** The amount the bill is expected to be, to compare fixed amounts with */
+  /** Single expense (not a recurring bill): show expense-appropriate wording and require total match */
+  singleExpense?: boolean;
+  /** The amount the expense or bill is expected to be, to compare fixed amounts with */
   expected?: number;
   currency?: string;
   /** The save button's words; the default saves a split */
@@ -39,6 +41,7 @@ export function SplitEditor({
   equalLabel,
   saving,
   allowFixed,
+  singleExpense,
   expected,
   currency = 'AUD',
   saveLabel = 'Save split',
@@ -92,7 +95,9 @@ export function SplitEditor({
         <option value="percentage">Percentages</option>
         <option value="weight">Weights (for example 2 : 1 : 1)</option>
         {(allowFixed || mode === 'exact') && (
-          <option value="exact">Fixed amounts (for example each person's rent)</option>
+          <option value="exact">
+            {singleExpense ? 'Exact amounts' : "Fixed amounts (for example each person's rent)"}
+          </option>
         )}
       </Select>
       {mode !== 'equal' &&
@@ -111,13 +116,29 @@ export function SplitEditor({
       {mode === 'exact' && (
         <p className="text-xs text-text-tertiary" aria-live="polite">
           Adds up to {formatMoney(fixedTotal, currency)}
-          {expected !== undefined && expected !== fixedTotal
-            ? `; the next payment is expected to be ${formatMoney(expected, currency)}. A payment that doesn't match isn't shared automatically.`
-            : '. A payment that doesn’t match it isn’t shared automatically.'}
+          {singleExpense
+            ? expected !== undefined && expected > 0 && expected !== fixedTotal
+              ? ` — needs ${formatMoney(expected, currency)}.`
+              : '.'
+            : expected !== undefined && expected !== fixedTotal
+              ? `; the next payment is expected to be ${formatMoney(expected, currency)}. A payment that doesn't match isn't shared automatically.`
+              : '. A payment that doesn’t match it isn’t shared automatically.'}
         </p>
       )}
       <div className="flex gap-2">
-        <Button size="sm" variant="secondary" onClick={save} disabled={saving}>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={save}
+          disabled={
+            saving ||
+            (singleExpense &&
+              mode === 'exact' &&
+              expected !== undefined &&
+              expected > 0 &&
+              fixedTotal !== expected)
+          }
+        >
           {saveLabel}
         </Button>
         {onCancel && (

@@ -19,7 +19,8 @@ import { Input } from '../../ui/Input';
 import { Select } from '../../ui/Select';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { SavingPausedHint } from '../../connection/SavingPausedHint';
-import { SplitEditor } from '../SplitEditor';
+import { describeSplit, SplitEditor } from '../SplitEditor';
+import { simpleSplitEditorProps, simpleSplitError } from './simpleSplit';
 
 // Household only mode's one sheet for adding: an expense (amount, what, who paid, split) or a
 // repayment. From the sorting pile it shares that bank payment with a chosen split instead.
@@ -125,10 +126,14 @@ export function SimpleExpenseSheet(props: Props) {
     onError: (e: Error) => setError(e.message),
   });
 
+  const splitError =
+    payment || kind === 'expense' ? simpleSplitError(split, amount, currency) : null;
   const ready =
     canSave &&
     amount > 0 &&
     !!date &&
+    !splitError &&
+    !changingSplit &&
     (payment || kind === 'repayment' || (description.trim() && payerId));
   const dirty = !payment && (amount > 0 || description.trim() !== '');
 
@@ -209,29 +214,42 @@ export function SimpleExpenseSheet(props: Props) {
         )}
         {!payment && <DatePicker label="Date" value={date} onChange={setDate} />}
         {(payment || kind === 'expense') && (
-          <div>
+          <div className="space-y-1">
             {changingSplit ? (
               <SplitEditor
-                people={people}
-                current={split}
-                equalLabel="Split equally"
-                currency={currency}
-                saveLabel="Use this split"
-                onSave={(s) => {
-                  setSplit(s);
-                  setChangingSplit(false);
-                }}
-                onCancel={() => setChangingSplit(false)}
+                {...simpleSplitEditorProps({
+                  people,
+                  split,
+                  amount,
+                  currency,
+                  onSave: (s) => {
+                    setSplit(s);
+                    setChangingSplit(false);
+                  },
+                  onCancel: () => setChangingSplit(false),
+                })}
               />
             ) : (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setChangingSplit(true)}
-              >
-                Change split
-              </Button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {split && (
+                  <span className="text-xs text-text-secondary">
+                    Split: {describeSplit(split, people, currency)}
+                  </span>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setChangingSplit(true)}
+                >
+                  Change split
+                </Button>
+              </div>
+            )}
+            {splitError && !changingSplit && (
+              <p role="alert" className="text-xs text-negative">
+                {splitError}
+              </p>
             )}
           </div>
         )}
