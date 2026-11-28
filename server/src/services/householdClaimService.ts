@@ -124,9 +124,8 @@ export function suggestClaimMatches(
     )
     .all()
     .filter((t) => !pool.has(t.accountId) && (t.accountCurrency ?? currency) === group.currency);
-  // The entry's description is free text ("Groceries"), not a payee, so it never contradicts the
-  // bank's payee: the matcher pairs on amount and nearest day. Existing rows carry no import id,
-  // so none is taken for an exact duplicate of a file row.
+  // Reuse the file-import duplicate matcher so a contradicting payee is never offered; existing
+  // rows carry no import id, so none is taken for an exact duplicate of a file row.
   const existing: ExistingRow[] = candidates.map((t) => ({
     id: t.id,
     date: t.date,
@@ -139,7 +138,7 @@ export function suggestClaimMatches(
     open.map((e) => ({
       date: e.date,
       amount: e.direction === 'out' ? -e.amount : e.amount,
-      payeeName: null,
+      payeeName: e.description,
       importedId: `claim:${e.ownerId}:${e.eventId}`,
     })),
     existing,

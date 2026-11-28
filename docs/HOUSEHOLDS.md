@@ -313,9 +313,10 @@ your own bank payment for it can be **claimed**: linked to their entry rather th
 (`docs/HOUSEHOLD-PARTNER-LINKS.md`, option B). The claim is a row in your budget
 (`household_entry_claims`); their budget never sees your payment beyond its payee name and logo.
 Suggestions pair each such entry with your payment of the same amount, in the right direction,
-dated within 3 days, from a personal account in the household's currency, not a transfer, split,
-correction, shared or claimed payment, nearest day first and each payment once, using the
-file-import duplicate matcher (`importDuplicates.matchExistingRows`). They show on the Household
+dated within 3 days, with a payee that does not contradict the entry's description, from a
+personal account in the household's currency, not a transfer, split, correction, shared or
+claimed payment, nearest day first and each payment once, using the file-import duplicate
+matcher (`importDuplicates.matchExistingRows`). They show on the Household
 page (Settings tab, **Claim**: **Claim** or **Not mine**) and in Household only mode's sorting
 pile. The combined register shows a claimed entry with the claimant's payee and logo ("Alex's
 payment") and no possible-duplicate flag; an entry naming the other person that they haven't
