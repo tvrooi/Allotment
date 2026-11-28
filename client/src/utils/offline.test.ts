@@ -29,6 +29,16 @@ describe('offline copy (property-based)', () => {
     ]) {
       expect(isOfflineQuery([key])).toBe(false);
     }
+    // Household only mode and its data persist in the person-scoped offline copy
+    for (const key of [
+      ['server-mode'],
+      ['households'],
+      ['shared-households'],
+      ['shared-households', 'link-1', 'register'],
+      ['household-sort-pile', 'g1'],
+    ]) {
+      expect(isOfflineQuery(key)).toBe(true);
+    }
     fc.assert(
       fc.property(fc.constantFrom(...OFFLINE_QUERY_KEYS), fc.array(fc.anything()), (k, rest) => {
         expect(isOfflineQuery([k, ...rest])).toBe(true);

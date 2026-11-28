@@ -406,6 +406,44 @@ test('Alex can split an expense by exact amounts on a newly joined household', a
   await partner.keyboard.press('Escape');
 });
 
+test('Alex stays in Household only with cached data after an offline reload', async ({
+  baseURL,
+}) => {
+  // Wait for the person-scoped offline copy to save server-mode and household data
+  const offlineCopy = () =>
+    partner.evaluate(
+      () =>
+        new Promise<string | null>((resolve) => {
+          const req = indexedDB.open('flybudget-offline', 1);
+          req.onupgradeneeded = () => req.result.createObjectStore('kv');
+          req.onerror = () => resolve(null);
+          req.onsuccess = () => {
+            const get = req.result.transaction('kv').objectStore('kv').get('snapshot');
+            get.onsuccess = () => resolve(get.result ? JSON.stringify(get.result) : null);
+            get.onerror = () => resolve(null);
+          };
+        }),
+    );
+  await expect.poll(offlineCopy, { timeout: 10_000 }).toContain('server-mode');
+  await expect.poll(offlineCopy, { timeout: 10_000 }).toContain('Dinner');
+
+  // Server unreachable on reload: attempting /budget still stays on /split with cached entries
+  const blockApi = (route: { abort: (reason?: string) => Promise<void> }) =>
+    route.abort('connectionrefused');
+  await partner.route('**/api/**', blockApi);
+  try {
+    await partner.goto(`${baseURL}/budget`);
+    await expect(partner).toHaveURL(/\/split$/);
+    await expect(partner.getByRole('navigation')).toHaveCount(0);
+    await expect(partner.getByRole('heading', { level: 1, name: 'Home with Alex' })).toBeVisible();
+    await expect(partner.getByRole('button', { name: /Dinner/ })).toBeVisible();
+  } finally {
+    await partner.unroute('**/api/**', blockApi);
+  }
+  await partner.reload();
+  await expect(partner.getByRole('button', { name: 'Settings' })).toBeVisible();
+});
+
 test('Alex switches to the full app and finds everything in place', async ({ baseURL }) => {
   await partner.getByRole('button', { name: 'Settings' }).click();
   const settings = partner.getByRole('dialog', { name: 'Settings' });
