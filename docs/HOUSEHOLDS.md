@@ -326,8 +326,9 @@ claimed says "Not matched yet on Alex's side". Your own entries the other person
 A claimed payment is held like a linked one: its amount, date and account can't change, it can't be
 split, made a transfer, shared again or shared by a rule, and undoing its file import keeps it.
 Its category, notes and payee can change. Deleting it removes the claim, and the entry is unlinked
-again. If the owner changes the entry's amount or date, or removes it, the claim shows "changed or
-removed, claim again" (**Clear** removes it). Stopping combining hides claims; combining again
+again. If the owner changes the entry's amount, date, payer or repayment direction, or removes it,
+the claim shows "changed or removed, claim again" (**Clear** removes it). Stopping combining hides
+claims; combining again
 shows them. Only the person an entry names can claim it, never the entry's owner on their behalf,
 and the gateway checks the amount, date and direction against the owner's budget. Claims and the
 sorting pile are never reachable by an access token. They are part of backups (format 35).
