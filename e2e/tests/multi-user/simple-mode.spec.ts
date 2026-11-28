@@ -318,6 +318,74 @@ test('Alex can clear a stale match after a reload when the owner edits or remove
   await expect(partner.getByRole('button', { name: '1 payment to sort' })).toBeVisible();
 });
 
+test('Alex can match an incoming repayment when the balance is already square', async () => {
+  // Clear any leftover payment in the sorting pile first (from the stale-claim test above)
+  const home = await (await owner.request.get(`/api/households/${groupId}`)).json();
+  const alexHere = (home.people as { id: string; name: string }[]).find((p) => p.name === 'Alex')!;
+  const tristanHere = (home.people as { id: string; name: string }[]).find(
+    (p) => p.name === 'Tristan',
+  )!;
+  // Re-record a $20 expense paid by Alex and Tristan's $10 repayment on Tristan's side so balance is square
+  // Wait: first make sure balance is currently square by settling whatever is owed if needed:
+  const currentReg = await register(partner);
+  const alexBal = currentReg.people.find((p) => p.name === 'Alex')!.balance;
+  if (alexBal !== 0) {
+    // Re-add the $90 Woolworths expense that was removed in the stale-claim test so we return to $0
+    await owner.request.post(`/api/households/${groupId}/events`, {
+      data: {
+        kind: 'expense',
+        date: today,
+        description: 'Woolworths groceries',
+        amount: 9_000,
+        payerId: alexHere.id,
+        mode: 'equal',
+        shares: home.people.map((p: { id: string }) => ({ personId: p.id, value: 1 })),
+      },
+    });
+  }
+  await owner.request.post(`/api/households/${groupId}/events`, {
+    data: {
+      kind: 'expense',
+      date: today,
+      description: 'Bakery',
+      amount: 2_000,
+      payerId: alexHere.id,
+      mode: 'equal',
+      shares: home.people.map((p: { id: string }) => ({ personId: p.id, value: 1 })),
+    },
+  });
+  const repaid = await owner.request.post(`/api/households/${groupId}/events`, {
+    data: {
+      kind: 'settlement',
+      date: today,
+      description: 'Repayment from Tristan',
+      amount: 1_000,
+      payerId: tristanHere.id,
+      recipientId: alexHere.id,
+    },
+  });
+  expect(repaid.status()).toBe(201);
+
+  // Alex uploads an ING CSV containing the incoming $10 repayment while balance is square
+  const incomingCsv = [
+    'Date,Description,Credit,Debit,Balance',
+    `${bankDay},TRISTAN REPAYMENT,10.00,,2840.00`,
+  ].join('\n');
+  await partner.getByLabel('Bank file to upload').setInputFiles({
+    name: 'ing-repayment.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(incomingCsv),
+  });
+
+  // Balance is All square (Settle up is hidden), yet Repayments to match offers the incoming claim
+  await expect(partner.getByText('All square')).toBeVisible();
+  await expect(partner.getByRole('button', { name: 'Settle up' })).toHaveCount(0);
+  const repayRegion = partner.getByRole('region', { name: 'Repayments to match' });
+  await expect(repayRegion).toContainText(/Tristan recorded paying you A?\$10(\.00)?/);
+  await repayRegion.getByRole('button', { name: /Yes, that’s it/ }).click();
+  await expect(repayRegion).toHaveCount(0);
+});
+
 test('Alex switches to the full app and finds everything in place', async ({ baseURL }) => {
   await partner.getByRole('button', { name: 'Settings' }).click();
   const settings = partner.getByRole('dialog', { name: 'Settings' });
@@ -334,5 +402,5 @@ test('Alex switches to the full app and finds everything in place', async ({ bas
   }[];
   const ing = accounts.find((a) => a.name === 'ING')!;
   const rows = await (await partner.request.get(`/api/transactions?accountId=${ing.id}`)).json();
-  expect(rows).toHaveLength(4);
+  expect(rows).toHaveLength(5);
 });
