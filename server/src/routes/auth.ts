@@ -15,12 +15,7 @@ import { Router, type Request, type RequestHandler, type Response } from 'expres
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { timingSafeEqual } from 'crypto';
-import {
-  GATEWAY_HEADER,
-  GATEWAY_INTERNAL_HEADER,
-  gatewaySecret,
-  serverMode,
-} from '../config.js';
+import { GATEWAY_HEADER, GATEWAY_INTERNAL_HEADER, gatewaySecret, serverMode } from '../config.js';
 import { readCookie } from '../middleware/security.js';
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '../auth/password.js';
 import {

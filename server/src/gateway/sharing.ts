@@ -200,7 +200,8 @@ export function combine(viewerId: string, sides: [Side, Side], notes: HouseholdN
           : null,
         possibleDuplicate: false,
         claim,
-        unclaimedByPartner: !active && !e.fromBank && claimDirectionOf(e, s.partnerPersonId) !== null,
+        unclaimedByPartner:
+          !active && !e.fromBank && claimDirectionOf(e, s.partnerPersonId) !== null,
       };
     }),
   );

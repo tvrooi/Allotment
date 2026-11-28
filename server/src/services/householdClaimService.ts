@@ -62,11 +62,7 @@ function groupOf(groupId: string) {
 
 export function isClaimedTransaction(transactionId: string): boolean {
   return Boolean(
-    db
-      .select({ id: claims.id })
-      .from(claims)
-      .where(eq(claims.transactionId, transactionId))
-      .get(),
+    db.select({ id: claims.id }).from(claims).where(eq(claims.transactionId, transactionId)).get(),
   );
 }
 

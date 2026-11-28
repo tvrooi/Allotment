@@ -31,12 +31,8 @@ const GROUP_ID = 'g-plaid';
 beforeAll(() => {
   migrate(db, { migrationsFolder: 'src/db/migrations' });
   updateBudgetSettings({ currency: 'AUD' });
-  db.insert(accounts)
-    .values({ id: 'checking', name: 'Mock everyday', type: 'checking' })
-    .run();
-  db.insert(householdGroups)
-    .values({ id: GROUP_ID, name: 'Home', currency: 'AUD' })
-    .run();
+  db.insert(accounts).values({ id: 'checking', name: 'Mock everyday', type: 'checking' }).run();
+  db.insert(householdGroups).values({ id: GROUP_ID, name: 'Home', currency: 'AUD' }).run();
   db.insert(householdPeople)
     .values([
       { id: 'p-self', groupId: GROUP_ID, name: 'Alex', isSelf: 1 },
@@ -143,7 +139,11 @@ describe('syncPlaidItem with claimed household payments', () => {
     expect(result.errors).toEqual([]);
     expect(result.modified).toBe(1);
 
-    const claimedRow = db.select().from(transactions).where(eq(transactions.id, 'tx-claimed')).get()!;
+    const claimedRow = db
+      .select()
+      .from(transactions)
+      .where(eq(transactions.id, 'tx-claimed'))
+      .get()!;
     expect(claimedRow.amount).toBe(-9000);
     expect(claimedRow.date).toBe('2026-10-05');
     expect(listClaims(GROUP_ID).claims).toHaveLength(1);
@@ -194,7 +194,9 @@ describe('syncPlaidItem with claimed household payments', () => {
 
     const result = await syncPlaidItem('item-1');
     expect(result.removed).toBe(1);
-    expect(db.select().from(transactions).where(eq(transactions.id, 'tx-removed')).get()).toBeUndefined();
+    expect(
+      db.select().from(transactions).where(eq(transactions.id, 'tx-removed')).get(),
+    ).toBeUndefined();
     expect(listClaims(GROUP_ID).claims).toEqual([]);
   });
 });
