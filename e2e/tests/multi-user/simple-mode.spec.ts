@@ -386,6 +386,26 @@ test('Alex can match an incoming repayment when the balance is already square', 
   await expect(repayRegion).toHaveCount(0);
 });
 
+test('Alex can split an expense by exact amounts on a newly joined household', async () => {
+  await partner.getByRole('button', { name: 'Add expense' }).click();
+  const sheet = partner.getByRole('dialog', { name: 'Add' });
+  await sheet.getByLabel('Amount', { exact: true }).fill('100.00');
+  await sheet.getByLabel('What', { exact: true }).fill('Dinner');
+  await sheet.getByRole('button', { name: 'Change split' }).click();
+  await sheet.getByLabel('Split', { exact: true }).selectOption('exact');
+  await sheet.getByLabel("Alex's amount").fill('30');
+  await sheet.getByLabel("Tristan's amount").fill('70');
+  await sheet.getByRole('button', { name: 'Use this split' }).click();
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toBeHidden();
+
+  await partner.getByRole('button', { name: /Dinner/ }).click();
+  const detail = partner.getByRole('dialog', { name: 'Dinner' });
+  await expect(detail).toContainText(/A?\$30\.00/);
+  await expect(detail).toContainText(/A?\$70\.00/);
+  await partner.keyboard.press('Escape');
+});
+
 test('Alex switches to the full app and finds everything in place', async ({ baseURL }) => {
   await partner.getByRole('button', { name: 'Settings' }).click();
   const settings = partner.getByRole('dialog', { name: 'Settings' });
