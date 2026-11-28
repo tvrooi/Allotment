@@ -1,7 +1,32 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { useCurrencyStore } from '../../../store/currencyStore';
+import { usePreferencesStore } from '../../../store/preferencesStore';
 import { SIMPLE_FORBIDDEN_WORDS, simpleBalanceText } from './simpleBalance';
 
 // The simple screen's headline, in plain words (no budgeting terms)
+
+const originalCurrency = useCurrencyStore.getState().budgetCurrency;
+const originalPrefs = {
+  amountFormat: usePreferencesStore.getState().amountFormat,
+  symbolPosition: usePreferencesStore.getState().symbolPosition,
+  currencySymbol: usePreferencesStore.getState().currencySymbol,
+  currencyStyles: usePreferencesStore.getState().currencyStyles,
+};
+
+beforeEach(() => {
+  useCurrencyStore.getState().setBudgetCurrency('AUD');
+  usePreferencesStore.setState({
+    amountFormat: 'dot',
+    symbolPosition: 'auto',
+    currencySymbol: '$',
+    currencyStyles: {},
+  });
+});
+
+afterEach(() => {
+  useCurrencyStore.getState().setBudgetCurrency(originalCurrency);
+  usePreferencesStore.setState(originalPrefs);
+});
 
 const me = (balance: number) => ({ isMe: true, isPartner: false, name: 'Edward', balance });
 const tristan = (balance: number) => ({ isMe: false, isPartner: true, name: 'Tristan', balance });
