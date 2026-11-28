@@ -6,6 +6,7 @@ import {
   createHousehold,
   getHouseholdEvents,
   getSortPile,
+  removeClaim,
   removeHouseholdEvent,
   updateSortStartDate,
   type HouseholdSummary,
@@ -19,6 +20,7 @@ import {
   type CombinedEntry,
   type CombinedRegister,
   type HouseholdLink,
+  type StaleClaim,
 } from '../api/sharedHouseholds';
 import { useCanSave } from '../hooks/useConnection';
 import { useHouseholds } from '../hooks/useHouseholds';
@@ -33,9 +35,11 @@ import { PAGE_GUTTER } from '../components/ui/pageGutter';
 import { PayeeIcon } from '../components/payees/PayeeIcon';
 import { SavingPausedHint } from '../components/connection/SavingPausedHint';
 import { EditEntry } from '../components/household/EditEntry';
+import { refreshClaims } from '../components/household/ClaimList';
 import { SettleUp } from '../components/household/SettleUp';
 import { mapCombinedSettlements } from '../components/household/combinedSettleUp';
 import { simpleBalanceText } from '../components/household/simple/simpleBalance';
+import { SimpleStaleClaims } from '../components/household/simple/SimpleStaleClaims';
 import {
   refreshSimple,
   SimpleExpenseSheet,
@@ -198,6 +202,7 @@ function Combined({ link, group }: { link: HouseholdLink; group: HouseholdSummar
   const [settling, setSettling] = useState(false);
   const [lastUpload, setLastUpload] = useState<UploadResult | null>(null);
   const [open, setOpen] = useState<CombinedEntry | null>(null);
+  const [staleError, setStaleError] = useState('');
   const { data: register } = useQuery({
     queryKey: ['shared-households', link.id, 'register'],
     queryFn: () => getCombinedRegister(link.id),
@@ -212,6 +217,15 @@ function Combined({ link, group }: { link: HouseholdLink; group: HouseholdSummar
       setLastUpload(null);
       await refreshSimple(qc);
     },
+  });
+  const clearStale = useMutation({
+    mutationFn: (c: StaleClaim) => removeClaim(group.id, c.id),
+    onSuccess: async () => {
+      setStaleError('');
+      await refreshSimple(qc);
+      await refreshClaims(qc);
+    },
+    onError: (err: Error) => setStaleError(err.message),
   });
 
   const currency = register?.currency ?? group.currency;
@@ -278,6 +292,18 @@ function Combined({ link, group }: { link: HouseholdLink; group: HouseholdSummar
               Add them
             </Button>
           </p>
+        )}
+
+        {register && (
+          <SimpleStaleClaims
+            staleClaims={register.staleClaims}
+            partnerName={partnerName}
+            currency={currency}
+            canSave={canSave}
+            clearingId={clearStale.isPending ? (clearStale.variables?.id ?? null) : null}
+            error={staleError}
+            onClear={(c) => clearStale.mutate(c)}
+          />
         )}
 
         <section aria-labelledby="simple-recent">
@@ -453,6 +479,16 @@ function EntrySheet({
     onError: (err: Error) => setError(err.message),
   });
 
+  const clearMatch = useMutation({
+    mutationFn: (claimId: string) => removeClaim(group.id, claimId),
+    onSuccess: async () => {
+      await done();
+      await refreshClaims(qc);
+      onClose();
+    },
+    onError: (err: Error) => setError(err.message),
+  });
+
   return (
     <>
       <Modal isOpen={!editing} onClose={onClose} title={e.description}>
@@ -493,7 +529,19 @@ function EntrySheet({
             </p>
           )}
           {e.claim?.stale && (
-            <p className="text-caution">This changed after it was matched: match it again.</p>
+            <div className="space-y-2">
+              <p className="text-caution">This changed after it was matched: match it again.</p>
+              {e.claim.mine && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={!canSave || clearMatch.isPending}
+                  onClick={() => clearMatch.mutate(e.claim!.id)}
+                >
+                  Clear match
+                </Button>
+              )}
+            </div>
           )}
           <div>
             <label

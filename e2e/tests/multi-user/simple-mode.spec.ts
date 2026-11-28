@@ -279,6 +279,45 @@ test('Alex settles up and both are square', async () => {
   for (const p of (await register(owner)).people) expect(p.balance).toBe(0);
 });
 
+test('Alex can clear a stale match after a reload when the owner edits or removes a claimed entry', async () => {
+  const home = await (await owner.request.get(`/api/households/${groupId}`)).json();
+  const groceries = (home.events as { id: string; description: string; payerId: string }[]).find(
+    (e) => e.description === 'Woolworths groceries',
+  )!;
+
+  // Owner changes amount -> after reload, EntrySheet offers Clear match AND main screen shows it
+  const edited = await owner.request.put(`/api/households/${groupId}/events/${groceries.id}`, {
+    data: {
+      kind: 'expense',
+      date: today,
+      description: 'Woolworths groceries',
+      amount: 9_500,
+      payerId: groceries.payerId,
+      mode: 'equal',
+      shares: home.people.map((p: { id: string }) => ({ personId: p.id, value: 1 })),
+    },
+  });
+  expect(edited.status()).toBe(200);
+  await partner.reload();
+  await expect(partner.getByRole('region', { name: 'Matches to clear' })).toContainText(
+    'Tristan changed an entry matched to your payment',
+  );
+  await partner.getByRole('button', { name: /Woolworths groceries/ }).click();
+  await expect(partner.getByRole('button', { name: 'Clear match' })).toBeVisible();
+  await partner.keyboard.press('Escape');
+
+  // Owner removes the entry completely -> gone from Recent, still recoverable on main screen
+  const removed = await owner.request.delete(`/api/households/${groupId}/events/${groceries.id}`);
+  expect(removed.status()).toBe(200);
+  await partner.reload();
+  const staleRegion = partner.getByRole('region', { name: 'Matches to clear' });
+  await expect(staleRegion).toContainText('Tristan removed an entry matched to your payment');
+  await staleRegion.getByRole('button', { name: 'Clear match for WOOLWORTHS 1234' }).click();
+  await expect(staleRegion).toHaveCount(0);
+  // The payment returns to the sorting pile once its stale claim is cleared
+  await expect(partner.getByRole('button', { name: '1 payment to sort' })).toBeVisible();
+});
+
 test('Alex switches to the full app and finds everything in place', async ({ baseURL }) => {
   await partner.getByRole('button', { name: 'Settings' }).click();
   const settings = partner.getByRole('dialog', { name: 'Settings' });
