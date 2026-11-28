@@ -303,7 +303,7 @@ test('Alex can clear a stale match after a reload when the owner edits or remove
     'Tristan changed an entry matched to your payment',
   );
   await partner.getByRole('button', { name: /Woolworths groceries/ }).click();
-  await expect(partner.getByRole('button', { name: 'Clear match' })).toBeVisible();
+  await expect(partner.getByRole('button', { name: 'Clear match', exact: true })).toBeVisible();
   await partner.keyboard.press('Escape');
 
   // Owner removes the entry completely -> gone from Recent, still recoverable on main screen
@@ -401,8 +401,8 @@ test('Alex can split an expense by exact amounts on a newly joined household', a
 
   await partner.getByRole('button', { name: /Dinner/ }).click();
   const detail = partner.getByRole('dialog', { name: 'Dinner' });
-  await expect(detail).toContainText(/A?\$30\.00/);
-  await expect(detail).toContainText(/A?\$70\.00/);
+  await expect(detail).toContainText(/You\s*A?\$30(\.00)?/);
+  await expect(detail).toContainText(/Tristan\s*A?\$70(\.00)?/);
   await partner.keyboard.press('Escape');
 });
 

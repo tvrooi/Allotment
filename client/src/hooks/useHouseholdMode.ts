@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as serverApi from '../api/server';
-import { useOfflineCopy } from '../offline/snapshot';
+import { saveOfflineCopyNow, useOfflineCopy } from '../offline/snapshot';
+import { useConnectionStore } from '../store/connectionStore';
 import { resolveHouseholdMode } from '../utils/householdMode';
 import { useAuthStatus } from './useServer';
 
@@ -13,7 +14,8 @@ export { SIMPLE_PATH, simpleModeRedirect } from '../utils/householdMode';
 
 /** Whether the mode is on; only asked in multi-user mode (it isn't offered anywhere else) */
 export function useHouseholdMode() {
-  const { data: auth } = useAuthStatus();
+  const { data: auth, isError: authError } = useAuthStatus();
+  const reconnecting = useConnectionStore((s) => s.status === 'reconnecting');
   const offlineRestored = useOfflineCopy((s) => s.restored);
   const multiUser = auth ? !!auth.multiUser : undefined;
   const query = useQuery({
@@ -22,10 +24,13 @@ export function useHouseholdMode() {
     staleTime: 60_000,
     enabled: multiUser === true,
   });
+  const modePending =
+    query.isLoading || (offlineRestored && query.isFetching && !query.isFetchedAfterMount);
   return resolveHouseholdMode({
     multiUser,
+    authError: authError || reconnecting,
     mode: query.data,
-    isLoading: query.isLoading,
+    modePending,
     offlineRestored,
   });
 }
@@ -36,6 +41,7 @@ export function useSetHouseholdMode() {
     mutationFn: (householdOnly: boolean) => serverApi.setServerMode(householdOnly),
     onSuccess: (mode) => {
       qc.setQueryData(['server-mode'], mode);
+      void saveOfflineCopyNow(qc);
       void qc.invalidateQueries({ queryKey: ['server-mode'] });
     },
   });

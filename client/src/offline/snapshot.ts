@@ -59,6 +59,9 @@ export async function restoreOfflineCopy(qc: QueryClient): Promise<void> {
   if (!snapshot || !snapshotUsable(snapshot, Date.now()) || !ownCopy(snapshot)) return;
   try {
     hydrate(qc, snapshot.state);
+    // Restored data renders immediately (and stays usable offline), while marking it stale
+    // ensures an online reload refreshes from the server right away instead of waiting staleTime.
+    void qc.invalidateQueries({ refetchType: 'none' });
     useOfflineCopy.setState({ restored: true, dataAsOf: snapshot.savedAt });
   } catch {
     // A damaged copy: start without it
@@ -107,6 +110,13 @@ async function save(qc: QueryClient) {
     person: signedInPerson(),
     state,
   } satisfies Snapshot);
+}
+
+/** Writes the current offline copy immediately (used when switching app shell modes) */
+export function saveOfflineCopyNow(qc: QueryClient): Promise<void> {
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  return save(qc);
 }
 
 /** Keeps the copy up to date as data loads. Call once, after restoreOfflineCopy. */
