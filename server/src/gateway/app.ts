@@ -6,7 +6,7 @@ import http from 'http';
 import path from 'path';
 import { z } from 'zod';
 import { hostKind } from '../auth/hostKind.js';
-import { trustProxy } from '../config.js';
+import { GATEWAY_HEADER, trustProxy } from '../config.js';
 import {
   BANK_CALLBACK_PATH,
   errorHandler,
@@ -44,8 +44,6 @@ import {
 // decides the budget, and an access token names its own.
 
 export const SESSION_COOKIE = 'flybudget_session';
-/** Header carrying the secret to a budget (see routes/auth.ts, GATEWAY_HEADER) */
-const GATEWAY_HEADER = 'x-flybudget-gateway';
 /** How long an invitation code stays valid */
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** Sent by the app: whose budget the page shows (client/src/api/person.ts) */

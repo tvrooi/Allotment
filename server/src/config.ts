@@ -12,6 +12,14 @@
  * budget then listens on loopback only and accepts the secret instead of its own password.
  */
 export const gatewaySecret = process.env.FLYBUDGET_GATEWAY_SECRET || undefined;
+/** Header the multi-user gateway adds to requests it forwards for a signed-in person */
+export const GATEWAY_HEADER = 'x-flybudget-gateway';
+/**
+ * Header the gateway adds ONLY on its own internal loopback calls (never on browser-proxied
+ * `/api/*` requests, where `gateway/app.ts` strips all `x-flybudget-*` headers). Paired with
+ * `GATEWAY_HEADER`, this restricts internal-only budget routes (like partner claim writes).
+ */
+export const GATEWAY_INTERNAL_HEADER = 'x-flybudget-gateway-internal';
 /** The person this budget belongs to (behind the gateway): it routes access tokens by it */
 export const gatewayPersonId = /^[0-9a-f]{12}$/.test(process.env.FLYBUDGET_PERSON_ID ?? '')
   ? process.env.FLYBUDGET_PERSON_ID
