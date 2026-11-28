@@ -152,7 +152,7 @@ test('Alex joins the owner’s household in one step', async () => {
     data: {
       kind: 'expense',
       date: today,
-      description: 'Groceries',
+      description: 'Woolworths groceries',
       amount: 9_000,
       payerId: alexHere,
       mode: 'equal',
@@ -191,7 +191,9 @@ test('Alex uploads an ING file and sorts it: claim, share and not shared', async
     const card = pile.getByRole('article');
     const name = (await card.getByRole('heading').textContent())!.trim();
     if (name === 'WOOLWORTHS 1234') {
-      await expect(card).toContainText(/Tristan recorded “Groceries A?\$90(\.00)?, you paid”/);
+      await expect(card).toContainText(
+        /Tristan recorded “Woolworths groceries A?\$90(\.00)?, you paid”/,
+      );
       await card.getByRole('button', { name: 'Yes, that’s it' }).click();
     } else if (name === 'CHEMIST WAREHOUSE') {
       await card.getByRole('button', { name: 'Share 50/50' }).click();
@@ -235,7 +237,7 @@ test('the owner claims Alex’s entry the other way', async ({ baseURL }) => {
   await partner.getByRole('button', { name: 'Add expense' }).click();
   const sheet = partner.getByRole('dialog', { name: 'Add' });
   await sheet.getByLabel('Amount', { exact: true }).fill('50.00');
-  await sheet.getByLabel('What', { exact: true }).fill('Cinema');
+  await sheet.getByLabel('What', { exact: true }).fill('Hoyts cinema');
   await sheet.getByLabel('Paid by').selectOption({ label: 'Tristan' });
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toBeHidden();
@@ -257,8 +259,8 @@ test('the owner claims Alex’s entry the other way', async ({ baseURL }) => {
   });
   await owner.goto(`${baseURL}/household?household=${groupId}&tab=settings`);
   const toClaim = owner.getByRole('list', { name: 'Entries to claim' });
-  await expect(toClaim).toContainText('Cinema');
-  await toClaim.getByRole('button', { name: 'Claim your payment for Cinema' }).click();
+  await expect(toClaim).toContainText('Hoyts cinema');
+  await toClaim.getByRole('button', { name: 'Claim your payment for Hoyts cinema' }).click();
   await expect(toClaim).toHaveCount(0);
 
   // Alex owes $25 of the cinema: Tristan owes Alex $55 on both sides

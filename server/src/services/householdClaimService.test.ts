@@ -223,7 +223,7 @@ const entry = (over: Partial<RemoteClaimTarget> = {}): RemoteClaimTarget => ({
   kind: 'expense',
   date: '2026-10-05',
   amount: 9000,
-  description: 'Groceries',
+  description: 'Woolworths groceries',
   direction: 'out',
   ...over,
 });
@@ -256,6 +256,22 @@ describe('suggestions', () => {
     ]);
   });
 
+  it('refuses a contradicting payee and picks a compatible merchant within 3 days', () => {
+    tx(-9000, '2026-10-05', { payeeName: 'NETFLIX' });
+    const woolies = tx(-9000, '2026-10-06', { payeeName: 'WOOLWORTHS 1234' });
+    expect(suggestClaimMatches(groupId, [entry({ description: 'WOOLWORTHS' })])).toEqual([
+      expect.objectContaining({
+        ownerEventId: 'e1',
+        match: expect.objectContaining({ transactionId: woolies, date: '2026-10-06' }),
+      }),
+    ]);
+    // With only a contradicting merchant on the same day, offers nothing
+    db.delete(transactions).where(eq(transactions.id, woolies)).run();
+    expect(suggestClaimMatches(groupId, [entry({ description: 'WOOLWORTHS' })])).toEqual([
+      expect.objectContaining({ ownerEventId: 'e1', match: null }),
+    ]);
+  });
+
   it('pairs each payment at most once, exactly, within 3 days (property-based)', () => {
     const day = fc.integer({ min: 0, max: 20 }).map((d) => addDaysIso('2026-10-01', d));
     fc.assert(
@@ -266,6 +282,7 @@ describe('suggestions', () => {
             date: day,
             amount: fc.constantFrom(1000, 2500, 9000),
             direction: fc.constantFrom('out' as const, 'in' as const),
+            description: fc.constantFrom('WOOLWORTHS', 'COLES', 'CAFE', ''),
           }),
           { maxLength: 8 },
         ),
@@ -314,7 +331,7 @@ describe('suggestions', () => {
         const insert = (offset: number) =>
           tx(-9000, addDaysIso(date, offset), { payeeName: 'SHOP' });
         const [near] = nearFirst ? [insert(0), insert(2)] : [insert(2), insert(0)].reverse();
-        const [s] = suggestClaimMatches(groupId, [entry({ date })]);
+        const [s] = suggestClaimMatches(groupId, [entry({ date, description: 'SHOP' })]);
         expect(s.match?.transactionId).toBe(near);
       }),
       { numRuns: 25 },
