@@ -19,6 +19,7 @@ import { DatePicker } from '../../ui/DatePicker';
 import { SavingPausedHint } from '../../connection/SavingPausedHint';
 import { useClaim } from '../ClaimList';
 import { splitLabel } from '../splitLabel';
+import { forChoiceSplit } from './forChoice';
 import { refreshSimple, SimpleExpenseSheet, type SimplePerson } from './SimpleExpenseSheet';
 
 // The sorting pile: each new payment out, one card at a time, newest first. Share it, say it
@@ -58,12 +59,18 @@ export function SimpleSortPile(props: Props) {
   };
   const claim = useClaim(linkId, groupId);
   const share = useMutation({
-    mutationFn: async (item: SortPileItem) => {
-      const r = (await shareTransactions(groupId, [item.id])).results[0];
+    mutationFn: async ({
+      item,
+      split,
+    }: {
+      item: SortPileItem;
+      split?: HouseholdSplit | null;
+    }) => {
+      const r = (await shareTransactions(groupId, [item.id], split ?? undefined)).results[0];
       if (!r?.ok) throw new Error(r?.error ?? 'Could not share this payment');
-      return item;
+      return { item, split };
     },
-    onSuccess: async (item) => {
+    onSuccess: async ({ item, split }) => {
       await done();
       push({
         description: 'Share the payment',
@@ -72,7 +79,7 @@ export function SimpleSortPile(props: Props) {
           await refreshSimple(qc);
         },
         redo: async () => {
-          await shareTransactions(groupId, [item.id]);
+          await shareTransactions(groupId, [item.id], split ?? undefined);
           await refreshSimple(qc);
         },
       });
@@ -185,16 +192,31 @@ export function SimpleSortPile(props: Props) {
             </div>
           )}
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
-              className="flex-1"
+              className="flex-1 min-w-[7rem]"
               disabled={!canSave || busy}
-              onClick={() => share.mutate(item)}
+              onClick={() => share.mutate({ item })}
             >
               {splitLabel(defaultSplit, people) === '50/50' ? 'Share 50/50' : 'Share'}
             </Button>
+            {people.length === 2 && (
+              <Button
+                className="flex-1 min-w-[7rem]"
+                variant="secondary"
+                disabled={!canSave || busy}
+                onClick={() =>
+                  share.mutate({
+                    item,
+                    split: forChoiceSplit('partner', { people, defaultSplit, other: null }),
+                  })
+                }
+              >
+                For {partnerName}
+              </Button>
+            )}
             <Button
-              className="flex-1"
+              className="flex-1 min-w-[7rem]"
               variant="secondary"
               disabled={!canSave || busy}
               onClick={() => notShared.mutate(item)}

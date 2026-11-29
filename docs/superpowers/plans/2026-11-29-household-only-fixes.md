@@ -237,13 +237,13 @@ formats AUD that way. Check `simpleSplit.test.ts` for how it asserts money.
   payment with that split and pushes Undo/Redo described `'Share the payment'` (same as Share).
   Undo calls `removeSharedEntries`; Redo calls `shareTransactions` with the same split.
 
-- [ ] **Step 1:** Generalise the `share` mutation to take `{ item, split?: HouseholdSplit | null }`
+- [x] **Step 1:** Generalise the `share` mutation to take `{ item, split?: HouseholdSplit | null }`
       and pass `split` to `shareTransactions` and to the Redo. There is one mutation, not two.
-- [ ] **Step 2:** Buttons on the card, in a `flex flex-wrap gap-2` row: Share label (Task 1),
+- [x] **Step 2:** Buttons on the card, in a `flex flex-wrap gap-2` row: Share label (Task 1),
       `For {partnerName}`, `Not shared` (each `flex-1 min-w-[7rem]` so they wrap on a phone, not
       scroll), then `Change split…` below as now.
-- [ ] **Step 3:** `npm test --prefix client`, `npx tsc -b` (client) → pass.
-- [ ] **Step 4: Commit** `feat(simple-mode): For Tristan in the sorting pile, with Undo`
+- [x] **Step 3:** `npm test --prefix client`, `npx tsc -b` (client) → pass.
+- [x] **Step 4: Commit** `feat(simple-mode): For Tristan in the sorting pile, with Undo`
 
 ### Task 6: Show older on Recent; two silent failures
 
