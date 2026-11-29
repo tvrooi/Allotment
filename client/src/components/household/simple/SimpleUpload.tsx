@@ -88,16 +88,23 @@ export function SimpleUpload({ onDone }: { onDone: (result: UploadResult) => voi
       // Remembered like any import, so the full app reads this bank's files the same way
       const columns: Record<string, ColumnRole> = {};
       columnKeys(records[0]).forEach((key, i) => (columns[key] = preset.roles[i]));
-      await saveImportSettings(accountId, {
-        delimiter: preset.delimiter,
-        encoding: 'auto',
-        skipRows: preset.skipRows,
-        columns,
-        dateFormat: preset.dateFormat,
-        numberFormat: preset.numberFormat,
-        outWord: null,
-      }).catch(() => {});
+      let layoutError = '';
+      try {
+        await saveImportSettings(accountId, {
+          delimiter: preset.delimiter,
+          encoding: 'auto',
+          skipRows: preset.skipRows,
+          columns,
+          dateFormat: preset.dateFormat,
+          numberFormat: preset.numberFormat,
+          outWord: null,
+        });
+      } catch {
+        layoutError =
+          'Your payments are in, but this file’s layout wasn’t remembered. The next upload still works.';
+      }
       await refreshSimple(qc);
+      if (layoutError) setError(layoutError);
       onDone({
         imported: clean.length,
         outflows: clean.filter((r) => r.amount < 0).length,

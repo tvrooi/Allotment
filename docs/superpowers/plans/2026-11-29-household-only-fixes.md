@@ -258,18 +258,18 @@ formats AUD that way. Check `simpleSplit.test.ts` for how it asserts money.
 
 - Produces: `export function ShowOlder({ older, onClick }: { older: number; onClick: () => void })`.
 
-- [ ] **Step 1:** Move `ShowOlder`; Household.tsx behaviour is unchanged.
-- [ ] **Step 2:** Recent: `const [shown, setShown] = useState(100)`; render
+- [x] **Step 1:** Move `ShowOlder`; Household.tsx behaviour is unchanged.
+- [x] **Step 2:** Recent: `const [shown, setShown] = useState(100)`; render
       `entries.slice(0, shown)` and
       `<ShowOlder older={entries.length - shown > 0 ? entries.length - shown : 0} onClick={() => setShown(shown + 100)} />`.
-- [ ] **Step 3:** `addLookalikes` gets an `onError` that shows the message in a `role="alert"`
+- [x] **Step 3:** `addLookalikes` gets an `onError` that shows the message in a `role="alert"`
       line next to the "Add them" text.
-- [ ] **Step 4:** `SimpleUpload`: drop `.catch(() => {})`. Wrap `saveImportSettings` in its own
+- [x] **Step 4:** `SimpleUpload`: drop `.catch(() => {})`. Wrap `saveImportSettings` in its own
       try/catch that keeps the upload result (still calls `onDone`) and sets the error to
       `"Your payments are in, but this file’s layout wasn’t remembered. The next upload still works."`
       This copy avoids every forbidden word.
-- [ ] **Step 5:** `npm test --prefix client`, `npm run build --prefix client`, lint → pass.
-- [ ] **Step 6: Commit** `fix(simple-mode): show older entries and report two failures that were silent`
+- [x] **Step 5:** `npm test --prefix client`, `npm run build --prefix client`, lint → pass.
+- [x] **Step 6: Commit** `fix(simple-mode): show older entries and report two failures that were silent`
 
 ### Task 7: E2E for the new choices, docs, release
 

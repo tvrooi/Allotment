@@ -40,6 +40,7 @@ import { SavingPausedHint } from '../components/connection/SavingPausedHint';
 import { EditEntry } from '../components/household/EditEntry';
 import { refreshClaims, useClaim } from '../components/household/ClaimList';
 import { SettleUp } from '../components/household/SettleUp';
+import { ShowOlder } from '../components/household/ShowOlder';
 import { mapCombinedSettlements } from '../components/household/combinedSettleUp';
 import { simpleBalanceText } from '../components/household/simple/simpleBalance';
 import { SimpleRepaymentClaims } from '../components/household/simple/SimpleRepaymentClaims';
@@ -213,6 +214,8 @@ function Combined({ link, group }: { link: HouseholdLink; group: HouseholdSummar
   const [sorting, setSorting] = useState(false);
   const [settling, setSettling] = useState(false);
   const [lastUpload, setLastUpload] = useState<UploadResult | null>(null);
+  const [lookalikeError, setLookalikeError] = useState('');
+  const [shown, setShown] = useState(100);
   const [open, setOpen] = useState<CombinedEntry | null>(null);
   const [staleError, setStaleError] = useState('');
   const [repaymentClaimError, setRepaymentClaimError] = useState('');
@@ -241,9 +244,11 @@ function Combined({ link, group }: { link: HouseholdLink; group: HouseholdSummar
   const addLookalikes = useMutation({
     mutationFn: (u: UploadResult) => importConfirm(u.accountId, u.possibleDuplicates),
     onSuccess: async () => {
+      setLookalikeError('');
       setLastUpload(null);
       await refreshSimple(qc);
     },
+    onError: (err: Error) => setLookalikeError(err.message),
   });
   const clearStale = useMutation({
     mutationFn: (c: StaleClaim) => removeClaim(group.id, c.id),
@@ -308,17 +313,24 @@ function Combined({ link, group }: { link: HouseholdLink; group: HouseholdSummar
         )}
 
         {lastUpload && lastUpload.possibleDuplicates.length > 0 && (
-          <p className="text-sm text-text-secondary flex flex-wrap items-center gap-2">
-            {lastUpload.possibleDuplicates.length} looked like ones you already have, left out.
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={!canSave || addLookalikes.isPending}
-              onClick={() => addLookalikes.mutate(lastUpload)}
-            >
-              Add them
-            </Button>
-          </p>
+          <div className="space-y-1">
+            <p className="text-sm text-text-secondary flex flex-wrap items-center gap-2">
+              {lastUpload.possibleDuplicates.length} looked like ones you already have, left out.
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!canSave || addLookalikes.isPending}
+                onClick={() => addLookalikes.mutate(lastUpload)}
+              >
+                Add them
+              </Button>
+            </p>
+            {lookalikeError && (
+              <p role="alert" className="text-xs text-negative">
+                {lookalikeError}
+              </p>
+            )}
+          </div>
         )}
 
         <SimpleRepaymentClaims
@@ -370,35 +382,41 @@ function Combined({ link, group }: { link: HouseholdLink; group: HouseholdSummar
           ) : register.entries.length === 0 ? (
             <p className="text-sm text-text-tertiary mt-2">Nothing yet.</p>
           ) : (
-            <ul className="mt-1 divide-y divide-border-light">
-              {register.entries.slice(0, 100).map((e) => (
-                <li key={e.key}>
-                  <button
-                    type="button"
-                    onClick={() => setOpen(e)}
-                    className="w-full flex items-center gap-3 py-2.5 text-left min-h-11"
-                  >
-                    <PayeeIcon
-                      name={e.merchant?.name ?? e.description}
-                      logo={e.merchant?.logo ?? null}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm text-text truncate">
-                        {e.kind === 'settlement'
-                          ? 'Repayment'
-                          : (e.merchant?.name ?? e.description)}
+            <>
+              <ul className="mt-1 divide-y divide-border-light">
+                {register.entries.slice(0, shown).map((e) => (
+                  <li key={e.key}>
+                    <button
+                      type="button"
+                      onClick={() => setOpen(e)}
+                      className="w-full flex items-center gap-3 py-2.5 text-left min-h-11"
+                    >
+                      <PayeeIcon
+                        name={e.merchant?.name ?? e.description}
+                        logo={e.merchant?.logo ?? null}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm text-text truncate">
+                          {e.kind === 'settlement'
+                            ? 'Repayment'
+                            : (e.merchant?.name ?? e.description)}
+                        </span>
+                        <span className="block text-xs text-text-tertiary">
+                          {formatDay(e.date)} · {payerName(e, register)}
+                        </span>
                       </span>
-                      <span className="block text-xs text-text-tertiary">
-                        {formatDay(e.date)} · {payerName(e, register)}
+                      <span className="text-sm tabular-nums text-text shrink-0">
+                        {formatMoney(e.amount, currency)}
                       </span>
-                    </span>
-                    <span className="text-sm tabular-nums text-text shrink-0">
-                      {formatMoney(e.amount, currency)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <ShowOlder
+                older={register.entries.length - shown > 0 ? register.entries.length - shown : 0}
+                onClick={() => setShown((n) => n + 100)}
+              />
+            </>
           )}
         </section>
       </div>
@@ -410,6 +428,7 @@ function Combined({ link, group }: { link: HouseholdLink; group: HouseholdSummar
           </Button>
           <SimpleUpload
             onDone={(u) => {
+              setLookalikeError('');
               setLastUpload(u);
               if (u.outflows > 0) setSorting(true);
             }}
