@@ -107,7 +107,7 @@ it('calls an even two-person percentage or weight split 50/50', () => {
     returns `sliderSplit(0, self, partner)`. `other` returns `o.other`.
   - `forChoiceSummary(choice: ForChoice, o: { people: SimplePerson[]; payerId: string; amount: number; currency: string; defaultSplit: HouseholdSplit | null; other: HouseholdSplit | null }): string`
 
-- [ ] **Step 1: Write failing tests** (people `me`=Alex self, `partner`=Tristan, currency AUD;
+- [x] **Step 1: Write failing tests** (people `me`=Alex self, `partner`=Tristan, currency AUD;
       set the currency store as `simpleSplit.test.ts` does):
 
 ```ts
@@ -152,11 +152,11 @@ For `other`, `forChoiceSummary` returns `` `Split: ${describeSplit(other, people
 Match money with a regex that allows an optional `A` prefix (`/A?\$40\.00/`) if the store
 formats AUD that way. Check `simpleSplit.test.ts` for how it asserts money.
 
-- [ ] **Step 2:** `npm test --prefix client -- forChoice` → FAIL (module missing).
-- [ ] **Step 3:** Implement the three functions in `forChoice.ts`. For `both`, the text is
+- [x] **Step 2:** `npm test --prefix client -- forChoice` → FAIL (module missing).
+- [x] **Step 3:** Implement the three functions in `forChoice.ts`. For `both`, the text is
       `` `Split ${splitLabel(defaultSplit, people)}` ``.
-- [ ] **Step 4:** `npm test --prefix client -- forChoice` → PASS.
-- [ ] **Step 5: Commit** `feat(simple-mode): For choice helper for who an expense is for`
+- [x] **Step 4:** `npm test --prefix client -- forChoice` → PASS.
+- [x] **Step 5: Commit** `feat(simple-mode): For choice helper for who an expense is for`
 
 ### Task 3: No Weights in the simple screen's split editor
 
