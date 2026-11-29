@@ -406,7 +406,7 @@ test('Alex can split an expense by exact amounts on a newly joined household', a
   await partner.keyboard.press('Escape');
 });
 
-test('Alex stays in Household only with cached data after an offline reload', async ({
+test('Alex stays in Household only after an offline reload, without the combined household', async ({
   baseURL,
 }) => {
   // Wait for the person-scoped offline copy to save server-mode and household data
@@ -425,9 +425,10 @@ test('Alex stays in Household only with cached data after an offline reload', as
         }),
     );
   await expect.poll(offlineCopy, { timeout: 10_000 }).toContain('server-mode');
-  await expect.poll(offlineCopy, { timeout: 10_000 }).toContain('Dinner');
+  // The combined household holds Tristan's entries: it never goes into Alex's offline copy
+  expect(await offlineCopy()).not.toContain('shared-households');
 
-  // Server unreachable on reload: attempting /budget still stays on /split with cached entries
+  // Server unreachable on reload: attempting /budget still stays on /split, waiting to reconnect
   const blockApi = (route: { abort: (reason?: string) => Promise<void> }) =>
     route.abort('connectionrefused');
   await partner.route('**/api/**', blockApi);
@@ -435,8 +436,8 @@ test('Alex stays in Household only with cached data after an offline reload', as
     await partner.goto(`${baseURL}/budget`);
     await expect(partner).toHaveURL(/\/split$/);
     await expect(partner.getByRole('navigation')).toHaveCount(0);
-    await expect(partner.getByRole('heading', { level: 1, name: 'Home with Alex' })).toBeVisible();
-    await expect(partner.getByRole('button', { name: /Dinner/ })).toBeVisible();
+    await expect(partner.getByText(/Reconnect to see who owes whom/)).toBeVisible();
+    await expect(partner.getByRole('button', { name: /Dinner/ })).toHaveCount(0);
   } finally {
     await partner.unroute('**/api/**', blockApi);
   }

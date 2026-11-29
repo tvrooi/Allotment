@@ -353,8 +353,10 @@ gateway or in the demo. Every other page goes to `/split`.
   changed or removed a claimed entry (plus **Clear match** on the entry itself); recent entries of
   both (tap for the split, the shared note, and Edit or Remove for your own); **Add expense**
   (amount, what, who paid, the date, Change split with equal, percentage, weight or exact amounts;
-  or a repayment). The mode and its household data stay in the person-scoped offline copy, so an
-  offline reload keeps `/split` and its cached balance and recent entries.
+  or a repayment). The mode and your own household stay in the person-scoped offline copy, so an
+  offline reload keeps `/split`; the combined household (the other person's entries, the shared
+  balance) is never saved on the device, because stopping the link must end that view at once,
+  so offline the screen asks you to reconnect.
 - **Upload:** a CSV from ING Australia (`Date,Description,Credit,Debit,Balance`, day-first dates)
   imports with no mapping screen, into a record of the bank named "ING" made on the first upload.
   Exact repeats are left out by their stable ids; lookalikes are left out too, with "N looked like

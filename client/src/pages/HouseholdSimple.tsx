@@ -64,9 +64,13 @@ export default function HouseholdSimplePage() {
     queryKey: ['shared-households'],
     queryFn: getSharing,
   });
+  const connected = useCanSave();
   const [settings, setSettings] = useState(false);
   const active = sharing?.links.find((l) => l.status === 'active' && l.groupId);
   const group = active ? households.find((h) => h.id === active.groupId) : undefined;
+  // The combined household is never in the offline copy (utils/offline.ts), so offline it waits
+  // for the server rather than showing the join screen
+  const unreachable = !sharing && !connected;
 
   return (
     <div className="max-w-md mx-auto min-h-full flex flex-col">
@@ -84,7 +88,11 @@ export default function HouseholdSimplePage() {
         </button>
       </header>
 
-      {loadingHouseholds || loadingSharing ? (
+      {unreachable ? (
+        <p role="status" className={`${PAGE_GUTTER} py-8 text-sm text-text-secondary text-center`}>
+          You’re offline. Reconnect to see who owes whom and your shared entries.
+        </p>
+      ) : loadingHouseholds || loadingSharing ? (
         <div className={`${PAGE_GUTTER} py-6`}>
           <div className="h-32 rounded-lg bg-surface-alt animate-pulse" />
         </div>
