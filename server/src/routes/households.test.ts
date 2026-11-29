@@ -519,8 +519,7 @@ describe('household attribution', () => {
   it("lists recurring bills shared with the household with everyone's share and unshared payments", async () => {
     const g = await group();
     const [me, alex, sam] = g.people;
-    const day = (offset: number) =>
-      new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const day = (offset: number) => addDaysIso(todayIso(), offset);
     db.insert(payees).values({ id: 'ovo', name: 'OVO Energy' }).run();
     db.insert(schedules)
       .values([
@@ -616,8 +615,7 @@ describe('household attribution', () => {
   it('splits a recurring bill its own way and shares its new payments automatically', async () => {
     const g = await group();
     const [me, alex, sam] = g.people;
-    const day = (offset: number) =>
-      new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const day = (offset: number) => addDaysIso(todayIso(), offset);
     db.insert(payees).values({ id: 'loop', name: 'Superloop' }).run();
     db.insert(schedules)
       .values({
@@ -691,7 +689,7 @@ describe('household attribution', () => {
     // Automatic sharing: new payments from today on, never the ones before
     const auto = await call(`/${g.group.id}/recurring-bills/net`, { autoShare: true }, 'PUT');
     expect(auto.data.recurringBills.find((b: any) => b.scheduleId === 'net').autoShareFrom).toBe(
-      new Date().toISOString().slice(0, 10),
+      todayIso(),
     );
     db.transaction(() => {
       insertNewTransaction({
@@ -752,7 +750,7 @@ describe('household attribution', () => {
 
   it('follows an edited recurring amount, including an occurrence due today', async () => {
     const g = await group();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayIso();
     db.insert(schedules)
       .values({
         id: 'rent',
@@ -788,8 +786,7 @@ describe('household attribution', () => {
 
   it('stops flagging old payments once the owner sets or keeps the amount', async () => {
     const g = await group();
-    const day = (offset: number) =>
-      new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const day = (offset: number) => addDaysIso(todayIso(), offset);
     db.insert(payees).values({ id: 'ovo-rise', name: 'OVO Energy' }).run();
     db.insert(schedules)
       .values({
