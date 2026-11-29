@@ -296,6 +296,82 @@ time (**Stop combining**, or declining or cancelling a request); the other's vie
 the shared notes are deleted. Both households keep their own entries. Read-only access tokens and
 the MCP endpoint belong to one budget and never reach a combined register.
 
+### Combined settle-up
+
+A combined household shows **Settle up** under "Balances, both households": who pays whom to clear
+what the two people paid for each other across **both** ledgers, from the same
+`suggestSettlements` a single household uses (the gateway's register returns `direct` and
+`settlements`, keyed by person). A repayment is always recorded in the budget of the person who
+presses **Record**, as their own entry, paid ahead when their own ledger alone shows less owed.
+The offer to link a matching bank payment looks only at that person's own payments, matched
+against the combined balance (`GET /api/households/:id/repayment-suggestions?partnerPersonId=&owed=`).
+
+### Partner links (claims)
+
+When the other person records an entry naming you as payer (or a repayment you made or received),
+your own bank payment for it can be **claimed**: linked to their entry rather than shared again
+(`docs/HOUSEHOLD-PARTNER-LINKS.md`, option B). The claim is a row in your budget
+(`household_entry_claims`); their budget never sees your payment beyond its payee name and logo.
+Suggestions pair each such entry with your payment of the same amount, in the right direction,
+dated within 3 days, with a payee that does not contradict the entry's description, from a
+personal account in the household's currency, not a transfer, split, correction, shared or
+claimed payment, nearest day first and each payment once, using the file-import duplicate
+matcher (`importDuplicates.matchExistingRows`). They show on the Household
+page (Settings tab, **Claim**: **Claim** or **Not mine**) and in Household only mode's sorting
+pile. The combined register shows a claimed entry with the claimant's payee and logo ("Alex's
+payment") and no possible-duplicate flag; an entry naming the other person that they haven't
+claimed says "Not matched yet on Alex's side". Your own entries the other person claimed say
+"Linked on Alex's side".
+
+A claimed payment is held like a linked one: its amount, date and account can't change (including
+from bank sync modifications), it can't be split, made a transfer, shared again or shared by a
+rule, and undoing its file import keeps it.
+Its category, notes and payee can change. Deleting it (or bank sync removal) removes the claim,
+and the entry is unlinked again. If the owner changes the entry's amount, date, payer or repayment
+direction, or removes it, the claim shows "changed or removed, claim again" (**Clear** removes it).
+Stopping combining hides claims; combining again
+shows them. Only the person an entry names can claim it, never the entry's owner on their behalf,
+and claim writes are only accepted through the gateway's validated `/api/shared-households` path,
+which checks the amount, date and direction against the owner's budget. Claims and the
+sorting pile are never reachable by an access token. They are part of backups (format 35).
+
+## Household only mode
+
+For someone who only splits costs with one other person (the owner's partner, say), behind the
+multi-user gateway: the whole app becomes one phone-first screen, `/split`, with none of the
+budgeting words. The administrator ticks **Start in Household only** when adding the person
+(Settings → Server → People), or anyone turns it on with **Switch to Household only** (Settings →
+Server). It is stored in the person's own budget (`budget_settings.household_only`,
+`GET/PUT /api/server/mode`), so it follows them across devices; it isn't offered without the
+gateway or in the demo. Every other page goes to `/split`.
+
+- **Joining:** the other person's combine request shows as one card; **Join** makes a household
+  named as theirs with the two of you, split equally, starting the sorting pile today, and accepts
+  in the same step (a retry reuses the household made last time).
+- **The screen:** who owes whom across both ledgers ("You owe Tristan $42.10", "All square") with
+  **Settle up**; **Repayments to match** when an incoming or outgoing repayment matches your bank
+  payment (shown even when the balance is square); **Matches to clear** when the other person
+  changed or removed a claimed entry (plus **Clear match** on the entry itself); recent entries of
+  both (tap for the split, the shared note, and Edit or Remove for your own); **Add expense**
+  (amount, what, who paid, the date, Change split with equal, percentage, weight or exact amounts;
+  or a repayment). The mode and your own household stay in the person-scoped offline copy, so an
+  offline reload keeps `/split`; the combined household (the other person's entries, the shared
+  balance) is never saved on the device, because stopping the link must end that view at once,
+  so offline the screen asks you to reconnect.
+- **Upload:** a CSV from ING Australia (`Date,Description,Credit,Debit,Balance`, day-first dates)
+  imports with no mapping screen, into a record of the bank named "ING" made on the first upload.
+  Exact repeats are left out by their stable ids; lookalikes are left out too, with "N looked like
+  ones you already have, left out" and **Add them**. A file the preset doesn't know opens the usual
+  import screens with the file already chosen.
+- **The sorting pile:** each new payment out from the household's sorting start date, one card at a
+  time: **Share 50/50** (the default split), **Change split…**, **Not shared** (it stays in your
+  budget and the other person never sees it), or **Yes, that's it** when the other person already
+  recorded it as paid by you (a claim). Each has Undo. Money in is never in the pile. On the first
+  pile it offers once to sort payments from before the start date. Settings lists **Payments you
+  didn't share**, each with **Put back to sort**.
+- **Use the full Allotment** (Settings) turns the mode off: the bank record, its payments, the
+  household and the claims are already ordinary data, so nothing moves. It can be turned on again.
+
 ## Expenses and people
 
 Record a shared expense with a date, total, payer and participants. Choose equal,

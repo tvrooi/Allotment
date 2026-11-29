@@ -5,6 +5,7 @@ import {
   accounts,
   transactions,
   transferMatchDismissals,
+  householdEntryClaims,
   householdEvents,
   upAccountMappings,
   upSourceRecords,
@@ -77,6 +78,7 @@ export function newTransferRow(fields: {
  */
 const eligible = and(
   sql`not exists (select 1 from household_events he where he.transaction_id = ${transactions.id})`,
+  sql`not exists (select 1 from household_entry_claims hc where hc.transaction_id = ${transactions.id})`,
   isNull(transactions.transferTransactionId),
   eq(transactions.isParent, 0),
   isNull(transactions.parentTransactionId),
@@ -156,6 +158,14 @@ function loadDismissed(): Set<string> {
 function ineligibleReason(row: TransactionRow): string | null {
   if (db.select().from(householdEvents).where(eq(householdEvents.transactionId, row.id)).get())
     return 'Remove the linked household entry before changing this payment into a transfer';
+  if (
+    db
+      .select()
+      .from(householdEntryClaims)
+      .where(eq(householdEntryClaims.transactionId, row.id))
+      .get()
+  )
+    return 'Remove the household claim before changing this payment into a transfer';
   if (row.reconciled === 1) return 'Reconciled transactions are locked';
   if (row.transferTransactionId) return 'This is already a transfer';
   if (row.isParent === 1 || row.parentTransactionId)

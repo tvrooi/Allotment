@@ -1,5 +1,12 @@
 import { db } from '../db/index.js';
-import { accounts, payees, transactions, householdEvents, upDeletedImports } from '../db/schema.js';
+import {
+  accounts,
+  payees,
+  transactions,
+  householdEntryClaims,
+  householdEvents,
+  upDeletedImports,
+} from '../db/schema.js';
 import { desc, eq, inArray, like, not } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { unlinkOccurrenceByTransactionId } from './matchingEngine.js';
@@ -73,6 +80,8 @@ export function deleteTransactionRow(row: { id: string; transferTransactionId: s
       })
       .where(inArray(householdEvents.transactionId, ids))
       .run();
+    // A claimed payment's claim goes with it: the other side's entry is unlinked again
+    tx.delete(householdEntryClaims).where(inArray(householdEntryClaims.transactionId, ids)).run();
     for (const id of ids) unlinkOccurrenceByTransactionId(id);
     const other = row.transferTransactionId
       ? tx.select().from(transactions).where(eq(transactions.id, row.transferTransactionId)).get()

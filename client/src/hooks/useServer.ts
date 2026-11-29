@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { NetworkError } from '../api/client';
 import * as authApi from '../api/auth';
 import { setSignedInPerson } from '../api/person';
 import * as serverApi from '../api/server';
@@ -7,7 +8,12 @@ import { clearOfflineCopy } from '../offline/snapshot';
 
 /** Login status (server mode). Shared with AuthGate, which fetched it on startup. */
 export const useAuthStatus = () =>
-  useQuery({ queryKey: ['auth-status'], queryFn: authApi.getAuthStatus, staleTime: Infinity });
+  useQuery({
+    queryKey: ['auth-status'],
+    queryFn: authApi.getAuthStatus,
+    staleTime: Infinity,
+    retry: (failures, err) => !(err instanceof NetworkError) && failures < 1,
+  });
 
 export const useServerInfo = () =>
   useQuery({ queryKey: ['server-info'], queryFn: serverApi.getServerInfo, staleTime: 5 * 60_000 });

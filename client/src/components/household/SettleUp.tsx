@@ -4,6 +4,7 @@ import {
   getRepaymentSuggestions,
   recordRepayment,
   recordSettleUp,
+  type CombinedDirect,
   type RepaymentSuggestion,
   type SettleUpTransfer,
 } from '../../api/households';
@@ -22,6 +23,15 @@ interface Props {
   settlements: SettleUpTransfer[];
   /** What each person owes the household account: put into the account, not paid to a person */
   poolOwed: { personId: string; amount: number }[];
+  /**
+   * A combined household (multi-user): what is owed may be in the other person's budget, so a
+   * repayment recorded here can be more than this ledger shows (recorded as paid ahead)
+   */
+  advance?: boolean;
+  /** A combined household's balance with the partner, to offer your matching bank payment */
+  combinedDirect?: CombinedDirect | null;
+  /** Hides the heading and explanation (a sheet that has its own) */
+  bare?: boolean;
 }
 
 /**
@@ -29,7 +39,16 @@ interface Props {
  * other, each recorded with one click. If a bank payment of yours already looks like one, the
  * button links that payment instead, so it is not recorded twice.
  */
-export function SettleUp({ groupId, currency, people, settlements, poolOwed }: Props) {
+export function SettleUp({
+  groupId,
+  currency,
+  people,
+  settlements,
+  poolOwed,
+  advance = false,
+  combinedDirect,
+  bare = false,
+}: Props) {
   const qc = useQueryClient();
   const canSave = useCanSave();
   const [error, setError] = useState('');
@@ -37,12 +56,24 @@ export function SettleUp({ groupId, currency, people, settlements, poolOwed }: P
   const self = people.find((p) => p.isSelf);
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? 'Someone';
   const { data: suggestions = [] } = useQuery({
-    queryKey: ['repayments', groupId],
-    queryFn: () => getRepaymentSuggestions(groupId),
+    queryKey: [
+      'repayments',
+      groupId,
+      combinedDirect?.partnerPersonId ?? null,
+      combinedDirect?.owed ?? null,
+    ],
+    queryFn: () => getRepaymentSuggestions(groupId, combinedDirect ?? undefined),
   });
   const refresh = async () => {
     setError('');
-    for (const key of ['households', 'shared-households', 'budget', 'budget-summary', 'review']) {
+    for (const key of [
+      'households',
+      'shared-households',
+      'household-sort-pile',
+      'budget',
+      'budget-summary',
+      'review',
+    ]) {
       await qc.invalidateQueries({ queryKey: [key] });
     }
     await qc.invalidateQueries({ queryKey: ['repayments', groupId] });
@@ -50,12 +81,12 @@ export function SettleUp({ groupId, currency, people, settlements, poolOwed }: P
   const onError = (e: Error) => setError(e.message);
   const record = useMutation({
     mutationFn: (t: SettleUpTransfer) =>
-      recordSettleUp(groupId, t, { from: name(t.fromId), to: name(t.toId) }, todayIso()),
+      recordSettleUp(groupId, t, { from: name(t.fromId), to: name(t.toId) }, todayIso(), advance),
     onSuccess: refresh,
     onError,
   });
   const link = useMutation({
-    mutationFn: (s: RepaymentSuggestion) => recordRepayment(groupId, s, self!.id),
+    mutationFn: (s: RepaymentSuggestion) => recordRepayment(groupId, s, self!.id, advance),
     onSuccess: refresh,
     onError,
   });
@@ -77,11 +108,15 @@ export function SettleUp({ groupId, currency, people, settlements, poolOwed }: P
 
   return (
     <div>
-      <h3 className="text-base font-semibold text-text">Settle up</h3>
-      <p className="text-xs text-text-tertiary">
-        Repayments that clear what people owe each other for things they paid themselves. Nothing is
-        recorded until you click.
-      </p>
+      {!bare && (
+        <>
+          <h3 className="text-base font-semibold text-text">Settle up</h3>
+          <p className="text-xs text-text-tertiary">
+            Repayments that clear what people owe each other for things they paid themselves.
+            Nothing is recorded until you click.
+          </p>
+        </>
+      )}
       {error && (
         <p role="alert" className="text-xs text-negative mt-1">
           {error}

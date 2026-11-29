@@ -18,9 +18,11 @@ interface Props {
   /** What "Equal" means here, e.g. "Equal" or "The household's default split" */
   equalLabel?: string;
   saving?: boolean;
-  /** Offer fixed amounts (a recurring bill, where each payment is the same) */
+  /** Offer fixed/exact amounts (for a single expense or a recurring bill) */
   allowFixed?: boolean;
-  /** The amount the bill is expected to be, to compare fixed amounts with */
+  /** Single expense (not a recurring bill): show expense-appropriate wording and require total match */
+  singleExpense?: boolean;
+  /** The amount the expense or bill is expected to be, to compare fixed amounts with */
   expected?: number;
   currency?: string;
   /** The save button's words; the default saves a split */
@@ -42,6 +44,7 @@ export function SplitEditor({
   equalLabel,
   saving,
   allowFixed,
+  singleExpense,
   expected,
   currency = 'AUD',
   saveLabel = 'Save split',
@@ -101,7 +104,14 @@ export function SplitEditor({
             { value: 'percentage', label: 'Percentages' },
             { value: 'weight', label: 'Weights (for example 2 : 1 : 1)' },
             ...(allowFixed || mode === 'exact'
-              ? [{ value: 'exact', label: "Fixed amounts (for example each person's rent)" }]
+              ? [
+                  {
+                    value: 'exact',
+                    label: singleExpense
+                      ? 'Exact amounts'
+                      : "Fixed amounts (for example each person's rent)",
+                  },
+                ]
               : []),
           ]}
         />
@@ -118,6 +128,10 @@ export function SplitEditor({
                   onChange={(amount) =>
                     setValues((prev) => ({ ...prev, [p.id]: Math.max(0, amount) }))
                   }
+                  // Live, so the total and Save follow typing: tapping Save would blur too late
+                  onTextChange={(amount) =>
+                    setValues((prev) => ({ ...prev, [p.id]: Math.max(0, amount ?? 0) }))
+                  }
                 />
               ) : (
                 <Input
@@ -133,13 +147,30 @@ export function SplitEditor({
         {mode === 'exact' && (
           <p className="text-xs text-text-tertiary" aria-live="polite">
             Adds up to {formatMoney(fixedTotal, currency)}
-            {expected !== undefined && expected !== fixedTotal
-              ? `; the next payment is expected to be ${formatMoney(expected, currency)}. A payment that doesn't match isn't shared automatically.`
-              : '. A payment that doesn’t match it isn’t shared automatically.'}
+            {singleExpense
+              ? expected !== undefined && expected > 0 && expected !== fixedTotal
+                ? ` — needs ${formatMoney(expected, currency)}.`
+                : '.'
+              : expected !== undefined && expected !== fixedTotal
+                ? `; the next payment is expected to be ${formatMoney(expected, currency)}. A payment that doesn't match isn't shared automatically.`
+                : '. A payment that doesn’t match it isn’t shared automatically.'}
           </p>
         )}
         <div className="flex gap-2">
-          <Button size="sm" variant="secondary" onClick={save} disabled={saving || !allValid}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={save}
+            disabled={
+              saving ||
+              !allValid ||
+              (singleExpense &&
+                mode === 'exact' &&
+                expected !== undefined &&
+                expected > 0 &&
+                fixedTotal !== expected)
+            }
+          >
             {saveLabel}
           </Button>
           {onCancel && (

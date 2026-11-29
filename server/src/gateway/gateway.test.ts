@@ -372,7 +372,87 @@ describe('multi-user gateway', () => {
     );
     expect(both.map((r) => r.status).sort()).toEqual([201, 400]);
     expect((await owner('GET', '/api/shared-households')).body.links).toHaveLength(1);
-    await owner('DELETE', `/api/shared-households/${both.find((r) => r.status === 201)!.body.id}`);
+    const activeLinkId = both.find((r) => r.status === 201)!.body.id as string;
+
+    // Partner links: claim creation is reachable ONLY through the gateway's validated
+    // /api/shared-households/:linkId/claims path, never by POSTing directly to /api/households/:id/claims
+    expect(
+      (
+        await partner('POST', `/api/shared-households/${activeLinkId}/accept`, {
+          groupId: ours.group.id,
+          partnerPersonId: edTristan.id,
+        })
+      ).status,
+    ).toBe(200);
+    const partnerAccounts = (await partner('GET', '/api/accounts')).body as { id: string }[];
+    const payment = (
+      await partner('POST', '/api/transactions', {
+        accountId: partnerAccounts[0].id,
+        date: '2026-10-05',
+        amount: -6_000,
+        payeeName: 'Mock Grocer',
+      })
+    ).body;
+    const ownerState = (
+      await owner('POST', `/api/households/${home.group.id}/events`, {
+        kind: 'expense',
+        date: '2026-10-05',
+        description: 'Mock Grocer',
+        amount: 6_000,
+        payerId: ed.id,
+        shares: [me, ed].map((p: { id: string }) => ({ personId: p.id, value: 1 })),
+        mode: 'weight',
+      })
+    ).body;
+    const ownerEntry = (ownerState.events as { id: string; description: string }[]).find(
+      (e) => e.description === 'Mock Grocer',
+    )!;
+    const directClaimBody = {
+      ownerId,
+      ownerEventId: 'not-a-real-entry',
+      transactionId: payment.id,
+      expectedAmount: 6_000,
+      expectedDate: '2026-10-05',
+      expectedDirection: 'out',
+    };
+    // Direct POST via the generic /api proxy is refused — even with a forged internal header
+    expect(
+      (await partner('POST', `/api/households/${ours.group.id}/claims`, directClaimBody)).status,
+    ).toBe(403);
+    expect(
+      (
+        await partner('POST', `/api/households/${ours.group.id}/claims`, directClaimBody, {
+          'x-flybudget-gateway-internal': '1',
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await partner('POST', `/api/households/${ours.group.id}/claims/suggestions`, {
+          entries: [],
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await partner('POST', `/api/households/${ours.group.id}/claims/dismiss`, {
+          ownerId,
+          ownerEventId: ownerEntry.id,
+        })
+      ).status,
+    ).toBe(403);
+    // Allowed: claiming through the gateway's validated route succeeds, and unclaiming directly works
+    const claimed = await partner('POST', `/api/shared-households/${activeLinkId}/claims`, {
+      ownerId,
+      ownerEventId: ownerEntry.id,
+      transactionId: payment.id,
+    });
+    expect(claimed.status).toBe(201);
+    expect(
+      (await partner('DELETE', `/api/households/${ours.group.id}/claims/${claimed.body.id}`))
+        .status,
+    ).toBe(204);
+    await owner('DELETE', `/api/shared-households/${activeLinkId}`);
   }, 120_000);
 
   it("reports the gateway's sign-in in Settings → Server, not a missing budget password", async () => {
@@ -738,6 +818,43 @@ describe('multi-user gateway', () => {
       ).status,
     ).toBe(404);
   });
+
+  it('starts a new person in Household only when the administrator asks, and not otherwise', async () => {
+    const simple = await owner('POST', '/api/people', { name: 'Zoe', householdOnly: true });
+    expect(simple.status).toBe(201);
+    expect(simple.body.householdOnly).toBe(true);
+    const zoe = browser();
+    expect(
+      (
+        await zoe('POST', '/api/auth/accept-invite', {
+          name: 'Zoe',
+          code: simple.body.inviteCode,
+          password: 'zoe-pass-123',
+        })
+      ).status,
+    ).toBe(204);
+    expect((await zoe('GET', '/api/server/mode')).body).toEqual({
+      householdOnly: true,
+      available: true,
+    });
+
+    const full = await owner('POST', '/api/people', { name: 'Sam' });
+    expect(full.status).toBe(201);
+    expect(full.body.householdOnly).toBe(false);
+    const sam = browser();
+    await sam('POST', '/api/auth/accept-invite', {
+      name: 'Sam',
+      code: full.body.inviteCode,
+      password: 'sam-pass-1234',
+    });
+    expect((await sam('GET', '/api/server/mode')).body).toEqual({
+      householdOnly: false,
+      available: true,
+    });
+    expect((await owner('POST', '/api/people', { name: 'Bad', householdOnly: 'yes' })).status).toBe(
+      400,
+    );
+  }, 120_000);
 
   it('disables a person: signed out, no sign-in, budget stopped', async () => {
     expect((await owner('POST', `/api/people/${partnerId}/disable`)).body).toMatchObject({

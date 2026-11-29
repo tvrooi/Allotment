@@ -6,6 +6,8 @@ import { PayAhead } from '../household/PayAhead';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { HouseholdIcon } from '../household/HouseholdIcon';
 import { useHouseholds } from '../../hooks/useHouseholds';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { removeClaim } from '../../api/households';
 import { Link, useNavigate } from 'react-router-dom';
 import { useState, useEffect, useId, useRef } from 'react';
 import { X, Lock, Repeat, Unlink, Wand2, Split, ChevronDown, ChevronUp } from 'lucide-react';
@@ -90,6 +92,18 @@ export function TransactionDetailPanel({
   const linkedSchedule = tx.scheduleId ? schedules.find((s) => s.id === tx.scheduleId) : null;
   const { data: households = [] } = useHouseholds();
   const sharedWith = tx.household ? households.find((h) => h.id === tx.household!.id) : undefined;
+  const claimedFor = tx.householdClaim
+    ? households.find((h) => h.id === tx.householdClaim!.groupId)
+    : undefined;
+  const qc = useQueryClient();
+  const unclaim = useMutation({
+    mutationFn: () => removeClaim(tx.householdClaim!.groupId, tx.householdClaim!.id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['transactions'] });
+      void qc.invalidateQueries({ queryKey: ['shared-households'] });
+      void qc.invalidateQueries({ queryKey: ['household-sort-pile'] });
+    },
+  });
   const freqMap = new Map(RECURRENCE_TYPE_LABELS.map((f) => [f.value, f.label]));
 
   const fieldId = useId();
@@ -621,7 +635,22 @@ export function TransactionDetailPanel({
       </div>
 
       <div className="px-5 py-4 border-t border-border space-y-2">
-        {sharedWith ? (
+        {claimedFor ? (
+          <div className="flex items-center gap-2 text-sm" data-testid="claimed-for-household">
+            <HouseholdIcon name={claimedFor.name} logo={claimedFor.logo} size="sm" />
+            <span className="flex-1 min-w-0 truncate text-text-secondary">
+              Claimed for <span className="font-medium text-text">{claimedFor.name}</span>
+            </span>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!canSave || unclaim.isPending}
+              onClick={() => unclaim.mutate()}
+            >
+              Unclaim
+            </Button>
+          </div>
+        ) : sharedWith ? (
           <div className="flex items-center gap-2 text-sm" data-testid="shared-with-household">
             <HouseholdIcon name={sharedWith.name} logo={sharedWith.logo} size="sm" />
             <span className="flex-1 min-w-0 truncate text-text-secondary">

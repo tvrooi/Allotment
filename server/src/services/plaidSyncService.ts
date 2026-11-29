@@ -9,6 +9,7 @@ import { minorUnits } from '../utils/currencies.js';
 import { accountTransactionSum } from './balances.js';
 import { deletedImportIds, deleteTransactionRow } from './transactionHelpers.js';
 import { syncedTransferChange } from './transferService.js';
+import { isClaimedTransaction } from './householdClaimService.js';
 
 export interface SyncResult {
   itemId: string;
@@ -117,7 +118,10 @@ export async function syncPlaidItem(plaidItemId: string): Promise<SyncResult> {
       // Plaid's `name` is the original bank description, as on the added path
       const importedPayee = tx.name || payeeName;
       // One transaction: the other side of a transfer and this row change together
-      db.transaction(() => {
+      const updated = db.transaction(() => {
+        // A claimed payment is locked against amount/date edits so a partner's remote entry
+        // cannot silently drift out of sync with the claimant's bank row
+        if (isClaimedTransaction(existing.id)) return false;
         // A transfer's other side follows, or the two are unlinked (see syncedTransferChange)
         const transfer = syncedTransferChange(existing, {
           date: tx.date,
@@ -142,9 +146,10 @@ export async function syncPlaidItem(plaidItemId: string): Promise<SyncResult> {
         // Its value (and a transfer's other side's) follows; a typed-in one stays unless the
         // amount changed
         refreshMainAmounts([existing.id], { keepManual: amount === existing.amount });
+        return true;
       });
 
-      result.modified++;
+      if (updated) result.modified++;
     }
 
     const itemAccountIds = mappings.flatMap((m) => (m.accountId ? [m.accountId] : []));

@@ -48,6 +48,21 @@ import {
   updateRecurringBill,
 } from '../services/householdService.js';
 import { todayIso } from '../services/mainAmountService.js';
+import {
+  ClaimError,
+  createClaim,
+  dismissClaimSuggestion,
+  listClaims,
+  removeClaim,
+  suggestClaimMatches,
+} from '../services/householdClaimService.js';
+import { gatewayPersonId } from '../config.js';
+import {
+  SortError,
+  getSortPile,
+  setSortDismissed,
+  updateSortStartDate,
+} from '../services/householdSortService.js';
 import { logoSchema } from '../utils/logo.js';
 import { payeeKeySchema } from '../utils/payeeKey.js';
 
@@ -62,6 +77,8 @@ const groupSchema = z.object({
   people: z.array(name).min(2).max(50),
   selfIndex: z.number().int().min(0),
   includeBills: z.boolean().default(true),
+  /** Household only mode: the sorting pile starts the day they join */
+  sortStartDate: date.optional(),
 });
 function run(res: Response, fn: () => unknown, status = 200) {
   try {
@@ -120,6 +137,7 @@ householdsRouter.post('/', (req, res) =>
         currency: input.currency,
         accountId: input.accountId,
         includeBills: input.includeBills ? 1 : 0,
+        sortStartDate: input.sortStartDate ?? null,
       };
       db.insert(groups).values(group).run();
       input.people.forEach((n, i) =>
@@ -411,9 +429,18 @@ householdsRouter.delete('/:id/bills/:billId', (req, res) =>
   run(res, () => deleteBill(req.params.id, req.params.billId)),
 );
 // Money received that looks like someone repaying what they owe (the owner confirms each)
-householdsRouter.get('/:id/repayment-suggestions', (req, res) =>
-  run(res, () => repaymentSuggestions(req.params.id, todayIso())),
-);
+householdsRouter.get('/:id/repayment-suggestions', (req, res) => {
+  // A combined household's balance with the partner (gateway), when the client has it
+  const combined = z
+    .object({
+      partnerPersonId: z.string().min(1).max(64),
+      owed: z.coerce.number().int().min(-1e12).max(1e12),
+    })
+    .safeParse(req.query);
+  run(res, () =>
+    repaymentSuggestions(req.params.id, todayIso(), combined.success ? combined.data : undefined),
+  );
+});
 // One shared recurring bill, person by person: shares owed and the deposits that paid them
 householdsRouter.get('/:id/recurring-bills/:scheduleId/reconciliation', (req, res) =>
   run(res, () =>
@@ -456,6 +483,120 @@ householdsRouter.delete('/:id/events/:eventId', (req, res) =>
   run(res, () => removeEvent(req.params.id, req.params.eventId)),
 );
 // What was added, changed, removed or settled, newest first
+// Partner links (services/householdClaimService.ts). Never reachable by an access token
+// (auth/accessTokens.ts UNREADABLE, and no assistant policy row). The gateway calls these with
+// the other side's entries as their budget has them now.
+function claimRoute(res: Response, fn: () => unknown, status = 200) {
+  try {
+    const result = fn();
+    if (status === 204) return void res.status(204).send();
+    res.status(status).json(result);
+  } catch (error) {
+    if (error instanceof ClaimError)
+      return void res.status(error.status).json({ error: error.message });
+    if (error instanceof z.ZodError) return void res.status(400).json({ error: 'Invalid claim' });
+    throw error;
+  }
+}
+function requireGatewayInternal(res: Response, fn: () => unknown, status = 200) {
+  if (!res.locals.gatewayInternal)
+    return void res
+      .status(403)
+      .json({ error: 'Claims can only be created through a combined household' });
+  return claimRoute(res, fn, status);
+}
+const remoteId = z.string().trim().min(1).max(64);
+const remoteEntry = z.object({
+  ownerId: remoteId,
+  eventId: remoteId,
+  kind: z.enum(['expense', 'settlement']),
+  date,
+  amount: money,
+  description: z.string().max(200),
+  direction: z.enum(['out', 'in']),
+});
+householdsRouter.get('/:id/claims', (req, res) => claimRoute(res, () => listClaims(req.params.id)));
+householdsRouter.post('/:id/claims/suggestions', (req, res) =>
+  requireGatewayInternal(res, () =>
+    suggestClaimMatches(
+      req.params.id,
+      z.object({ entries: z.array(remoteEntry).max(2000) }).parse(req.body).entries,
+    ),
+  ),
+);
+householdsRouter.post('/:id/claims', (req, res) =>
+  requireGatewayInternal(
+    res,
+    () =>
+      createClaim(
+        req.params.id,
+        z
+          .object({
+            ownerId: remoteId,
+            ownerEventId: remoteId,
+            transactionId: z.string().min(1).max(64),
+            expectedAmount: money,
+            expectedDate: date,
+            expectedDirection: z.enum(['out', 'in']),
+          })
+          .parse(req.body),
+        gatewayPersonId,
+      ),
+    201,
+  ),
+);
+householdsRouter.post('/:id/claims/dismiss', (req, res) =>
+  requireGatewayInternal(
+    res,
+    () => {
+      const input = z.object({ ownerId: remoteId, ownerEventId: remoteId }).parse(req.body);
+      dismissClaimSuggestion(req.params.id, input.ownerId, input.ownerEventId);
+    },
+    204,
+  ),
+);
+householdsRouter.delete('/:id/claims/:claimId', (req, res) =>
+  claimRoute(res, () => removeClaim(req.params.id, req.params.claimId), 204),
+);
+
+// The sorting pile (services/householdSortService.ts); never reachable by an access token
+function sortRoute(res: Response, fn: () => unknown) {
+  try {
+    res.json(fn());
+  } catch (error) {
+    if (error instanceof SortError)
+      return void res.status(error.status).json({ error: error.message });
+    if (error instanceof z.ZodError) return void res.status(400).json({ error: 'Invalid request' });
+    throw error;
+  }
+}
+householdsRouter.get('/:id/sort-pile', (req, res) =>
+  sortRoute(res, () => getSortPile(req.params.id, { dismissed: req.query.dismissed === '1' })),
+);
+householdsRouter.put('/:id/sort-pile/start-date', (req, res) =>
+  sortRoute(res, () =>
+    updateSortStartDate(
+      req.params.id,
+      z
+        .object({
+          sortStartDate: z.string().max(10).optional(),
+          markOffered: z.boolean().optional(),
+        })
+        .strict()
+        .parse(req.body),
+    ),
+  ),
+);
+householdsRouter.post('/:id/sort-pile/dismiss', (req, res) =>
+  sortRoute(res, () => {
+    const input = z
+      .object({ transactionId: z.string().min(1).max(64), dismissed: z.boolean() })
+      .strict()
+      .parse(req.body);
+    return setSortDismissed(req.params.id, input.transactionId, input.dismissed);
+  }),
+);
+
 householdsRouter.get('/:id/activity', (req, res) =>
   run(res, () => {
     snapshot(req.params.id);

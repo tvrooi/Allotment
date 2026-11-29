@@ -15,7 +15,7 @@ import { Router, type Request, type RequestHandler, type Response } from 'expres
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { timingSafeEqual } from 'crypto';
-import { gatewaySecret, serverMode } from '../config.js';
+import { GATEWAY_HEADER, GATEWAY_INTERNAL_HEADER, gatewaySecret, serverMode } from '../config.js';
 import { readCookie } from '../middleware/security.js';
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '../auth/password.js';
 import {
@@ -265,8 +265,7 @@ authRouter.delete('/sessions/:id', (req, res) => {
   res.status(204).send();
 });
 
-/** Header the multi-user gateway adds to requests it forwards for a signed-in person */
-export const GATEWAY_HEADER = 'x-flybudget-gateway';
+export { GATEWAY_HEADER, GATEWAY_INTERNAL_HEADER };
 
 /** Whether the request carries the gateway's secret (multi-user mode only) */
 function fromGateway(req: Request) {
@@ -374,7 +373,10 @@ export const requireSession: RequestHandler = (req, res, next) => {
       .status(403)
       .json({ error: 'The assistant endpoint is for access tokens; the owner uses the app' });
   if (gatewaySecret) {
-    if (fromGateway(req)) return next();
+    if (fromGateway(req)) {
+      if (req.headers[GATEWAY_INTERNAL_HEADER] === '1') res.locals.gatewayInternal = true;
+      return next();
+    }
     return void res.status(401).json({ error: 'Login required' });
   }
   const token = sessionToken(req);

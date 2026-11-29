@@ -20,6 +20,20 @@ export interface ServerInfo {
 
 export const getServerInfo = () => apiFetch<ServerInfo>('/server/info');
 
+/** Household only mode (multi-user only; `available` is false anywhere else) */
+export interface ServerMode {
+  householdOnly: boolean;
+  available: boolean;
+}
+
+export const getServerMode = () => apiFetch<ServerMode>('/server/mode');
+
+export const setServerMode = (householdOnly: boolean) =>
+  apiFetch<ServerMode>('/server/mode', {
+    method: 'PUT',
+    body: JSON.stringify({ householdOnly }),
+  });
+
 /** A signed-in browser (server mode). `id` is opaque: it can't be used to sign in. */
 export interface SignedInDevice {
   id: string;

@@ -7,7 +7,9 @@ import type { CreateTransactionData, CreateTransferData } from '../api/transacti
 
 /**
  * Cached answers worth keeping on the device: the budget data itself. Never sign-in state,
- * signed-in devices, server details or bank connections.
+ * signed-in devices, server details or bank connections. Never a combined household
+ * (`shared-households`) either: it holds the other person's entries, and stopping the link must
+ * end their view at once, which a copy left on their device would outlive.
  */
 export const OFFLINE_QUERY_KEYS: ReadonlySet<string> = new Set([
   'accounts',
@@ -19,6 +21,8 @@ export const OFFLINE_QUERY_KEYS: ReadonlySet<string> = new Set([
   'custom-reports',
   'dashboards',
   'goals',
+  'household-sort-pile',
+  'households',
   'payees',
   'reports',
   'rules',
@@ -26,6 +30,7 @@ export const OFFLINE_QUERY_KEYS: ReadonlySet<string> = new Set([
   'schedule-occurrences',
   'schedule-summary',
   'schedules',
+  'server-mode',
   'tags',
   'transactions',
 ]);

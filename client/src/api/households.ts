@@ -79,16 +79,103 @@ export const setHouseholdLogo = (groupId: string, logo: string | null) =>
     body: JSON.stringify({ logo }),
   });
 
-export const shareTransactions = (groupId: string, transactionIds: string[]) =>
+/** Shares payments, with the household's default split unless `split` is given */
+export const shareTransactions = (
+  groupId: string,
+  transactionIds: string[],
+  split?: HouseholdSplit,
+) =>
   apiFetch<ShareResult>(`/households/${groupId}/share`, {
     method: 'POST',
-    body: JSON.stringify({ transactionIds }),
+    body: JSON.stringify(split ? { transactionIds, split } : { transactionIds }),
   });
 
-export const getRepaymentSuggestions = (groupId: string) =>
-  apiFetch<RepaymentSuggestion[]>(`/households/${groupId}/repayment-suggestions`);
+/**
+ * A combined household's balance with the partner (negative = you owe them), so your own
+ * repayment is offered even when the debt is in their budget
+ */
+export interface CombinedDirect {
+  partnerPersonId: string;
+  owed: number;
+}
 
-export const recordRepayment = (groupId: string, s: RepaymentSuggestion, selfId: string) =>
+export const getRepaymentSuggestions = (groupId: string, combined?: CombinedDirect) =>
+  apiFetch<RepaymentSuggestion[]>(
+    `/households/${groupId}/repayment-suggestions${
+      combined
+        ? `?${new URLSearchParams({
+            partnerPersonId: combined.partnerPersonId,
+            owed: String(combined.owed),
+          })}`
+        : ''
+    }`,
+  );
+
+/** Makes a household (Household only mode: the one-step join makes it) */
+export const createHousehold = (body: {
+  name: string;
+  currency: 'AUD';
+  people: string[];
+  selfIndex: number;
+  includeBills?: boolean;
+  sortStartDate?: string;
+}) =>
+  apiFetch<{ group: { id: string }; people: { id: string; name: string; isSelf: number }[] }>(
+    '/households',
+    { method: 'POST', body: JSON.stringify(body) },
+  );
+
+// ─── Partner links (claims) and the sorting pile ──────────────────────────────
+
+/** Removes this budget's claim: the other side's entry is unlinked again */
+export const removeClaim = (groupId: string, claimId: string) =>
+  apiFetch<void>(`/households/${groupId}/claims/${encodeURIComponent(claimId)}`, {
+    method: 'DELETE',
+  });
+
+export interface SortPileItem {
+  id: string;
+  date: string;
+  /** What was paid, positive minor units */
+  amount: number;
+  payeeName: string | null;
+  importedPayee: string | null;
+  notes: string | null;
+}
+
+export interface SortPile {
+  sortStartDate: string | null;
+  sortEarlierOffered: boolean;
+  hasEarlierPayments: boolean;
+  items: SortPileItem[];
+}
+
+export const getSortPile = (groupId: string, opts: { dismissed?: boolean } = {}) =>
+  apiFetch<SortPile>(`/households/${groupId}/sort-pile${opts.dismissed ? '?dismissed=1' : ''}`);
+
+export const updateSortStartDate = (
+  groupId: string,
+  body: { sortStartDate?: string; markOffered?: boolean },
+) =>
+  apiFetch<{ sortStartDate: string | null; sortEarlierOffered: boolean }>(
+    `/households/${groupId}/sort-pile/start-date`,
+    { method: 'PUT', body: JSON.stringify(body) },
+  );
+
+/** "Not shared" (true) or "Put back to sort" (false) */
+export const setSortDismissed = (groupId: string, transactionId: string, dismissed: boolean) =>
+  apiFetch<{ transactionId: string; dismissed: boolean }>(
+    `/households/${groupId}/sort-pile/dismiss`,
+    { method: 'POST', body: JSON.stringify({ transactionId, dismissed }) },
+  );
+
+/** `advance`: a combined household's repayment, owed across both budgets rather than in this one */
+export const recordRepayment = (
+  groupId: string,
+  s: RepaymentSuggestion,
+  selfId: string,
+  advance = false,
+) =>
   apiFetch<unknown>(`/households/${groupId}/events`, {
     method: 'POST',
     body: JSON.stringify(
@@ -110,6 +197,7 @@ export const recordRepayment = (groupId: string, s: RepaymentSuggestion, selfId:
               payerId: selfId,
               recipientId: s.personId,
               transactionId: s.transactionId,
+              ...(advance ? { advance: true } : {}),
             }
           : {
               kind: 'settlement',
@@ -119,6 +207,7 @@ export const recordRepayment = (groupId: string, s: RepaymentSuggestion, selfId:
               payerId: s.personId,
               recipientId: selfId,
               transactionId: s.transactionId,
+              ...(advance ? { advance: true } : {}),
             },
     ),
   });
@@ -156,11 +245,13 @@ export const recordSharedExpense = (
     }),
   });
 
+/** `advance`: a combined household's repayment may be more than this budget's own ledger shows */
 export const recordSettleUp = (
   groupId: string,
   t: SettleUpTransfer,
   names: { from: string; to: string },
   date: string,
+  advance = false,
 ) =>
   apiFetch<unknown>(`/households/${groupId}/events`, {
     method: 'POST',
@@ -171,6 +262,7 @@ export const recordSettleUp = (
       amount: t.amount,
       payerId: t.fromId,
       recipientId: t.toId,
+      ...(advance ? { advance: true } : {}),
     }),
   });
 

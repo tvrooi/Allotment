@@ -13,6 +13,8 @@ import {
   householdRecurringBills,
   householdBillDismissals,
   householdActivity,
+  householdEntryClaims,
+  householdClaimDismissals,
   paymentPlans,
   paymentPlanInstalments,
   paymentPlanDismissals,
@@ -120,7 +122,7 @@ import { PAYEE_KEY } from '../utils/payeeKey.js';
 // this installation.
 
 export const BACKUP_FORMAT = 'flybudget-backup';
-export const BACKUP_VERSION = 34;
+export const BACKUP_VERSION = 35;
 
 /** Every table in a backup, parents before the tables that reference them. */
 const TABLES = {
@@ -188,6 +190,9 @@ const TABLES = {
   // Household bill suggestions dismissed (format 34)
   householdBillDismissals,
   householdActivity,
+  // Partner links: claimed payments and "Not mine" entries (format 35), after transactions
+  householdEntryClaims,
+  householdClaimDismissals,
   paymentPlans,
   paymentPlanInstalments,
   paymentPlanDismissals,
@@ -403,6 +408,16 @@ export function parseBackup(input: unknown): ParsedBackup {
         if (![0, 1].includes(Number(row.skipCategoryFollowup)))
           throw new InvalidBackupError('Invalid payee setting');
       }
+      // Household simple mode (format 35): 0/1 flags and a sorting start date. Older backups have none.
+      const flag = (v: unknown) => v === undefined || v === null || v === 0 || v === 1;
+      if (
+        (name === 'budgetSettings' && !flag(row.householdOnly)) ||
+        (name === 'householdGroups' &&
+          (!flag(row.sortEarlierOffered) ||
+            (row.sortStartDate != null && !isoDate.safeParse(row.sortStartDate).success))) ||
+        (name === 'transactions' && !flag(row.householdSortDismissed))
+      )
+        throw new InvalidBackupError(`Row ${i + 1} of "${name}" has an invalid household setting`);
       if (name === 'transactions' && row.hiddenFromReports !== undefined) {
         if (![0, 1].includes(Number(row.hiddenFromReports)))
           throw new InvalidBackupError('Invalid report visibility');
@@ -587,6 +602,20 @@ export function parseBackup(input: unknown): ParsedBackup {
       !isoDate.safeParse(String(d.dismissedAt).slice(0, 10)).success
     )
       throw new InvalidBackupError('Invalid household bill dismissal');
+  // Partner links (format 35): a claim names a payment in this backup. Older backups have none.
+  for (const c of result.householdEntryClaims)
+    if (
+      Number(c.ownerAmount) <= 0 ||
+      !isoDate.safeParse(c.ownerDate).success ||
+      !isoDate.safeParse(String(c.claimedAt).slice(0, 10)).success ||
+      !transactionIds.has(String(c.transactionId)) ||
+      !String(c.ownerId).trim() ||
+      !String(c.ownerEventId).trim()
+    )
+      throw new InvalidBackupError('Invalid household claim');
+  for (const d of result.householdClaimDismissals)
+    if (!isoDate.safeParse(String(d.dismissedAt).slice(0, 10)).success)
+      throw new InvalidBackupError('Invalid household claim dismissal');
   // Working from home (format 33). Older backups have none.
   for (const h of result.taxHomeHours)
     if (!isoDate.safeParse(h.workDate).success || Number(h.minutes) < 1 || Number(h.minutes) > 1440)

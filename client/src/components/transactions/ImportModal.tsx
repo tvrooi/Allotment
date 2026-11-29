@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Upload, AlertTriangle, CheckCircle, X } from 'lucide-react';
 import { Modal } from '../ui/Modal';
@@ -21,6 +21,7 @@ import {
   columnKeys,
   fileCategoryKey,
   decodeCsvBytes,
+  detectCsvPreset,
   detectDelimiter,
   detectSkipRows,
   detectDateFormat,
@@ -69,6 +70,8 @@ interface Props {
   accountId: string;
   /** After an import: the dates it covers, so the register can show them instead of an empty month */
   onImported?: (range: { from: string; to: string }) => void;
+  /** A file already chosen elsewhere (Household only upload of a file it doesn't recognise) */
+  initialFile?: File | null;
 }
 
 type Step = 'upload' | 'statement' | 'map' | 'categories' | 'preview' | 'done';
@@ -129,7 +132,7 @@ const DUPLICATE_SOURCE = {
   file: 'from an earlier import',
 } as const;
 
-export function ImportModal({ isOpen, onClose, accountId, onImported }: Props) {
+export function ImportModal({ isOpen, onClose, accountId, onImported, initialFile }: Props) {
   const [step, setStep] = useState<Step>('upload');
   // Amounts are read in the account's currency (no decimals for yen)
   const currency = useAccountCurrency()(accountId);
@@ -391,8 +394,35 @@ export function ImportModal({ isOpen, onClose, accountId, onImported }: Props) {
     setEncoding('auto');
     setUsingSaved(false);
     const content = decodeCsvBytes(buffer, 'auto');
+    // A bank Allotment knows (ING Australia): its columns and formats, with no mapping screen
+    const preset = detectCsvPreset(parseCsvRecords(content, ',')[0] ?? []);
+    if (preset) {
+      loadCsv(content, preset.delimiter, preset.skipRows, null, preset.roles);
+      setDateFormatChoice(preset.dateFormat);
+      setNumberFormatChoice(preset.numberFormat);
+      const all = parseCsvRecords(content, preset.delimiter);
+      const built = buildImportRows(all.slice(preset.skipRows + 1), preset.roles, {
+        dateFormat: preset.dateFormat,
+        numberFormat: preset.numberFormat,
+        minor: minorUnits(currency),
+      });
+      // Anything it can't read stays on the mapping screen, where the person can see why
+      if (typeof built !== 'string' && built.rows.length) {
+        await runPreview(built.rows, built.skipped);
+      }
+      return;
+    }
     loadCsv(content, detectDelimiter(content), null, savedSettings);
   }
+
+  // A file chosen before the dialog opened is read as soon as it opens
+  const openedWith = useRef<File | null>(null);
+  useEffect(() => {
+    if (!isOpen || !initialFile || openedWith.current === initialFile) return;
+    openedWith.current = initialFile;
+    void handleFile(initialFile);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per file; handleFile reads the latest state
+  }, [isOpen, initialFile]);
 
   function handleDrop(e: React.DragEvent) {
     e.preventDefault();

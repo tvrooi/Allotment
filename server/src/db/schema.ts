@@ -160,6 +160,8 @@ export const transactions = sqliteTable(
     importBatchId: text('import_batch_id').references(() => importBatches.id, {
       onDelete: 'set null',
     }),
+    /** 1 = "Not shared" in the household sorting pile (migration 0089): left out of the pile */
+    householdSortDismissed: integer('household_sort_dismissed').notNull().default(0),
     createdAt: text('created_at')
       .notNull()
       .default(sql`(datetime('now'))`),
@@ -1308,6 +1310,11 @@ export const budgetSettings = sqliteTable('budget_settings', {
    */
   capitalLossesCarriedIn: integer('capital_losses_carried_in').notNull().default(0),
   capitalLossesCarriedInFy: integer('capital_losses_carried_in_fy'),
+  /**
+   * Behind the multi-user gateway: 1 = the app is only the phone-first household screen
+   * (/split); 0 or null = the full app (migration 0089)
+   */
+  householdOnly: integer('household_only'),
   updatedAt: text('updated_at')
     .notNull()
     .default(sql`(datetime('now'))`),
@@ -1350,6 +1357,10 @@ export const householdGroups = sqliteTable('household_groups', {
   isDefault: integer('is_default').notNull().default(0),
   /** 0 = bills are off for this household (a partner split, say): the page hides them, nothing is deleted */
   includeBills: integer('include_bills').notNull().default(1),
+  /** The sorting pile offers payments from this day on (YYYY-MM-DD); null = none yet (migration 0089) */
+  sortStartDate: text('sort_start_date'),
+  /** 1 = "Also sort payments from before then?" was offered once */
+  sortEarlierOffered: integer('sort_earlier_offered').notNull().default(0),
 });
 /** More pool accounts for a group (an Up 2Up spending account and its savers, say) */
 export const householdPoolAccounts = sqliteTable(
@@ -1472,6 +1483,53 @@ export const householdActivity = sqliteTable(
     source: text('source').notNull().default('owner'),
   },
   (table) => [index('household_activity_group_time').on(table.groupId, table.time)],
+);
+
+/**
+ * Partner links (docs/HOUSEHOLD-PARTNER-LINKS.md, option B): this budget's payment claimed for an
+ * entry the other person recorded in their budget. `owner_amount` and `owner_date` are the entry
+ * as it was when claimed, so a later change to it shows as "changed, claim again" (migration 0089).
+ */
+export const householdEntryClaims = sqliteTable(
+  'household_entry_claims',
+  {
+    id: text('id').primaryKey(),
+    groupId: text('group_id')
+      .notNull()
+      .references(() => householdGroups.id, { onDelete: 'cascade' }),
+    /** The other side's gateway person id and their entry's id; no foreign key, it's in their budget */
+    ownerId: text('owner_id').notNull(),
+    ownerEventId: text('owner_event_id').notNull(),
+    transactionId: text('transaction_id')
+      .notNull()
+      .references(() => transactions.id, { onDelete: 'cascade' }),
+    claimedAt: text('claimed_at').notNull(),
+    ownerAmount: integer('owner_amount').notNull(),
+    ownerDate: text('owner_date').notNull(),
+  },
+  (table) => [
+    uniqueIndex('household_entry_claims_transaction_id_unique').on(table.transactionId),
+    uniqueIndex('household_entry_claims_remote_unique').on(
+      table.groupId,
+      table.ownerId,
+      table.ownerEventId,
+    ),
+    index('household_entry_claims_group_idx').on(table.groupId),
+  ],
+);
+
+/** The other side's entries this budget's person said were not theirs ("Not mine", migration 0089) */
+export const householdClaimDismissals = sqliteTable(
+  'household_claim_dismissals',
+  {
+    groupId: text('group_id')
+      .notNull()
+      .references(() => householdGroups.id, { onDelete: 'cascade' }),
+    ownerId: text('owner_id').notNull(),
+    ownerEventId: text('owner_event_id').notNull(),
+    dismissedAt: text('dismissed_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.ownerId, t.ownerEventId] })],
 );
 
 /** Money held in a month for the next (ACT-03): Ready to assign leaves it until the month ends */

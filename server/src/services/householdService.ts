@@ -18,6 +18,7 @@ import {
   householdPoolAccounts as poolAccounts,
   householdRecurringBills as recurringBills,
   householdActivity as activity,
+  householdEntryClaims as entryClaims,
   schedules,
   scheduleOccurrences,
 } from '../db/schema.js';
@@ -409,6 +410,8 @@ export function recordEvent(
       throw new Error('Bank payment direction does not match this event');
     if (db.select().from(events).where(eq(events.transactionId, tx.id)).get())
       throw new Error('Bank payment is already linked');
+    if (db.select().from(entryClaims).where(eq(entryClaims.transactionId, tx.id)).get())
+      throw new Error('Bank payment is already claimed by a household entry');
   }
   const row = {
     id,
@@ -1387,22 +1390,43 @@ export function personNamedIn<P extends { name: string }>(text: string, among: P
  * - `contribution`: money into a household account, not linked yet, from someone in the
  *   household (their name in the payee), or a transfer from one of your own accounts.
  */
-export function repaymentSuggestions(groupId: string, today: string) {
+export function repaymentSuggestions(
+  groupId: string,
+  today: string,
+  /**
+   * A combined household (gateway/sharing.ts): what this person and `partnerPersonId` owe each
+   * other across both budgets (negative = this person owes). It stands in for this ledger's own
+   * direct balances, so a repayment for a debt the other person recorded is still offered.
+   */
+  combinedDirect?: { partnerPersonId: string; owed: number },
+) {
   const state = snapshot(groupId);
   const self = state.people.find((p) => p.isSelf)!;
-  const owedToSelf = state.direct[self.id] ?? 0;
-  const debtors = state.people.filter((p) => !p.isSelf && (state.direct[p.id] ?? 0) < 0);
-  const creditors = state.people.filter((p) => !p.isSelf && (state.direct[p.id] ?? 0) > 0);
+  const partner =
+    combinedDirect &&
+    state.people.find((p) => p.id === combinedDirect.partnerPersonId && !p.isSelf);
+  const direct: Record<string, number> = partner
+    ? { [self.id]: combinedDirect.owed, [partner.id]: -combinedDirect.owed }
+    : state.direct;
+  const owedToSelf = direct[self.id] ?? 0;
+  const debtors = state.people.filter((p) => !p.isSelf && (direct[p.id] ?? 0) < 0);
+  const creditors = state.people.filter((p) => !p.isSelf && (direct[p.id] ?? 0) > 0);
   const owedBySelf = -owedToSelf;
   const since = addDaysIso(today, -REPAYMENT_DAYS);
-  const linked = new Set(
-    db
+  const linked = new Set([
+    ...db
       .select({ id: events.transactionId })
       .from(events)
       .where(isNotNull(events.transactionId))
       .all()
       .map((e) => e.id),
-  );
+    // A payment claimed for the other side's entry is spoken for, like a linked one
+    ...db
+      .select({ id: entryClaims.transactionId })
+      .from(entryClaims)
+      .all()
+      .map((c) => c.id),
+  ]);
   const recent = db
     .select()
     .from(transactions)
@@ -1436,7 +1460,7 @@ export function repaymentSuggestions(groupId: string, today: string) {
           .flatMap((t) => {
             const person = named(t, debtors);
             if (!person) return [];
-            const owes = -(state.direct[person.id] ?? 0);
+            const owes = -(direct[person.id] ?? 0);
             if (t.amount > owes || t.amount > owedToSelf) return [];
             return [
               {
@@ -1472,7 +1496,7 @@ export function repaymentSuggestions(groupId: string, today: string) {
           .flatMap((t) => {
             const person = named(t, creditors);
             if (!person) return [];
-            const owed = state.direct[person.id] ?? 0;
+            const owed = direct[person.id] ?? 0;
             if (-t.amount > owedBySelf || -t.amount > owed) return [];
             return [
               {
@@ -1547,6 +1571,26 @@ export function sharedExport(id: string) {
       : []
     ).map((r) => [r.id, r.name ? { name: r.name, logo: r.logo } : null]),
   );
+  // Payments this person claimed for the other side's entries (partner links): the other side
+  // sees only the payee's name and logo, never the account, category, notes or transaction
+  const claimed = db
+    .select({
+      id: entryClaims.id,
+      ownerId: entryClaims.ownerId,
+      ownerEventId: entryClaims.ownerEventId,
+      ownerAmount: entryClaims.ownerAmount,
+      ownerDate: entryClaims.ownerDate,
+      claimedAt: entryClaims.claimedAt,
+      txAmount: transactions.amount,
+      payee: payees.name,
+      typed: transactions.payeeName,
+      logo: payees.logo,
+    })
+    .from(entryClaims)
+    .innerJoin(transactions, eq(transactions.id, entryClaims.transactionId))
+    .leftJoin(payees, eq(payees.id, transactions.payeeId))
+    .where(eq(entryClaims.groupId, id))
+    .all();
   return {
     group: { id: group.id, name: group.name, currency: group.currency },
     people: members.map((p) => ({ id: p.id, name: p.name, isSelf: p.isSelf === 1 })),
@@ -1570,6 +1614,14 @@ export function sharedExport(id: string) {
       })),
     // What was added, changed, removed or settled (SPL-04): a combined partner sees it too
     activity: householdActivity(id, 50).map(({ time, kind, summary }) => ({ time, kind, summary })),
+    claims: claimed.map(({ txAmount, payee, typed, logo, ...c }) => {
+      const name = payee ?? typed;
+      return {
+        ...c,
+        direction: txAmount < 0 ? ('out' as const) : ('in' as const),
+        merchant: name ? { name, logo: payee ? logo : null } : null,
+      };
+    }),
   };
 }
 export type SharedExport = ReturnType<typeof sharedExport>;

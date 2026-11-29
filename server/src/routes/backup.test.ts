@@ -4,7 +4,14 @@ import express from 'express';
 import type { AddressInfo } from 'net';
 import type { Server } from 'http';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import { eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
+import {
+  householdClaimDismissals,
+  householdEntryClaims,
+  householdGroups,
+  transactions,
+} from '../db/schema.js';
 import { errorHandler } from '../middleware/security.js';
 import { BACKUP_TABLES } from '../services/backupService.js';
 import { getBudgetSettings, updateBudgetSettings } from '../services/mainAmountService.js';
@@ -56,7 +63,7 @@ const backup = async () => {
 describe('backup and restore', () => {
   it('backs up every table', async () => {
     const data = await backup();
-    expect(data).toMatchObject({ format: 'flybudget-backup', version: 34 });
+    expect(data).toMatchObject({ format: 'flybudget-backup', version: 35 });
     for (const table of BACKUP_TABLES) expect(Array.isArray(data[table])).toBe(true);
   });
 
@@ -193,6 +200,105 @@ describe('backup and restore', () => {
     delete old.budgetSettings[0].remindersViaGateway;
     expect((await send('POST', '/export/restore', old)).status).toBe(200);
     expect(getBudgetSettings().remindersViaGateway).toBe(0);
+  });
+
+  it('keeps household simple mode and partner claims (format 35), and restores a backup from before them', async () => {
+    const { body: account } = await send('POST', '/accounts', {
+      name: 'Mock ING',
+      type: 'checking',
+      startingBalance: 0,
+    });
+    const { body: payment } = await send('POST', '/transactions', {
+      accountId: account.id,
+      date: '2026-11-24',
+      amount: -9000,
+      payeeName: 'Mock grocer',
+    });
+    updateBudgetSettings({ householdOnly: 1 });
+    db.insert(householdGroups)
+      .values({ id: 'g-simple', name: 'Home', currency: 'AUD', sortStartDate: '2026-11-26' })
+      .run();
+    db.update(transactions)
+      .set({ householdSortDismissed: 1 })
+      .where(eq(transactions.id, payment.id))
+      .run();
+    db.insert(householdEntryClaims)
+      .values({
+        id: 'claim-1',
+        groupId: 'g-simple',
+        ownerId: 'T',
+        ownerEventId: 'e1',
+        transactionId: payment.id,
+        claimedAt: '2026-11-26T01:00:00.000Z',
+        ownerAmount: 9000,
+        ownerDate: '2026-11-24',
+      })
+      .run();
+    db.insert(householdClaimDismissals)
+      .values({
+        groupId: 'g-simple',
+        ownerId: 'T',
+        ownerEventId: 'e2',
+        dismissedAt: '2026-11-26T02:00:00.000Z',
+      })
+      .run();
+
+    const before = await backup();
+    expect(before.version).toBe(35);
+    expect(before.householdEntryClaims).toHaveLength(1);
+    expect(before.householdClaimDismissals).toHaveLength(1);
+
+    updateBudgetSettings({ householdOnly: 0 });
+    db.delete(householdEntryClaims).run();
+    expect((await send('POST', '/export/restore', before)).status).toBe(200);
+    const after = await backup();
+    expect(after).toEqual(before);
+    expect(getBudgetSettings().householdOnly).toBe(1);
+
+    // A backup from before format 35 has neither the tables nor the columns
+    const old = structuredClone(before);
+    old.version = 34;
+    delete old.householdEntryClaims;
+    delete old.householdClaimDismissals;
+    for (const s of old.budgetSettings) delete s.householdOnly;
+    for (const g of old.householdGroups) {
+      delete g.sortStartDate;
+      delete g.sortEarlierOffered;
+    }
+    for (const t of old.transactions) delete t.householdSortDismissed;
+    expect((await send('POST', '/export/restore', old)).status).toBe(200);
+    const restored = await backup();
+    expect(getBudgetSettings().householdOnly).toBeNull();
+    expect(restored.householdEntryClaims).toEqual([]);
+    expect(restored.householdClaimDismissals).toEqual([]);
+    expect(restored.transactions.find((t: { id: string }) => t.id === payment.id)).toMatchObject({
+      householdSortDismissed: 0,
+    });
+    expect(restored.householdGroups.find((g: { id: string }) => g.id === 'g-simple')).toMatchObject(
+      { sortStartDate: null, sortEarlierOffered: 0 },
+    );
+
+    // Clean up so later tests see no household rows
+    db.delete(householdGroups).where(eq(householdGroups.id, 'g-simple')).run();
+    updateBudgetSettings({ householdOnly: null });
+  });
+
+  it('refuses a claim on a payment the backup does not have', async () => {
+    const data = await backup();
+    data.householdGroups = [{ id: 'g-x', name: 'X', currency: 'AUD' }];
+    data.householdEntryClaims = [
+      {
+        id: 'c-x',
+        groupId: 'g-x',
+        ownerId: 'T',
+        ownerEventId: 'e1',
+        transactionId: 'missing',
+        claimedAt: '2026-11-26T00:00:00.000Z',
+        ownerAmount: 100,
+        ownerDate: '2026-11-24',
+      },
+    ];
+    expect((await send('POST', '/export/restore', data)).status).toBe(400);
   });
 
   it('accepts backups made before the format was versioned', async () => {

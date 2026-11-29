@@ -29,6 +29,7 @@ import { Modal } from '../ui/Modal';
 import { useScrollMemory } from '../../hooks/useScrollMemory';
 import { Button } from '../ui/Button';
 import { retryingImport } from '../../utils/retryingImport';
+import { simpleModeRedirect, useHouseholdMode } from '../../hooks/useHouseholdMode';
 
 // Out of the first download: fetched once the app is idle (so it's also kept for offline use)
 // or when Search first opens, whichever comes first
@@ -38,7 +39,50 @@ type PaletteComponent = ComponentType<{ isOpen: boolean; onClose: () => void }>;
 /** Where opening the app lands: the root, which goes on to the dashboard */
 const FRONT_DOOR = new Set(['/', '/dashboard']);
 
+/**
+ * The app's frame. In Household only mode (multi-user) it is only the simple household screen:
+ * no sidebar, tab bar, search, guides or Add transaction, and every other page goes there.
+ */
 export function AppShell() {
+  const mode = useHouseholdMode();
+  if (mode.isLoading) return <ShellLoading />;
+  if (mode.householdOnly) return <SimpleShell />;
+  return <FullShell />;
+}
+
+function ShellLoading() {
+  return (
+    <div className="h-dvh flex items-center justify-center bg-page">
+      <Loader2 size={32} className="animate-spin text-text-tertiary" aria-label="Loading" />
+    </div>
+  );
+}
+
+/** Household only mode: the simple screen and nothing else of the app */
+function SimpleShell() {
+  useUndoKeyboard();
+  const { pathname } = useLocation();
+  const mainScroll = useScrollMemory('main');
+  const redirect = simpleModeRedirect(true, pathname);
+  if (redirect) return <Navigate to={redirect} replace />;
+  return (
+    <div className="flex flex-col h-dvh bg-page overflow-hidden pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+      <SkipToContent />
+      <ConnectionBanner />
+      <main
+        ref={mainScroll}
+        id="main"
+        tabIndex={-1}
+        className="flex-1 min-h-0 overflow-y-auto focus:outline-none"
+      >
+        <Outlet />
+      </main>
+      <Toasts />
+    </div>
+  );
+}
+
+function FullShell() {
   useUndoKeyboard();
   useSafeModeKeyboard();
   useUpFreshness();

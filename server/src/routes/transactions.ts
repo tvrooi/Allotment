@@ -1,7 +1,7 @@
 import { assistantGuard } from '../auth/assistantPolicy.js';
 import { deletedSyncedImports } from '../services/transactionHelpers.js';
 import { restoreDeletedImport } from '../services/deletedImportRestore.js';
-import { householdEvents } from '../db/schema.js';
+import { householdEntryClaims, householdEvents } from '../db/schema.js';
 import { Router, type Response } from 'express';
 import { db } from '../db/index.js';
 import {
@@ -113,6 +113,25 @@ transactionsRouter.param('id', (req, res, next, id) => {
         : eq(householdEvents.transactionId, id),
     )
     .get();
+  // Claimed for the other side's household entry (partner links): its amount, date and account
+  // stay as claimed; deleting it is allowed and removes the claim (deleteTransactionRow)
+  const claimed =
+    !linked &&
+    req.method !== 'GET' &&
+    req.method !== 'DELETE' &&
+    db.select().from(householdEntryClaims).where(eq(householdEntryClaims.transactionId, id)).get();
+  if (
+    claimed &&
+    !(
+      req.method === 'PUT' &&
+      Object.keys(req.body ?? {}).every((k) =>
+        ['categoryId', 'notes', 'payeeId', 'payeeName', 'reconciled'].includes(k),
+      )
+    )
+  )
+    return res.status(409).json({
+      error: 'Remove the household claim before changing the payment amount, date or account',
+    });
   if (linked && req.method !== 'GET') {
     const safeEdit =
       (req.method === 'POST' && req.path.endsWith('/unlock')) ||
@@ -385,6 +404,10 @@ transactionsRouter.get('/', (req, res) => {
       householdGroupId: householdEvents.groupId,
       householdEventId: householdEvents.id,
       householdEventKind: householdEvents.kind,
+      householdClaimId: householdEntryClaims.id,
+      householdClaimGroupId: householdEntryClaims.groupId,
+      householdClaimOwnerId: householdEntryClaims.ownerId,
+      householdClaimOwnerEventId: householdEntryClaims.ownerEventId,
       // A linked transfer's other account, so a row can say which way the money went
       transferAccountId: sql<
         string | null
@@ -394,6 +417,7 @@ transactionsRouter.get('/', (req, res) => {
     })
     .from(transactions)
     .leftJoin(householdEvents, eq(householdEvents.transactionId, transactions.id))
+    .leftJoin(householdEntryClaims, eq(householdEntryClaims.transactionId, transactions.id))
     .where(registerCondition(selection.data))
     .$dynamic();
 
@@ -434,19 +458,40 @@ transactionsRouter.get('/', (req, res) => {
   // Up round-ups: on the purchase, and (when listed) the purchase on the round-up
   const roundUps = roundUpsOf(rows);
   const roundUpPurchases = purchasesOfRoundUps(rows);
-  const result = rows.map(({ householdGroupId, householdEventId, householdEventKind, ...r }) => ({
-    ...r,
-    // The household this payment is linked to, its entry there and the entry's kind (an
-    // expense when it was shared); null = not linked
-    household:
-      householdGroupId && householdEventId
-        ? { id: householdGroupId, eventId: householdEventId, kind: householdEventKind }
-        : null,
-    tagIds: tagMap.get(r.id) ?? [],
-    roundUp: roundUps.get(r.id) ?? null,
-    roundUpOf: roundUpPurchases.get(r.id) ?? null,
-    ...(r.isParent === 1 ? { children: childrenMap.get(r.id) ?? [] } : {}),
-  }));
+  const result = rows.map(
+    ({
+      householdGroupId,
+      householdEventId,
+      householdEventKind,
+      householdClaimId,
+      householdClaimGroupId,
+      householdClaimOwnerId,
+      householdClaimOwnerEventId,
+      ...r
+    }) => ({
+      ...r,
+      // The household this payment is linked to, its entry there and the entry's kind (an
+      // expense when it was shared); null = not linked
+      household:
+        householdGroupId && householdEventId
+          ? { id: householdGroupId, eventId: householdEventId, kind: householdEventKind }
+          : null,
+      // Claimed for an entry the other person recorded (partner links); null = not claimed
+      householdClaim:
+        householdClaimId && householdClaimGroupId
+          ? {
+              id: householdClaimId,
+              groupId: householdClaimGroupId,
+              ownerId: householdClaimOwnerId!,
+              ownerEventId: householdClaimOwnerEventId!,
+            }
+          : null,
+      tagIds: tagMap.get(r.id) ?? [],
+      roundUp: roundUps.get(r.id) ?? null,
+      roundUpOf: roundUpPurchases.get(r.id) ?? null,
+      ...(r.isParent === 1 ? { children: childrenMap.get(r.id) ?? [] } : {}),
+    }),
+  );
 
   res.json(result);
 });

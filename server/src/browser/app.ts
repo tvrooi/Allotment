@@ -46,6 +46,9 @@ app.get('/auth/status', (_req, res) =>
   res.json({ enabled: false, needsSetup: false, authenticated: true }),
 );
 app.get('/server/info', (_req, res) => res.json({ mode: 'demo', version: DEMO_VERSION }));
+// Household only mode needs the multi-user gateway
+app.get('/server/mode', (_req, res) => res.json({ householdOnly: false, available: false }));
+app.put('/server/mode', (_req, res) => res.status(403).json({ error: NOT_IN_DEMO }));
 
 // Bank sync talks to Plaid, SimpleFIN and Enable Banking from a server, so the demo shows it as not set up
 app.get('/plaid/status', (_req, res) => res.json({ configured: false, environment: null }));

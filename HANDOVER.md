@@ -22,6 +22,10 @@ Last updated: 25 November 2026 (the redesign merged into `main` and released as 
   ("Before Allotment 0.2.0-up.183", app at up.182, password-protected, no failed apps). Both budgets
   started with no errors in the log and `/api/health` answers ok. Not verified from here: that the
   budget opens and Up sync (the app has its own password).
+- **Household only mode and partner links (up.184, 26 November 2026):** on
+  `feat/household-simple-mode-main` (rebased onto `main`), PR into `main` (spec and plan under
+  `docs/superpowers/`); not tagged. The partner's phone-first `/split` screen, ING Australia upload and sorting pile, combined
+  settle-up and claims both ways (`docs/HOUSEHOLDS.md`). Migration 0089, backup format 35.
 - Shared form controls: every field is a `components/ui/` control, enforced by the
   `allotment/no-raw-form-control` lint rule; UI handover and traps in [docs/ui/HANDOVER-UI.md](docs/ui/HANDOVER-UI.md).
 - The demo has sample records on every tab (up.179): a household, receipts and files that open
@@ -74,7 +78,8 @@ The full wording of each item, as of 10 November 2026, is in the archive under "
    and tokens. Email codes need the owner's `smtp_` options.
 3. Larger features: D4b car expenses next (plan written); Budgeting review Phase 2 (needs a spec).
 4. Depreciating assets and Files: ask the owner to try them on real records (archive items 7 and 8).
-5. Household partner links (`docs/HOUSEHOLD-PARTNER-LINKS.md`): decisions 4, 5, 7, 8 and 9 open; no code.
+5. Household partner links are built (up.184, with Household only mode); the I-8 mirror on the
+   partner's categories (decision 7) is still to do.
 6. UI items: GitHub issues listed in `docs/ui/HANDOVER-UI.md`.
 
 ## Gotchas learned the hard way
