@@ -29,15 +29,17 @@ describe('offline copy (property-based)', () => {
     ]) {
       expect(isOfflineQuery([key])).toBe(false);
     }
-    // Household only mode and its data persist in the person-scoped offline copy
+    // Household only mode and its own household data persist in the person-scoped offline copy
+    for (const key of [['server-mode'], ['households'], ['household-sort-pile', 'g1']]) {
+      expect(isOfflineQuery(key)).toBe(true);
+    }
+    // A combined household holds the other person's entries: stopping the link ends their view
     for (const key of [
-      ['server-mode'],
-      ['households'],
       ['shared-households'],
       ['shared-households', 'link-1', 'register'],
-      ['household-sort-pile', 'g1'],
+      ['shared-households', 'link-1', 'claim-suggestions'],
     ]) {
-      expect(isOfflineQuery(key)).toBe(true);
+      expect(isOfflineQuery(key)).toBe(false);
     }
     fc.assert(
       fc.property(fc.constantFrom(...OFFLINE_QUERY_KEYS), fc.array(fc.anything()), (k, rest) => {
