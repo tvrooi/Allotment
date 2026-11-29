@@ -20,6 +20,8 @@ interface Props {
   saving?: boolean;
   /** Offer fixed/exact amounts (for a single expense or a recurring bill) */
   allowFixed?: boolean;
+  /** Offer weights (defaults to true; simple mode turns it off unless the current split is weights) */
+  allowWeights?: boolean;
   /** Single expense (not a recurring bill): show expense-appropriate wording and require total match */
   singleExpense?: boolean;
   /** The amount the expense or bill is expected to be, to compare fixed amounts with */
@@ -44,6 +46,7 @@ export function SplitEditor({
   equalLabel,
   saving,
   allowFixed,
+  allowWeights = true,
   singleExpense,
   expected,
   currency = 'AUD',
@@ -102,7 +105,9 @@ export function SplitEditor({
           options={[
             { value: 'equal', label: equalLabel ?? 'Equal' },
             { value: 'percentage', label: 'Percentages' },
-            { value: 'weight', label: 'Weights (for example 2 : 1 : 1)' },
+            ...(allowWeights || current?.mode === 'weight' || mode === 'weight'
+              ? [{ value: 'weight', label: 'Weights (for example 2 : 1 : 1)' }]
+              : []),
             ...(allowFixed || mode === 'exact'
               ? [
                   {

@@ -20,6 +20,7 @@ import { Select } from '../../ui/Select';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { SavingPausedHint } from '../../connection/SavingPausedHint';
 import { describeSplit, SplitEditor } from '../SplitEditor';
+import { forChoices, forChoiceSplit, forChoiceSummary, type ForChoice } from './forChoice';
 import { simpleSplitEditorProps, simpleSplitError } from './simpleSplit';
 
 // Household only mode's one sheet for adding: an expense (amount, what, who paid, split) or a
@@ -58,12 +59,18 @@ export function SimpleExpenseSheet(props: Props) {
   const canSave = useCanSave();
   const self = people.find((p) => p.isSelf);
   const partner = people.find((p) => !p.isSelf);
+  const choices = forChoices(people);
+  const twoPeople = choices.length > 0 && !!self && !!partner;
   const [kind, setKind] = useState<Kind>('expense');
   const [amount, setAmount] = useState(0);
   const [description, setDescription] = useState('');
-  const [payerId, setPayerId] = useState('');
+  const [payerId, setPayerId] = useState(self?.id ?? '');
   const [date, setDate] = useState(todayIso());
   const [split, setSplit] = useState<HouseholdSplit | null>(defaultSplit);
+  const [forChoice, setForChoice] = useState<ForChoice>('both');
+  const [other, setOther] = useState<HouseholdSplit | null>(defaultSplit);
+  const [otherSaved, setOtherSaved] = useState(false);
+  const [prevForChoice, setPrevForChoice] = useState<ForChoice>('both');
   const [changingSplit, setChangingSplit] = useState(false);
   const [direction, setDirection] = useState<'paid' | 'received'>('paid');
   const [error, setError] = useState('');
@@ -77,11 +84,20 @@ export function SimpleExpenseSheet(props: Props) {
     setPayerId(self?.id ?? '');
     setDate(payment?.date ?? todayIso());
     setSplit(defaultSplit);
+    setForChoice('both');
+    setOther(defaultSplit);
+    setOtherSaved(false);
+    setPrevForChoice('both');
     setChangingSplit(!!payment);
     setDirection('paid');
     setError('');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset on open only
   }, [isOpen, payment?.transactionId]);
+
+  const effectiveSplit =
+    !payment && kind === 'expense' && twoPeople
+      ? forChoiceSplit(forChoice, { people, defaultSplit, other })
+      : split;
 
   const save = useMutation({
     mutationFn: async () => {
@@ -114,7 +130,7 @@ export function SimpleExpenseSheet(props: Props) {
         payerId,
         date,
         people,
-        split,
+        split: effectiveSplit,
       });
       return undefined;
     },
@@ -127,23 +143,23 @@ export function SimpleExpenseSheet(props: Props) {
   });
 
   const splitError =
-    payment || kind === 'expense' ? simpleSplitError(split, amount, currency) : null;
+    payment || kind === 'expense' ? simpleSplitError(effectiveSplit, amount, currency) : null;
   const ready =
     canSave &&
     amount > 0 &&
     !!date &&
     !splitError &&
-    !changingSplit &&
+    (kind === 'repayment' || !changingSplit) &&
     (payment || kind === 'repayment' || (description.trim() && payerId));
   const dirty = !payment && (amount > 0 || description.trim() !== '');
+  const title = payment
+    ? 'Share this payment'
+    : kind === 'repayment'
+      ? 'Add repayment'
+      : 'Add expense';
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={payment ? 'Share this payment' : 'Add'}
-      dirty={dirty}
-    >
+    <Modal isOpen={isOpen} onClose={onClose} title={title} dirty={dirty}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -155,7 +171,13 @@ export function SimpleExpenseSheet(props: Props) {
           <SegmentedControl
             label="What to add"
             value={kind}
-            onChange={setKind}
+            onChange={(next) => {
+              setKind(next);
+              if (next === 'repayment' && changingSplit) {
+                setChangingSplit(false);
+                if (!otherSaved) setForChoice(prevForChoice);
+              }
+            }}
             options={[
               { value: 'expense', label: 'Expense' },
               { value: 'repayment', label: 'Repayment' },
@@ -179,6 +201,7 @@ export function SimpleExpenseSheet(props: Props) {
               id="simple-amount"
               value={amount}
               onChange={setAmount}
+              onTextChange={(cents) => setAmount(cents ?? 0)}
               currency={currency}
             />
           </div>
@@ -193,12 +216,83 @@ export function SimpleExpenseSheet(props: Props) {
                 onChange={(e) => setDescription(e.target.value)}
               />
             </Field>
-            <Select
-              label="Paid by"
-              value={payerId}
-              onChange={setPayerId}
-              options={people.map((p) => ({ value: p.id, label: p.isSelf ? 'You' : p.name }))}
-            />
+            {twoPeople ? (
+              <>
+                <div>
+                  <p className="text-sm font-medium text-text-secondary mb-1">Paid by</p>
+                  <SegmentedControl
+                    label="Paid by"
+                    value={payerId}
+                    onChange={setPayerId}
+                    options={[
+                      { value: self.id, label: 'You' },
+                      { value: partner.id, label: partner.name },
+                    ]}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-medium text-text-secondary">For</p>
+                  <SegmentedControl
+                    label="For"
+                    value={forChoice}
+                    onChange={(next) => {
+                      if (next === 'other') {
+                        if (forChoice !== 'other') setPrevForChoice(forChoice);
+                        setForChoice('other');
+                        setChangingSplit(true);
+                      } else {
+                        setForChoice(next);
+                        setChangingSplit(false);
+                      }
+                    }}
+                    options={choices}
+                  />
+                  <p className="text-xs text-text-secondary" aria-live="polite">
+                    {forChoiceSummary(forChoice, {
+                      people,
+                      payerId,
+                      amount,
+                      currency,
+                      defaultSplit,
+                      other,
+                    })}
+                  </p>
+                  {changingSplit && (
+                    <div className="pt-2">
+                      <SplitEditor
+                        {...simpleSplitEditorProps({
+                          people,
+                          split: other,
+                          amount,
+                          currency,
+                          onSave: (s) => {
+                            setOther(s);
+                            setOtherSaved(true);
+                            setChangingSplit(false);
+                          },
+                          onCancel: () => {
+                            setChangingSplit(false);
+                            if (!otherSaved) setForChoice(prevForChoice);
+                          },
+                        })}
+                      />
+                    </div>
+                  )}
+                  {splitError && !changingSplit && (
+                    <p role="alert" className="text-xs text-negative">
+                      {splitError}
+                    </p>
+                  )}
+                </div>
+              </>
+            ) : (
+              <Select
+                label="Paid by"
+                value={payerId}
+                onChange={setPayerId}
+                options={people.map((p) => ({ value: p.id, label: p.isSelf ? 'You' : p.name }))}
+              />
+            )}
           </>
         )}
         {!payment && kind === 'repayment' && partner && (
@@ -213,7 +307,7 @@ export function SimpleExpenseSheet(props: Props) {
           />
         )}
         {!payment && <DatePicker label="Date" value={date} onChange={setDate} />}
-        {(payment || kind === 'expense') && (
+        {(payment || (kind === 'expense' && !twoPeople)) && (
           <div className="space-y-1">
             {changingSplit ? (
               <SplitEditor

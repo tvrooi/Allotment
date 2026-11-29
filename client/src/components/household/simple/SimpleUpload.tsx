@@ -88,16 +88,23 @@ export function SimpleUpload({ onDone }: { onDone: (result: UploadResult) => voi
       // Remembered like any import, so the full app reads this bank's files the same way
       const columns: Record<string, ColumnRole> = {};
       columnKeys(records[0]).forEach((key, i) => (columns[key] = preset.roles[i]));
-      await saveImportSettings(accountId, {
-        delimiter: preset.delimiter,
-        encoding: 'auto',
-        skipRows: preset.skipRows,
-        columns,
-        dateFormat: preset.dateFormat,
-        numberFormat: preset.numberFormat,
-        outWord: null,
-      }).catch(() => {});
+      let layoutError = '';
+      try {
+        await saveImportSettings(accountId, {
+          delimiter: preset.delimiter,
+          encoding: 'auto',
+          skipRows: preset.skipRows,
+          columns,
+          dateFormat: preset.dateFormat,
+          numberFormat: preset.numberFormat,
+          outWord: null,
+        });
+      } catch {
+        layoutError =
+          'Your payments are in, but this file’s layout wasn’t remembered. The next upload still works.';
+      }
       await refreshSimple(qc);
+      if (layoutError) setError(layoutError);
       onDone({
         imported: clean.length,
         outflows: clean.filter((r) => r.amount < 0).length,
@@ -137,7 +144,7 @@ export function SimpleUpload({ onDone }: { onDone: (result: UploadResult) => voi
       {error && (
         <p
           role="alert"
-          className="absolute bottom-full left-0 right-0 mb-1 text-xs text-negative text-center"
+          className="absolute bottom-full left-0 right-0 mb-1 rounded border border-border-light bg-page px-2 py-1 text-xs text-negative text-center shadow-xs"
         >
           {error}
         </p>

@@ -36,6 +36,7 @@ import { HouseholdBreakdown } from '../components/household/HouseholdBreakdown';
 import { ActivityLog } from '../components/household/ActivityLog';
 import { RepaymentCategoryOffers } from '../components/household/RepaymentCategoryOffers';
 import { recentEntries } from '../components/household/recentEntries';
+import { ShowOlder } from '../components/household/ShowOlder';
 import type { HouseholdCoverage, HouseholdSplit, SharedRecurringBill } from '../api/households';
 import { BillsCoverage } from '../components/household/BillsCoverage';
 import { BalanceSummary } from '../components/household/BalanceSummary';
@@ -134,16 +135,6 @@ const ADJUSTMENT = new Set(['pool_adjustment', 'balance_adjustment']);
 /** Household lists open on the newest entry's month and the one before it */
 const RECENT_MONTHS = 2;
 
-function ShowOlder({ older, onClick }: { older: number; onClick: () => void }) {
-  if (older === 0) return null;
-  return (
-    <div className="flex justify-center pt-2">
-      <Button size="sm" variant="ghost" onClick={onClick}>
-        Show older ({older})
-      </Button>
-    </div>
-  );
-}
 /** Scrolls the page's own scroller to a section, without motion for people who ask for none */
 function jumpTo(elementId: string) {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

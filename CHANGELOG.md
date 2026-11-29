@@ -1,5 +1,11 @@
 # Changes
 
+## 0.2.0-up.185
+
+- **One-tap "who is it for" in Household only mode.** Adding an expense on `/split` now has one-tap **Paid by** (**You** / the other person) and **For** (**Both**, **Just me**, **Just _name_**, **Other…**) rows with a live line underneath explaining what is owed before saving. **Other…** opens the split editor without Weights (unless an existing split already uses them). The sheet title now says **Add expense**, **Add repayment** or **Share this payment**.
+- **One-tap "For _name_" in the sorting pile.** Two-person households get a **For _name_** button beside **Share 50/50** and **Not shared** to share a bank payment wholly for the other person, with Undo. Undo toasts now sit above open sheets on a phone so Undo stays tappable during sorting.
+- **Show older on Recent, and surfaced errors.** Household only's Recent list now adds a **Show older** button after 100 entries. Lookalike upload confirmation ("Add them") and saving an uploaded file's column layout now report failures instead of failing silently.
+
 ## 0.2.0-up.184
 
 - **Household only mode.** With separate sign-ins (multi-user), someone who only splits costs with you can use Allotment as one simple phone screen: who owes whom, recent entries, Add expense, Upload and Settle up, with none of the budgeting words. Tick **Start in Household only** when adding them in Settings → Server → People, or use **Switch to Household only** there. Your request to combine households shows on their screen as one **Join** button. **Use the full Allotment** in that screen's settings switches back, with everything they did already in place.

@@ -163,7 +163,7 @@ test('Alex joins the owner’s household in one step', async () => {
 
 test('Alex adds an expense by hand', async () => {
   await partner.getByRole('button', { name: 'Add expense' }).click();
-  const sheet = partner.getByRole('dialog', { name: 'Add' });
+  const sheet = partner.getByRole('dialog', { name: 'Add expense' });
   await sheet.getByLabel('Amount', { exact: true }).fill('40.00');
   await sheet.getByLabel('What', { exact: true }).fill('Coffee');
   await sheet.getByRole('button', { name: 'Save' }).click();
@@ -235,10 +235,13 @@ test('both people see the same balance; the claimed entry shows Alex’s payment
 
 test('the owner claims Alex’s entry the other way', async ({ baseURL }) => {
   await partner.getByRole('button', { name: 'Add expense' }).click();
-  const sheet = partner.getByRole('dialog', { name: 'Add' });
+  const sheet = partner.getByRole('dialog', { name: 'Add expense' });
   await sheet.getByLabel('Amount', { exact: true }).fill('50.00');
   await sheet.getByLabel('What', { exact: true }).fill('Hoyts cinema');
-  await sheet.getByLabel('Paid by').selectOption({ label: 'Tristan' });
+  await sheet
+    .getByRole('group', { name: 'Paid by' })
+    .getByRole('button', { name: 'Tristan' })
+    .click();
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toBeHidden();
 
@@ -388,10 +391,10 @@ test('Alex can match an incoming repayment when the balance is already square', 
 
 test('Alex can split an expense by exact amounts on a newly joined household', async () => {
   await partner.getByRole('button', { name: 'Add expense' }).click();
-  const sheet = partner.getByRole('dialog', { name: 'Add' });
+  const sheet = partner.getByRole('dialog', { name: 'Add expense' });
   await sheet.getByLabel('Amount', { exact: true }).fill('100.00');
   await sheet.getByLabel('What', { exact: true }).fill('Dinner');
-  await sheet.getByRole('button', { name: 'Change split' }).click();
+  await sheet.getByRole('group', { name: 'For' }).getByRole('button', { name: 'Other…' }).click();
   await sheet.getByLabel('Split', { exact: true }).selectOption('exact');
   await sheet.getByLabel("Alex's amount").fill('30');
   await sheet.getByLabel("Tristan's amount").fill('70');
@@ -404,6 +407,143 @@ test('Alex can split an expense by exact amounts on a newly joined household', a
   await expect(detail).toContainText(/You\s*A?\$30(\.00)?/);
   await expect(detail).toContainText(/Tristan\s*A?\$70(\.00)?/);
   await partner.keyboard.press('Escape');
+});
+
+test('Alex adds an expense just for Tristan', async () => {
+  const before = (await register(partner)).people.find((p) => p.name === 'Alex')!.balance;
+  await partner.getByRole('button', { name: 'Add expense' }).click();
+  const sheet = partner.getByRole('dialog', { name: 'Add expense' });
+  await sheet.getByLabel('What', { exact: true }).fill('Tristan’s gift');
+  await sheet
+    .getByRole('group', { name: 'For' })
+    .getByRole('button', { name: 'Just Tristan' })
+    .click();
+  await expect(sheet).toContainText('Tristan owes you the whole amount');
+  // Typing Amount updates the live summary and enables Save immediately without blurring first
+  await sheet.getByLabel('Amount', { exact: true }).fill('40.00');
+  await expect(sheet).toContainText(/Tristan owes you the whole A?\$40(\.00)?/);
+  await expect(sheet.getByRole('button', { name: 'Save' })).toBeEnabled();
+  const words = await visibleWords(partner);
+  for (const word of BUDGET_WORDS) expect(words).not.toContain(word);
+  expect(await partner.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    390,
+  );
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toBeHidden();
+
+  const mine = await register(partner);
+  const theirs = await register(owner);
+  expect(mine.people.find((p) => p.name === 'Alex')!.balance - before).toBe(4_000);
+  expect(theirs.people.map((p) => [p.name, p.balance])).toEqual(
+    mine.people.map((p) => [p.name, p.balance]),
+  );
+
+  // Reopening the sheet starts at Both again
+  await partner.getByRole('button', { name: 'Add expense' }).click();
+  await expect(
+    sheet.getByRole('group', { name: 'For' }).getByRole('button', { name: 'Both' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await partner.keyboard.press('Escape');
+});
+
+test('Alex shares a payment for Tristan from the pile and undoes it', async () => {
+  // Dismiss the leftover payment from the stale-claim test so BOOKSHOP is the only card
+  const existingPile = partner.getByRole('button', { name: '1 payment to sort' });
+  if (await existingPile.isVisible()) {
+    await existingPile.click();
+    const pile = partner.getByRole('dialog', { name: 'Payments to sort' });
+    await pile.getByRole('button', { name: 'Not shared' }).click();
+    await expect(pile.getByText('All sorted.')).toBeVisible();
+    await partner.keyboard.press('Escape');
+    await expect(pile).toBeHidden();
+  }
+
+  const before = (await register(partner)).people.find((p) => p.name === 'Alex')!.balance;
+  const bookshopCsv = [
+    'Date,Description,Credit,Debit,Balance',
+    `${bankDay},BOOKSHOP,,-25.00,2815.00`,
+  ].join('\n');
+  await partner.getByLabel('Bank file to upload').setInputFiles({
+    name: 'ing-bookshop.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(bookshopCsv),
+  });
+  const pile = partner.getByRole('dialog', { name: 'Payments to sort' });
+  await expect(pile).toBeVisible({ timeout: 15_000 });
+  const card = pile.getByRole('article');
+  await expect(card).toContainText('BOOKSHOP');
+  const words = await visibleWords(partner);
+  for (const word of BUDGET_WORDS) expect(words).not.toContain(word);
+  expect(await partner.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    390,
+  );
+  await card.getByRole('button', { name: 'For Tristan' }).click();
+  await expect(pile.getByText('All sorted.')).toBeVisible();
+  expect((await register(partner)).people.find((p) => p.name === 'Alex')!.balance - before).toBe(
+    2_500,
+  );
+
+  // Undo restores the balance and puts BOOKSHOP back in the pile
+  await partner.getByTestId('undo-toast').getByRole('button', { name: 'Undo' }).click();
+  await expect
+    .poll(async () => (await register(partner)).people.find((p) => p.name === 'Alex')!.balance)
+    .toBe(before);
+  await partner.keyboard.press('Escape');
+  await expect(pile).toBeHidden();
+  await expect(partner.getByRole('button', { name: '1 payment to sort' })).toBeVisible();
+
+  // Leave the pile clean for later tests
+  await partner.getByRole('button', { name: '1 payment to sort' }).click();
+  await expect(pile).toBeVisible();
+  await pile.getByRole('button', { name: 'Not shared' }).click();
+  await expect(pile.getByText('All sorted.')).toBeVisible();
+  await partner.keyboard.press('Escape');
+});
+
+test('Alex sees errors when upload layout save or lookalike confirmation fails', async () => {
+  const lookalikeCsv = [
+    'Date,Description,Credit,Debit,Balance',
+    `${bankDay},BOOKSHOP SYDNEY,,-25.00,2790.00`,
+  ].join('\n');
+  await partner.route(
+    '**/api/accounts/*/import-settings',
+    (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Database busy' }),
+      }),
+    { times: 1 },
+  );
+  await partner.getByLabel('Bank file to upload').setInputFiles({
+    name: 'ing-lookalike.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(lookalikeCsv),
+  });
+  const layoutAlert = partner
+    .getByRole('alert')
+    .filter({ hasText: 'this file’s layout wasn’t remembered' });
+  await expect(layoutAlert).toBeVisible();
+  // Opaque background so multi-line upload error never paints transparently over scrolled Recent rows
+  expect(await layoutAlert.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(
+    'rgba(0, 0, 0, 0)',
+  );
+  await expect(partner.getByText('1 looked like ones you already have, left out.')).toBeVisible();
+
+  await partner.route(
+    '**/api/transactions/import/confirm',
+    (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Could not add payment' }),
+      }),
+    { times: 1 },
+  );
+  await partner.getByRole('button', { name: 'Add them' }).click();
+  await expect(
+    partner.getByRole('alert').filter({ hasText: 'Could not add payment' }),
+  ).toBeVisible();
 });
 
 test('Alex stays in Household only after an offline reload, without the combined household', async ({
@@ -461,5 +601,5 @@ test('Alex switches to the full app and finds everything in place', async ({ bas
   }[];
   const ing = accounts.find((a) => a.name === 'ING')!;
   const rows = await (await partner.request.get(`/api/transactions?accountId=${ing.id}`)).json();
-  expect(rows).toHaveLength(5);
+  expect(rows).toHaveLength(6);
 });

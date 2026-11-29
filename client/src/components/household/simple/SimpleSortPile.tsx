@@ -18,6 +18,8 @@ import { Button } from '../../ui/Button';
 import { DatePicker } from '../../ui/DatePicker';
 import { SavingPausedHint } from '../../connection/SavingPausedHint';
 import { useClaim } from '../ClaimList';
+import { splitLabel } from '../splitLabel';
+import { forChoiceSplit } from './forChoice';
 import { refreshSimple, SimpleExpenseSheet, type SimplePerson } from './SimpleExpenseSheet';
 
 // The sorting pile: each new payment out, one card at a time, newest first. Share it, say it
@@ -33,15 +35,6 @@ interface Props {
 }
 
 export const sortPileKey = (groupId: string) => ['household-sort-pile', groupId];
-
-/** "50/50" for an even split of two, otherwise just "Share" */
-function splitLabel(split: HouseholdSplit | null, people: SimplePerson[]) {
-  const even =
-    !split ||
-    split.mode === 'equal' ||
-    (split.shares.length === 2 && split.shares[0].value === split.shares[1].value);
-  return even && people.length === 2 ? 'Share 50/50' : 'Share';
-}
 
 export function SimpleSortPile(props: Props) {
   const { groupId, linkId, currency, partnerName, people, defaultSplit } = props;
@@ -66,12 +59,12 @@ export function SimpleSortPile(props: Props) {
   };
   const claim = useClaim(linkId, groupId);
   const share = useMutation({
-    mutationFn: async (item: SortPileItem) => {
-      const r = (await shareTransactions(groupId, [item.id])).results[0];
+    mutationFn: async ({ item, split }: { item: SortPileItem; split?: HouseholdSplit | null }) => {
+      const r = (await shareTransactions(groupId, [item.id], split ?? undefined)).results[0];
       if (!r?.ok) throw new Error(r?.error ?? 'Could not share this payment');
-      return item;
+      return { item, split };
     },
-    onSuccess: async (item) => {
+    onSuccess: async ({ item, split }) => {
       await done();
       push({
         description: 'Share the payment',
@@ -80,7 +73,7 @@ export function SimpleSortPile(props: Props) {
           await refreshSimple(qc);
         },
         redo: async () => {
-          await shareTransactions(groupId, [item.id]);
+          await shareTransactions(groupId, [item.id], split ?? undefined);
           await refreshSimple(qc);
         },
       });
@@ -193,16 +186,31 @@ export function SimpleSortPile(props: Props) {
             </div>
           )}
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
-              className="flex-1"
+              className="flex-1 min-w-[7rem]"
               disabled={!canSave || busy}
-              onClick={() => share.mutate(item)}
+              onClick={() => share.mutate({ item })}
             >
-              {splitLabel(defaultSplit, people)}
+              {splitLabel(defaultSplit, people) === '50/50' ? 'Share 50/50' : 'Share'}
             </Button>
+            {people.length === 2 && (
+              <Button
+                className="flex-1 min-w-[7rem]"
+                variant="secondary"
+                disabled={!canSave || busy}
+                onClick={() =>
+                  share.mutate({
+                    item,
+                    split: forChoiceSplit('partner', { people, defaultSplit, other: null }),
+                  })
+                }
+              >
+                For {partnerName}
+              </Button>
+            )}
             <Button
-              className="flex-1"
+              className="flex-1 min-w-[7rem]"
               variant="secondary"
               disabled={!canSave || busy}
               onClick={() => notShared.mutate(item)}

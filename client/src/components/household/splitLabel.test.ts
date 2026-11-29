@@ -26,4 +26,28 @@ describe('splitLabel', () => {
     };
     expect(splitLabel(split, two)).toBe('Tristan 60%, Edward 40%');
   });
+
+  it('calls an even two-person percentage or weight split 50/50', () => {
+    const even = (mode: 'percentage' | 'weight', v: number) => ({
+      mode,
+      shares: [
+        { personId: 'a', value: v },
+        { personId: 'b', value: v },
+      ],
+    });
+    expect(splitLabel(even('percentage', 5000), two)).toBe('50/50');
+    expect(splitLabel(even('weight', 1), two)).toBe('50/50');
+    expect(
+      splitLabel(
+        {
+          mode: 'exact',
+          shares: [
+            { personId: 'a', value: 500 },
+            { personId: 'b', value: 500 },
+          ],
+        },
+        two,
+      ),
+    ).not.toBe('50/50');
+  });
 });

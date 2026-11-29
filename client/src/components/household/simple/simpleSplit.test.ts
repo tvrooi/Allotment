@@ -35,6 +35,46 @@ describe('simpleSplit', () => {
     for (const word of BUDGET_WORDS) expect(html.toLowerCase()).not.toContain(word);
   });
 
+  it('omits Weights in simple mode unless the current split is already weights, and keeps it by default', () => {
+    const simpleProps = simpleSplitEditorProps({
+      people: PEOPLE,
+      split: null,
+      amount: 10_000,
+      currency: 'AUD',
+      onSave: () => {},
+      onCancel: () => {},
+    });
+    expect(simpleProps.allowWeights).toBe(false);
+    const simpleHtml = renderToStaticMarkup(createElement(SplitEditor, simpleProps));
+    expect(simpleHtml).not.toContain('Weights');
+
+    const defaultHtml = renderToStaticMarkup(
+      createElement(SplitEditor, { people: PEOPLE, current: null, onSave: () => {} }),
+    );
+    expect(defaultHtml).toContain('Weights');
+
+    const existingWeight = renderToStaticMarkup(
+      createElement(
+        SplitEditor,
+        simpleSplitEditorProps({
+          people: PEOPLE,
+          split: {
+            mode: 'weight',
+            shares: [
+              { personId: 'me', value: 2 },
+              { personId: 'partner', value: 1 },
+            ],
+          },
+          amount: 10_000,
+          currency: 'AUD',
+          onSave: () => {},
+          onCancel: () => {},
+        }),
+      ),
+    );
+    expect(existingWeight).toContain('Weights');
+  });
+
   it('validates that exact split shares equal the expense amount', () => {
     expect(
       simpleSplitError(

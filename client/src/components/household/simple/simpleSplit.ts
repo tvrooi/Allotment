@@ -24,6 +24,7 @@ export function simpleSplitEditorProps({
     current: split,
     equalLabel: 'Split equally',
     allowFixed: true,
+    allowWeights: false,
     singleExpense: true,
     expected: amount > 0 ? amount : undefined,
     currency,
