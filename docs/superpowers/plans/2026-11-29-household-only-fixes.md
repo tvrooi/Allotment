@@ -196,11 +196,11 @@ formats AUD that way. Check `simpleSplit.test.ts` for how it asserts money.
   `{partner.name}`, and a `SegmentedControl` labelled `For`. The summary line has
   `aria-live="polite"`.
 
-- [ ] **Step 1:** State: replace the free `split` handling for the expense kind with
+- [x] **Step 1:** State: replace the free `split` handling for the expense kind with
       `forChoice: ForChoice` (reset to `'both'` on open) and `other: HouseholdSplit | null` (reset
       to `defaultSplit`). The split sent is `forChoiceSplit(forChoice, …)`. The `payment` (pile)
       path keeps today's `split` + `SplitEditor` behaviour unchanged.
-- [ ] **Step 2:** Render, for `!payment && kind === 'expense'`:
+- [x] **Step 2:** Render, for `!payment && kind === 'expense'`:
   - When `forChoices(people).length > 0`: `Paid by` becomes a `SegmentedControl`. Otherwise
     keep the `Select`.
   - `For` `SegmentedControl` under Paid by. Choosing `other` opens the existing `SplitEditor`
@@ -208,20 +208,20 @@ formats AUD that way. Check `simpleSplit.test.ts` for how it asserts money.
     and its cancel goes back to the previous choice if no `other` split was ever saved.
   - Under the row: `forChoiceSummary(...)` in `text-xs text-text-secondary`.
   - With more than two people (`forChoices` empty), keep today's "Split: … / Change split" row.
-- [ ] **Step 3:** The `Modal` title follows the kind (see Produces).
-- [ ] **Step 4:** Update the existing e2e selectors in `simple-mode.spec.ts`:
+- [x] **Step 3:** The `Modal` title follows the kind (see Produces).
+- [x] **Step 4:** Update the existing e2e selectors in `simple-mode.spec.ts`:
   - `dialog` name `'Add'` → `'Add expense'` (3 places).
   - `getByLabel('Paid by').selectOption({ label: 'Tristan' })` →
     `getByRole('group', { name: 'Paid by' }).getByRole('button', { name: 'Tristan' }).click()`.
   - In "exact amounts": `getByRole('button', { name: 'Change split' })` →
     `getByRole('group', { name: 'For' }).getByRole('button', { name: 'Other…' })`.
-- [ ] **Step 5:** `npm test --prefix client`, `npm run build --prefix client`,
+- [x] **Step 5:** `npm test --prefix client`, `npm run build --prefix client`,
       `cd lint && npm test && npm run lint` → all pass, warnings ≤ cap.
-- [ ] **Step 6:** `cd e2e && npx playwright test --project=multi-user tests/multi-user/simple-mode.spec.ts`
+- [x] **Step 6:** `cd e2e && npx playwright test --project=multi-user tests/multi-user/simple-mode.spec.ts`
       → all pass. If the first test fails at sign-in with a blank page, it is the local setup
       problem the orchestrator saw on 29 Nov. Note it and rely on CI for e2e; don't change tests to
       get round it.
-- [ ] **Step 7: Commit** `feat(simple-mode): one-tap For and Paid by on the Add sheet`
+- [x] **Step 7: Commit** `feat(simple-mode): one-tap For and Paid by on the Add sheet`
 
 ### Task 5: "For {partner}" in the sorting pile
 

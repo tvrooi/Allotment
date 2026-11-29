@@ -163,7 +163,7 @@ test('Alex joins the owner’s household in one step', async () => {
 
 test('Alex adds an expense by hand', async () => {
   await partner.getByRole('button', { name: 'Add expense' }).click();
-  const sheet = partner.getByRole('dialog', { name: 'Add' });
+  const sheet = partner.getByRole('dialog', { name: 'Add expense' });
   await sheet.getByLabel('Amount', { exact: true }).fill('40.00');
   await sheet.getByLabel('What', { exact: true }).fill('Coffee');
   await sheet.getByRole('button', { name: 'Save' }).click();
@@ -235,10 +235,10 @@ test('both people see the same balance; the claimed entry shows Alex’s payment
 
 test('the owner claims Alex’s entry the other way', async ({ baseURL }) => {
   await partner.getByRole('button', { name: 'Add expense' }).click();
-  const sheet = partner.getByRole('dialog', { name: 'Add' });
+  const sheet = partner.getByRole('dialog', { name: 'Add expense' });
   await sheet.getByLabel('Amount', { exact: true }).fill('50.00');
   await sheet.getByLabel('What', { exact: true }).fill('Hoyts cinema');
-  await sheet.getByLabel('Paid by').selectOption({ label: 'Tristan' });
+  await sheet.getByRole('group', { name: 'Paid by' }).getByRole('button', { name: 'Tristan' }).click();
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toBeHidden();
 
@@ -388,10 +388,10 @@ test('Alex can match an incoming repayment when the balance is already square', 
 
 test('Alex can split an expense by exact amounts on a newly joined household', async () => {
   await partner.getByRole('button', { name: 'Add expense' }).click();
-  const sheet = partner.getByRole('dialog', { name: 'Add' });
+  const sheet = partner.getByRole('dialog', { name: 'Add expense' });
   await sheet.getByLabel('Amount', { exact: true }).fill('100.00');
   await sheet.getByLabel('What', { exact: true }).fill('Dinner');
-  await sheet.getByRole('button', { name: 'Change split' }).click();
+  await sheet.getByRole('group', { name: 'For' }).getByRole('button', { name: 'Other…' }).click();
   await sheet.getByLabel('Split', { exact: true }).selectOption('exact');
   await sheet.getByLabel("Alex's amount").fill('30');
   await sheet.getByLabel("Tristan's amount").fill('70');
