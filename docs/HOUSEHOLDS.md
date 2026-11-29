@@ -352,9 +352,12 @@ gateway or in the demo. Every other page goes to `/split`.
   **Settle up**; **Repayments to match** when an incoming or outgoing repayment matches your bank
   payment (shown even when the balance is square); **Matches to clear** when the other person
   changed or removed a claimed entry (plus **Clear match** on the entry itself); recent entries of
-  both (tap for the split, the shared note, and Edit or Remove for your own); **Add expense**
-  (amount, what, who paid, the date, Change split with equal, percentage, weight or exact amounts;
-  or a repayment). The mode and your own household stay in the person-scoped offline copy, so an
+  both (100 at a time with **Show older**; tap for the split, the shared note, and Edit or Remove
+  for your own); **Add expense** (amount, what, one-tap **Paid by** for two people, one-tap **For**
+  row with **Both**, **Just me**, **Just _name_** and **Other…** plus a live summary line, the
+  date; **Other…** opens the split editor with equal, percentage or exact amounts — Weights are not
+  offered on this screen unless an existing split already uses them — or switch to **Add
+  repayment**). The mode and your own household stay in the person-scoped offline copy, so an
   offline reload keeps `/split`; the combined household (the other person's entries, the shared
   balance) is never saved on the device, because stopping the link must end that view at once,
   so offline the screen asks you to reconnect.
@@ -364,11 +367,12 @@ gateway or in the demo. Every other page goes to `/split`.
   ones you already have, left out" and **Add them**. A file the preset doesn't know opens the usual
   import screens with the file already chosen.
 - **The sorting pile:** each new payment out from the household's sorting start date, one card at a
-  time: **Share 50/50** (the default split), **Change split…**, **Not shared** (it stays in your
-  budget and the other person never sees it), or **Yes, that's it** when the other person already
-  recorded it as paid by you (a claim). Each has Undo. Money in is never in the pile. On the first
-  pile it offers once to sort payments from before the start date. Settings lists **Payments you
-  didn't share**, each with **Put back to sort**.
+  time: **Share 50/50** (the default split), **For _name_** (shares the whole payment for the other
+  person, in a two-person household), **Not shared** (it stays in your budget and the other person
+  never sees it), **Change split…**, or **Yes, that's it** when the other person already recorded
+  it as paid by you (a claim). Each has Undo. Money in is never in the pile. On the first pile it
+  offers once to sort payments from before the start date. Settings lists **Payments you didn't
+  share**, each with **Put back to sort**.
 - **Use the full Allotment** (Settings) turns the mode off: the bank record, its payments, the
   household and the claims are already ordinary data, so nothing moves. It can be turned on again.
 

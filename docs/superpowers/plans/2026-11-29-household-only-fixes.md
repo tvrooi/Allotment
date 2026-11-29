@@ -280,7 +280,7 @@ formats AUD that way. Check `simpleSplit.test.ts` for how it asserts money.
 - Modify: `docs/HOUSEHOLDS.md` (Household only section), `CHANGELOG.md`, `HANDOVER.md` State
 - Version files via `npm run release:prepare -- 0.2.0-up.185`
 
-- [ ] **Step 1: Test `'Alex adds an expense just for Tristan'`:**
+- [x] **Step 1: Test `'Alex adds an expense just for Tristan'`:**
 
 ```ts
 const before = (await register(partner)).people.find((p) => p.name === 'Alex')!.balance;
@@ -298,21 +298,21 @@ await expect(
 await partner.keyboard.press('Escape');
 ```
 
-- [ ] **Step 2: Test `'Alex shares a payment for Tristan from the pile and undoes it'`:**
+- [x] **Step 2: Test `'Alex shares a payment for Tristan from the pile and undoes it'`:**
       upload a one-row ING CSV (pattern of `ing-repayment.csv`, debit `25.00`, description
       `BOOKSHOP`). Open the pile, click `For Tristan` on the BOOKSHOP card. Alex's balance rises by
       `2_500`. Click `Undo` in the toast (`getByRole('status')` or the toast locator used in
       `household.spec.ts:278`). The balance is back to before, and `1 payment to sort` shows again.
       Then click `Not shared` so later tests start clean.
-- [ ] **Step 3:** Run the multi-user spec (see Task 4 Step 6 note) → pass.
-- [ ] **Step 4:** Docs. In `docs/HOUSEHOLDS.md`'s Household only section, describe the For row
+- [x] **Step 3:** Run the multi-user spec (see Task 4 Step 6 note) → pass.
+- [x] **Step 4:** Docs. In `docs/HOUSEHOLDS.md`'s Household only section, describe the For row
       (Both / Just me / Just {name} / Other…), the pile's For {name} button, and that Weights aren't
       offered on this screen. Update `HANDOVER.md` State in one line.
-- [ ] **Step 5:** `npm run release:prepare -- 0.2.0-up.185`. Add a `CHANGELOG.md` entry, and
+- [x] **Step 5:** `npm run release:prepare -- 0.2.0-up.185`. Add a `CHANGELOG.md` entry, and
       check that `package.json`, `package-lock.json` and `homeassistant/config.yaml` agree. Check
       `git tag -l v0.2.0-up.185` is empty.
-- [ ] **Step 6:** Prettier on changed files (`npx prettier --write <files>`); full checks:
+- [x] **Step 6:** Prettier on changed files (`npx prettier --write <files>`); full checks:
       `npm test --prefix client`, `npm run build --prefix client`, lint.
-- [ ] **Step 7: Commit** `docs(households): For row and pile button; prepare 0.2.0-up.185`
+- [x] **Step 7: Commit** `docs(households): For row and pile button; prepare 0.2.0-up.185`
 - [ ] **Step 8:** Push the branch and open a PR with `gh pr create --repo tvrooi/Allotment`. Give
       it a summary, a brief test result and the spec/plan paths. Do not merge.

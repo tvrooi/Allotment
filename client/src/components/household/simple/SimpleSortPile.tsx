@@ -59,13 +59,7 @@ export function SimpleSortPile(props: Props) {
   };
   const claim = useClaim(linkId, groupId);
   const share = useMutation({
-    mutationFn: async ({
-      item,
-      split,
-    }: {
-      item: SortPileItem;
-      split?: HouseholdSplit | null;
-    }) => {
+    mutationFn: async ({ item, split }: { item: SortPileItem; split?: HouseholdSplit | null }) => {
       const r = (await shareTransactions(groupId, [item.id], split ?? undefined)).results[0];
       if (!r?.ok) throw new Error(r?.error ?? 'Could not share this payment');
       return { item, split };

@@ -27,6 +27,8 @@ Last updated: 29 November 2026 (Household only mode released as up.184 and live)
   settle-up and claims both ways (`docs/HOUSEHOLDS.md`; spec and plan under `docs/superpowers/`).
   Migration 0089, backup format 35. Claim writes go only through the gateway; the combined
   household is never kept in the offline copy, so a stopped link ends the partner's view at once.
+  One-tap **For** row, pile **For _name_** button, no Weights in simple mode, **Show older** on
+  Recent and error-reporting fixes are prepared as `0.2.0-up.185` on `fix/household-only-for-row`.
 - Shared form controls: every field is a `components/ui/` control, enforced by the
   `allotment/no-raw-form-control` lint rule; UI handover and traps in [docs/ui/HANDOVER-UI.md](docs/ui/HANDOVER-UI.md).
 - The demo has sample records on every tab (up.179): a household, receipts and files that open

@@ -238,7 +238,10 @@ test('the owner claims Alex’s entry the other way', async ({ baseURL }) => {
   const sheet = partner.getByRole('dialog', { name: 'Add expense' });
   await sheet.getByLabel('Amount', { exact: true }).fill('50.00');
   await sheet.getByLabel('What', { exact: true }).fill('Hoyts cinema');
-  await sheet.getByRole('group', { name: 'Paid by' }).getByRole('button', { name: 'Tristan' }).click();
+  await sheet
+    .getByRole('group', { name: 'Paid by' })
+    .getByRole('button', { name: 'Tristan' })
+    .click();
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toBeHidden();
 
@@ -406,6 +409,94 @@ test('Alex can split an expense by exact amounts on a newly joined household', a
   await partner.keyboard.press('Escape');
 });
 
+test('Alex adds an expense just for Tristan', async () => {
+  const before = (await register(partner)).people.find((p) => p.name === 'Alex')!.balance;
+  await partner.getByRole('button', { name: 'Add expense' }).click();
+  const sheet = partner.getByRole('dialog', { name: 'Add expense' });
+  await sheet.getByLabel('Amount', { exact: true }).fill('40.00');
+  await sheet.getByLabel('What', { exact: true }).fill('Tristan’s gift');
+  await sheet
+    .getByRole('group', { name: 'For' })
+    .getByRole('button', { name: 'Just Tristan' })
+    .click();
+  await expect(sheet).toContainText(/Tristan owes you the whole A?\$40(\.00)?/);
+  const words = await visibleWords(partner);
+  for (const word of BUDGET_WORDS) expect(words).not.toContain(word);
+  expect(await partner.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    390,
+  );
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toBeHidden();
+
+  const mine = await register(partner);
+  const theirs = await register(owner);
+  expect(mine.people.find((p) => p.name === 'Alex')!.balance - before).toBe(4_000);
+  expect(theirs.people.map((p) => [p.name, p.balance])).toEqual(
+    mine.people.map((p) => [p.name, p.balance]),
+  );
+
+  // Reopening the sheet starts at Both again
+  await partner.getByRole('button', { name: 'Add expense' }).click();
+  await expect(
+    sheet.getByRole('group', { name: 'For' }).getByRole('button', { name: 'Both' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await partner.keyboard.press('Escape');
+});
+
+test('Alex shares a payment for Tristan from the pile and undoes it', async () => {
+  // Dismiss the leftover payment from the stale-claim test so BOOKSHOP is the only card
+  const existingPile = partner.getByRole('button', { name: '1 payment to sort' });
+  if (await existingPile.isVisible()) {
+    await existingPile.click();
+    const pile = partner.getByRole('dialog', { name: 'Payments to sort' });
+    await pile.getByRole('button', { name: 'Not shared' }).click();
+    await expect(pile.getByText('All sorted.')).toBeVisible();
+    await partner.keyboard.press('Escape');
+    await expect(pile).toBeHidden();
+  }
+
+  const before = (await register(partner)).people.find((p) => p.name === 'Alex')!.balance;
+  const bookshopCsv = [
+    'Date,Description,Credit,Debit,Balance',
+    `${bankDay},BOOKSHOP,,-25.00,2815.00`,
+  ].join('\n');
+  await partner.getByLabel('Bank file to upload').setInputFiles({
+    name: 'ing-bookshop.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(bookshopCsv),
+  });
+  const pile = partner.getByRole('dialog', { name: 'Payments to sort' });
+  await expect(pile).toBeVisible({ timeout: 15_000 });
+  const card = pile.getByRole('article');
+  await expect(card).toContainText('BOOKSHOP');
+  const words = await visibleWords(partner);
+  for (const word of BUDGET_WORDS) expect(words).not.toContain(word);
+  expect(await partner.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    390,
+  );
+  await card.getByRole('button', { name: 'For Tristan' }).click();
+  await expect(pile.getByText('All sorted.')).toBeVisible();
+  expect((await register(partner)).people.find((p) => p.name === 'Alex')!.balance - before).toBe(
+    2_500,
+  );
+
+  // Undo restores the balance and puts BOOKSHOP back in the pile
+  await partner.getByTestId('undo-toast').getByRole('button', { name: 'Undo' }).click();
+  await expect
+    .poll(async () => (await register(partner)).people.find((p) => p.name === 'Alex')!.balance)
+    .toBe(before);
+  await partner.keyboard.press('Escape');
+  await expect(pile).toBeHidden();
+  await expect(partner.getByRole('button', { name: '1 payment to sort' })).toBeVisible();
+
+  // Leave the pile clean for later tests
+  await partner.getByRole('button', { name: '1 payment to sort' }).click();
+  await expect(pile).toBeVisible();
+  await pile.getByRole('button', { name: 'Not shared' }).click();
+  await expect(pile.getByText('All sorted.')).toBeVisible();
+  await partner.keyboard.press('Escape');
+});
+
 test('Alex stays in Household only after an offline reload, without the combined household', async ({
   baseURL,
 }) => {
@@ -461,5 +552,5 @@ test('Alex switches to the full app and finds everything in place', async ({ bas
   }[];
   const ing = accounts.find((a) => a.name === 'ING')!;
   const rows = await (await partner.request.get(`/api/transactions?accountId=${ing.id}`)).json();
-  expect(rows).toHaveLength(5);
+  expect(rows).toHaveLength(6);
 });
