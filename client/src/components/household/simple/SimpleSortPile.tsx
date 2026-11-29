@@ -18,6 +18,7 @@ import { Button } from '../../ui/Button';
 import { DatePicker } from '../../ui/DatePicker';
 import { SavingPausedHint } from '../../connection/SavingPausedHint';
 import { useClaim } from '../ClaimList';
+import { splitLabel } from '../splitLabel';
 import { refreshSimple, SimpleExpenseSheet, type SimplePerson } from './SimpleExpenseSheet';
 
 // The sorting pile: each new payment out, one card at a time, newest first. Share it, say it
@@ -33,15 +34,6 @@ interface Props {
 }
 
 export const sortPileKey = (groupId: string) => ['household-sort-pile', groupId];
-
-/** "50/50" for an even split of two, otherwise just "Share" */
-function splitLabel(split: HouseholdSplit | null, people: SimplePerson[]) {
-  const even =
-    !split ||
-    split.mode === 'equal' ||
-    (split.shares.length === 2 && split.shares[0].value === split.shares[1].value);
-  return even && people.length === 2 ? 'Share 50/50' : 'Share';
-}
 
 export function SimpleSortPile(props: Props) {
   const { groupId, linkId, currency, partnerName, people, defaultSplit } = props;
@@ -199,7 +191,7 @@ export function SimpleSortPile(props: Props) {
               disabled={!canSave || busy}
               onClick={() => share.mutate(item)}
             >
-              {splitLabel(defaultSplit, people)}
+              {splitLabel(defaultSplit, people) === '50/50' ? 'Share 50/50' : 'Share'}
             </Button>
             <Button
               className="flex-1"

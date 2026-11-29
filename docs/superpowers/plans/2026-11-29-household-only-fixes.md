@@ -62,7 +62,7 @@ pile's private copy. Every write still uses the existing household API calls
   The signature is unchanged; it now returns `'50/50'` for a two-person `percentage` or `weight`
   split whose two values are equal.
 
-- [ ] **Step 1: Add failing tests** to `splitLabel.test.ts`:
+- [x] **Step 1: Add failing tests** to `splitLabel.test.ts`:
 
 ```ts
 it('calls an even two-person percentage or weight split 50/50', () => {
@@ -78,13 +78,13 @@ it('calls an even two-person percentage or weight split 50/50', () => {
 });
 ```
 
-- [ ] **Step 2:** `npm test --prefix client -- splitLabel` → the new test FAILS.
-- [ ] **Step 3:** Extend `splitLabel`. Exact amounts are never "50/50".
-- [ ] **Step 4:** In `SimpleSortPile.tsx` replace the local helper with
+- [x] **Step 2:** `npm test --prefix client -- splitLabel` → the new test FAILS.
+- [x] **Step 3:** Extend `splitLabel`. Exact amounts are never "50/50".
+- [x] **Step 4:** In `SimpleSortPile.tsx` replace the local helper with
       `` `Share ${splitLabel(defaultSplit, people)}` `` when it returns `'50/50'`, else `'Share'`
       (same output as today). Import from `../splitLabel`.
-- [ ] **Step 5:** `npm test --prefix client -- splitLabel` → PASS; `npx tsc -b` in `client` clean.
-- [ ] **Step 6: Commit** `refactor(simple-mode): one splitLabel for the pile and the full page`
+- [x] **Step 5:** `npm test --prefix client -- splitLabel` → PASS; `npx tsc -b` in `client` clean.
+- [x] **Step 6: Commit** `refactor(simple-mode): one splitLabel for the pile and the full page`
 
 ### Task 2: The For-choice helper
 
