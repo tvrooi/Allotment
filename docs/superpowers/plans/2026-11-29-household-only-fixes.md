@@ -172,14 +172,14 @@ formats AUD that way. Check `simpleSplit.test.ts` for how it asserts money.
   `weight` option is left out, unless `current?.mode === 'weight'` (so an existing weight split
   still shows). `simpleSplitEditorProps` returns `allowWeights: false`.
 
-- [ ] **Step 1: Failing test** in `simpleSplit.test.ts`: render
+- [x] **Step 1: Failing test** in `simpleSplit.test.ts`: render
       `SplitEditor(simpleSplitEditorProps({...}))` with `renderToStaticMarkup`. The markup does not
       contain `Weights`, and `simpleSplitEditorProps(...).allowWeights` is `false`. Render
       `SplitEditor` without the prop: the markup still contains `Weights`.
-- [ ] **Step 2:** `npm test --prefix client -- simpleSplit` → FAIL.
-- [ ] **Step 3:** Add the prop and pass it.
-- [ ] **Step 4:** `npm test --prefix client -- simpleSplit` → PASS.
-- [ ] **Step 5: Commit** `feat(simple-mode): no weights in the simple split editor`
+- [x] **Step 2:** `npm test --prefix client -- simpleSplit` → FAIL.
+- [x] **Step 3:** Add the prop and pass it.
+- [x] **Step 4:** `npm test --prefix client -- simpleSplit` → PASS.
+- [x] **Step 5: Commit** `feat(simple-mode): no weights in the simple split editor`
 
 ### Task 4: Add sheet: For row, one-tap Paid by, titles
 
