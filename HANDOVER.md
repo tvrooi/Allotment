@@ -23,8 +23,8 @@ Last updated: 25 November 2026 (the redesign merged into `main` and released as 
   started with no errors in the log and `/api/health` answers ok. Not verified from here: that the
   budget opens and Up sync (the app has its own password).
 - **Household only mode and partner links (up.184, 26 November 2026):** on
-  `feat/household-simple-mode`, PR into `main` (spec and plan under `docs/superpowers/`); not tagged.
-  The partner's phone-first `/split` screen, ING Australia upload and sorting pile, combined
+  `feat/household-simple-mode-main` (rebased onto `main`), PR into `main` (spec and plan under
+  `docs/superpowers/`); not tagged. The partner's phone-first `/split` screen, ING Australia upload and sorting pile, combined
   settle-up and claims both ways (`docs/HOUSEHOLDS.md`). Migration 0089, backup format 35.
 - Shared form controls: every field is a `components/ui/` control, enforced by the
   `allotment/no-raw-form-control` lint rule; UI handover and traps in [docs/ui/HANDOVER-UI.md](docs/ui/HANDOVER-UI.md).
