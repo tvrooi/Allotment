@@ -144,7 +144,7 @@ export function SimpleUpload({ onDone }: { onDone: (result: UploadResult) => voi
       {error && (
         <p
           role="alert"
-          className="absolute bottom-full left-0 right-0 mb-1 text-xs text-negative text-center"
+          className="absolute bottom-full left-0 right-0 mb-1 rounded border border-border-light bg-page px-2 py-1 text-xs text-negative text-center shadow-xs"
         >
           {error}
         </p>

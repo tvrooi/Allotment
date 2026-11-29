@@ -413,13 +413,16 @@ test('Alex adds an expense just for Tristan', async () => {
   const before = (await register(partner)).people.find((p) => p.name === 'Alex')!.balance;
   await partner.getByRole('button', { name: 'Add expense' }).click();
   const sheet = partner.getByRole('dialog', { name: 'Add expense' });
-  await sheet.getByLabel('Amount', { exact: true }).fill('40.00');
   await sheet.getByLabel('What', { exact: true }).fill('Tristan’s gift');
   await sheet
     .getByRole('group', { name: 'For' })
     .getByRole('button', { name: 'Just Tristan' })
     .click();
+  await expect(sheet).toContainText('Tristan owes you the whole amount');
+  // Typing Amount updates the live summary and enables Save immediately without blurring first
+  await sheet.getByLabel('Amount', { exact: true }).fill('40.00');
   await expect(sheet).toContainText(/Tristan owes you the whole A?\$40(\.00)?/);
+  await expect(sheet.getByRole('button', { name: 'Save' })).toBeEnabled();
   const words = await visibleWords(partner);
   for (const word of BUDGET_WORDS) expect(words).not.toContain(word);
   expect(await partner.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -495,6 +498,52 @@ test('Alex shares a payment for Tristan from the pile and undoes it', async () =
   await pile.getByRole('button', { name: 'Not shared' }).click();
   await expect(pile.getByText('All sorted.')).toBeVisible();
   await partner.keyboard.press('Escape');
+});
+
+test('Alex sees errors when upload layout save or lookalike confirmation fails', async () => {
+  const lookalikeCsv = [
+    'Date,Description,Credit,Debit,Balance',
+    `${bankDay},BOOKSHOP SYDNEY,,-25.00,2790.00`,
+  ].join('\n');
+  await partner.route(
+    '**/api/accounts/*/import-settings',
+    (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Database busy' }),
+      }),
+    { times: 1 },
+  );
+  await partner.getByLabel('Bank file to upload').setInputFiles({
+    name: 'ing-lookalike.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(lookalikeCsv),
+  });
+  const layoutAlert = partner
+    .getByRole('alert')
+    .filter({ hasText: 'this file’s layout wasn’t remembered' });
+  await expect(layoutAlert).toBeVisible();
+  // Opaque background so multi-line upload error never paints transparently over scrolled Recent rows
+  expect(await layoutAlert.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(
+    'rgba(0, 0, 0, 0)',
+  );
+  await expect(partner.getByText('1 looked like ones you already have, left out.')).toBeVisible();
+
+  await partner.route(
+    '**/api/transactions/import/confirm',
+    (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Could not add payment' }),
+      }),
+    { times: 1 },
+  );
+  await partner.getByRole('button', { name: 'Add them' }).click();
+  await expect(
+    partner.getByRole('alert').filter({ hasText: 'Could not add payment' }),
+  ).toBeVisible();
 });
 
 test('Alex stays in Household only after an offline reload, without the combined household', async ({

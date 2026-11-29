@@ -201,6 +201,7 @@ export function SimpleExpenseSheet(props: Props) {
               id="simple-amount"
               value={amount}
               onChange={setAmount}
+              onTextChange={(cents) => setAmount(cents ?? 0)}
               currency={currency}
             />
           </div>

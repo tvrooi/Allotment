@@ -314,5 +314,5 @@ await partner.keyboard.press('Escape');
 - [x] **Step 6:** Prettier on changed files (`npx prettier --write <files>`); full checks:
       `npm test --prefix client`, `npm run build --prefix client`, lint.
 - [x] **Step 7: Commit** `docs(households): For row and pile button; prepare 0.2.0-up.185`
-- [ ] **Step 8:** Push the branch and open a PR with `gh pr create --repo tvrooi/Allotment`. Give
+- [x] **Step 8:** Push the branch and open a PR with `gh pr create --repo tvrooi/Allotment`. Give
       it a summary, a brief test result and the spec/plan paths. Do not merge.
