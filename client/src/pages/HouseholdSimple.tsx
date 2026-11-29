@@ -34,6 +34,7 @@ import { Button } from '../components/ui/Button';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { Modal } from '../components/ui/Modal';
 import { PAGE_GUTTER } from '../components/ui/pageGutter';
+import { Textarea } from '../components/ui/Textarea';
 import { PayeeIcon } from '../components/payees/PayeeIcon';
 import { SavingPausedHint } from '../components/connection/SavingPausedHint';
 import { EditEntry } from '../components/household/EditEntry';
@@ -604,13 +605,13 @@ function EntrySheet({
             >
               Note for you both
             </label>
-            <textarea
+            <Textarea
               id={`simple-note-${e.key}`}
               value={note}
               maxLength={2000}
               rows={2}
               onChange={(ev) => setNote(ev.target.value)}
-              className="mt-1 block w-full rounded-md border border-border bg-surface px-2 py-1.5 text-base md:text-sm text-text focus:border-brand-600 focus:outline-none"
+              className="mt-1 w-full"
             />
             <Button
               size="sm"

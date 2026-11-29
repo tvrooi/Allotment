@@ -128,6 +128,10 @@ export function SplitEditor({
                   onChange={(amount) =>
                     setValues((prev) => ({ ...prev, [p.id]: Math.max(0, amount) }))
                   }
+                  // Live, so the total and Save follow typing: tapping Save would blur too late
+                  onTextChange={(amount) =>
+                    setValues((prev) => ({ ...prev, [p.id]: Math.max(0, amount ?? 0) }))
+                  }
                 />
               ) : (
                 <Input
